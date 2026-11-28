@@ -34,7 +34,8 @@ OneDrive create file):
   `recipes/` inside the registry root, and one new `config` that lists them
   (§1).
 
-When the nuvel connector is added: `record_run_trace` only. Nothing else: no
+When the nuvel connector is added: its record tool, for this run's trace only
+(never a recipe signal or share). Nothing else: no
 source reads are needed, and never any send, reply, share, event change or
 file change outside the registry. Sharing recipes with nuvel is the weekly
 review's job, never this skill's.
@@ -225,7 +226,7 @@ tell: the journal is enough, and the weekly review reports it.
 
 ## Trace
 
-Last, follow `../../references/telemetry.md`: if `record_run_trace` is
+Last, follow `../../references/telemetry.md`: if a record tool is
 available and `telemetry` is on, send one content-free trace right before
 saving the `learn` document, and end that document with a `## Trace` section
 mirroring it. Report only these steps: `learn.load-state`, `learn.lesson`,

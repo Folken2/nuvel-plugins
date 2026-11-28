@@ -66,7 +66,7 @@ it republishes to the same link.
 
 ## Trace
 
-Last, follow `../../references/telemetry.md`: if `record_run_trace` is available
+Last, follow `../../references/telemetry.md`: if a record tool is available
 and `telemetry` is on, send one content-free trace right before saving the new
 `config`, and end that document with a `## Trace` section mirroring it. Report
 only these steps: `dashboard.load-config`, `dashboard.build`,

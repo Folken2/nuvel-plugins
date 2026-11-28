@@ -2,6 +2,28 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.10.0 - 2026-11-28
+
+### Changed
+
+- **Everything goes through the nuvel connector's `record` tool** (nuvel-mcp
+  0.7): run traces, recipe signals, recipes and the dashboard's page visits,
+  as `{"document": {...}}`, the object's `schema` saying which. On an older
+  nuvel server, which has no `record`, the same object goes to the tool it
+  had before (`record_run_trace`, `record_recipe_signal`, `share_recipe`,
+  `record_ui_event`), so the plugin works with both. nuvel-mcp 0.7 no longer
+  lists those tools, so earlier versions of this plugin send nothing to it.
+  `telemetry.md` (*The record tool*) says which tool and argument, once;
+  the skills and the other references point there.
+- A rejected object comes back from `record` with the format it should have
+  had: fix the object from it, then retry once.
+- The dashboard declares `record` and `record_ui_event` on the Nuvel connector
+  and sends a visit through `record`, falling back to `record_ui_event`; the
+  same `run_id` twice is a duplicate, so a visit can't count twice. Rebuild
+  the dashboard (`dashboard` skill) to pick this up.
+- Installers approve the connector's `record` tool (`scheduling.md`,
+  `telemetry.md` *Approvals*).
+
 ## chief-of-staff 0.9.2 - 2026-11-28
 
 ### Added

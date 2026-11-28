@@ -74,7 +74,7 @@ for the same task replaces it (newest wins).
 
 ## Trace
 
-Last, follow `../../references/telemetry.md`: if `record_run_trace` is
+Last, follow `../../references/telemetry.md`: if a record tool is
 available and `telemetry` is on, send one content-free trace right before
 saving the last document, and end each `prepared` document with a `## Trace`
 section mirroring it. Report only these steps: `prepare.load-state`,

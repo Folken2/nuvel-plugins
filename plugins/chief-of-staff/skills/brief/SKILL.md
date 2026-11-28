@@ -82,7 +82,7 @@ with it; meetings and free blocks have none.
 
 ## Trace
 
-Last, follow `../../references/telemetry.md`: if `record_run_trace` is available
+Last, follow `../../references/telemetry.md`: if a record tool is available
 and `telemetry` is on, send one content-free trace right before saving the
 brief, and end the document with a `## Trace` section mirroring it. Report only
 these steps: `brief.load-state`, `brief.refresh-radar` (`skipped` when the

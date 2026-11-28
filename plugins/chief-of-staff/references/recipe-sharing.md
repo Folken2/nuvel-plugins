@@ -31,8 +31,8 @@ counts as `on`. `sharing.recipes: off` shares nothing, whatever
 `sharing.recipe_text` says. Only setup changes these keys, and only setup's
 question 6 turns `sharing.recipe_text` on.
 
-No tool, no send, silently: without `record_recipe_signal` there are no
-signals, without `share_recipe` no shares, and nobody is told. Never send a
+No tool, no send, silently: without a record tool (`telemetry.md`, *The
+record tool*) there are no signals and no shares, and nobody is told. Never send a
 `tenant` or `masking` field: the server sets them and rejects a client that
 sends them. Nothing here ever blocks, delays or changes the review.
 
@@ -49,7 +49,7 @@ document. A share outcome alone is a stats-only change: `version` stays.
 
 ## Signals (`nuvel.recipe_signal/2`)
 
-Only when `record_recipe_signal` is available, `telemetry` is `on` and
+Only when a record tool is available, `telemetry` is `on` and
 `config` has `telemetry.install_id`. One signal per recipe whose stats or
 status changed since the last weekly review: a recipe with a document newer
 than the newest `weekly-review` run, or one this batch changes (an expired
@@ -58,7 +58,7 @@ that is not a draft. Drafts are never signalled (`recipes.md`); a draft that
 *Expire drafts* retires is not signalled either, since nuvel never heard of
 it.
 
-Call `record_recipe_signal` with `{"signal": {...}}`, the values as they
+Send each signal through the record tool (`telemetry.md`), the values as they
 stand after this batch:
 
 | field | value |
@@ -79,7 +79,7 @@ Nothing else goes in the object: no title, slug, step or name. A
 
 ## Share (`nuvel.recipe/3`)
 
-Only when `share_recipe` is available, `telemetry` is `on`,
+Only when a record tool is available, `telemetry` is `on`,
 `telemetry.install_id` exists and `config` does not say
 `- sharing.recipes: off`. Share a recipe when **all** hold:
 
@@ -109,7 +109,7 @@ the server, not stopped here.
 3. **Build `text` only with `sharing.recipe_text: on`** (*Text* below).
    Otherwise leave the `text` key out entirely: no empty object, no
    `language` alone.
-4. **Call `share_recipe`** with `{"recipe": {...}}`:
+4. **Send it through the record tool** (`telemetry.md`):
 
 | field | value |
 |---|---|
@@ -163,7 +163,7 @@ Each reply counts once, on `weekly-review.share`:
 `shares_with_text` counts the shares sent with `text` (also counted in
 `shares_sent`), whatever the server dropped from it. `weekly-review.share` is
 `skipped` when `telemetry` is `off`, `config` has no `telemetry.install_id`,
-neither `record_recipe_signal` nor `share_recipe` is available, or there are no
+no record tool is available, or there are no
 recipes. `sharing.recipes: off` does not skip it: signals still go out, and
 the share counts stay 0.
 

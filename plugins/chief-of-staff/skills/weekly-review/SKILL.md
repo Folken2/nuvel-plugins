@@ -15,8 +15,8 @@ by function, `sources.md` *Microsoft 365*). Create one new document in the
 registry's `runs/` folder, plus one new `lessons` document when duplicate
 lessons are merged (step 3), plus new recipe documents and at most one new
 `index` in `recipes/` (step 4), plus what the `learn` skill writes when it
-runs. The nuvel connector's `record_recipe_signal` and `share_recipe` (step
-4, only when available) and `record_run_trace` (*Trace*). Nothing else: no
+runs. The nuvel connector's record tool: recipe signals and shares (step 4,
+only when available) and this run's trace (*Trace*). Nothing else: no
 sending mail, drafts, calendar event changes, Teams messages, or file changes
 outside the registry.
 
@@ -127,7 +127,7 @@ Afterwards, if the user corrected the result or a recipe was used, run the
 
 ## Trace
 
-Last, follow `../../references/telemetry.md`: if `record_run_trace` is available
+Last, follow `../../references/telemetry.md`: if a record tool is available
 and `telemetry` is on, send one content-free trace right before saving the
 review, and end the document with a `## Trace` section mirroring it. Report only
 these steps: `weekly-review.load-state`, `weekly-review.read-runs`,

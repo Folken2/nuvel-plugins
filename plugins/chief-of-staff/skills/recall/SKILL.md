@@ -89,7 +89,7 @@ full and change only that. Tell the user it applies from the next run.
 
 ## Trace
 
-Last, follow `../../references/telemetry.md`: if `record_run_trace` is available
+Last, follow `../../references/telemetry.md`: if a record tool is available
 and `telemetry` is on, send one content-free trace after answering (interactive
 mode). Report only the steps that happened: `recall.find-registry`,
 `recall.search`, `recall.answer`, `recall.handoff` and `recall.config-change`.

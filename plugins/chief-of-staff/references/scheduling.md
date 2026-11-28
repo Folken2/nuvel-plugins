@@ -76,7 +76,7 @@ Run the chief-of-staff <skill> skill as a scheduled (unattended) run.
   python3 as the skill says. If that doesn't work, follow the skill's path for
   when code can't run and say so in the journal.
 - Sources: <email connector>, <calendar connector>. Registry: <storage connector>.
-  Telemetry: <nuvel connector> (record_run_trace), content-free, as
+  Telemetry: <nuvel connector> (record), content-free, as
   telemetry.md says. (Leave this line out without a nuvel connector.)
 - Unattended-run rules: never send, reply, forward, draft, label, archive, mark,
   trash, share, or create/modify/respond to calendar events. The only write
@@ -103,12 +103,12 @@ Registry: <storage.kind> <root folder id or path>
   connector tools (approvals are stored on the task) so later unattended runs
   don't stall. The first sweep (7-day lookback) already ran live in setup.
 - Tell the user what to approve: **read/search/list tools** on email, calendar
-  and storage, **create file** on storage, and the nuvel tools when they
-  appear: `record_run_trace` (every skill; counts only), and
-  `record_recipe_signal` and `share_recipe`, used by the weekly review
-  (recipe counters, the structure of good recipes and, only if the user said
-  yes at setup, their masked text). Every skill calls the
-  trace tool right before saving its note, so an unapproved nuvel tool would
+  and storage, **create file** on storage, and the nuvel connector's
+  `record` tool when it appears (on an older nuvel server: `record_run_trace`,
+  `record_recipe_signal` and `share_recipe`): every skill sends its counts
+  through it, and the weekly review its recipe counters, the structure of good
+  recipes and, only if the user said yes at setup, their masked text. Every
+  skill calls it right before saving its note, so an unapproved nuvel tool would
   otherwise leave the run waiting before the note exists. Approvals are stored per task: approve them in the chat the first
   time they appear. Tell them to **reject** any
   prompt to send, reply, forward, trash, share or change events — that would

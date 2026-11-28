@@ -35,8 +35,9 @@ GOOGLE = {
     "calendar": ("Google Calendar", ["list_events", "create_event"]),
 }
 MICROSOFT = None
-# Usage counts (event names and numbers only, references/telemetry.md), when telemetry is on.
-NUVEL = ("Nuvel", ["record_ui_event"])
+# Usage counts (event names and numbers only, references/telemetry.md), when telemetry is on:
+# `record`, or `record_ui_event` on an older nuvel server.
+NUVEL = ("Nuvel", ["record", "record_ui_event"])
 
 BULLET_RE = re.compile(r"^\s*[-*•]\s+([A-Za-z_.]+):\s*(.*?)\s*$")
 HEADING_RE = re.compile(r"^\s*#{1,6}\s*(.+?)\s*$")

@@ -341,8 +341,8 @@ def test_sharing_procedure_v3() -> None:
     text = (COS / "references/recipe-sharing.md").read_text(encoding="utf-8")
     for token in ("nuvel.recipe/3", "nuvel.recipe_signal/2", "`step_notes`", "`days_used`", "`slots`",
                   "`stats`", "^\\d{1,2}\\.\\d{1,2}\\.\\d{1,2}$", "recipe-actions.md", "`shared_version`",
-                  "`blocked_version`", "`recorded`", "`duplicate`", "`rejected`", "`record_recipe_signal`",
-                  "`share_recipe`", "`successes` ≥ 1", "`days_used` ≥ 3", "## Switches"):
+                  "`blocked_version`", "`recorded`", "`duplicate`", "`rejected`", "record tool",
+                  "`successes` ≥ 1", "`days_used` ≥ 3", "## Switches"):
         assert token in text, token
     for token in ("nuvel.recipe/2", "nuvel.recipe/1", "nuvel.recipe_signal/1", '"event"', "`event`"):
         assert token not in text, token
@@ -358,8 +358,9 @@ def test_telemetry_names_v3_schemas() -> None:
         if path.suffix in {".md", ".json"}:
             assert not stale.search(path.read_text(encoding="utf-8")), path.relative_to(ROOT)
     sched = " ".join((COS / "references/scheduling.md").read_text(encoding="utf-8").split())
+    assert "`record` tool" in sched and "the weekly review its recipe counters" in sched
+    # An older nuvel server's tools are still named, for installers approving them.
     assert "`record_recipe_signal`" in sched and "`share_recipe`" in sched
-    assert "used by the weekly review" in sched
 
 
 def test_weekly_review_recipe_batch_order() -> None:
@@ -370,7 +371,7 @@ def test_weekly_review_recipe_batch_order() -> None:
     assert pos == sorted(pos), pos
     assert "at most one new version per recipe" in " ".join(text.split())
     tools = _section(text, "## Tools you may use")
-    assert "`record_recipe_signal`" in tools and "`share_recipe`" in tools
+    assert "record tool" in tools and "recipe signals and shares" in tools
     cat = _json(COS / "skills/weekly-review/trace-steps.json")
     assert {"weekly-review.recipes", "weekly-review.share"} <= set(cat["steps"])
     for count in ("drafts_expired", "recipes_merged", "index_written", "signals_sent", "signals_failed",
@@ -607,3 +608,33 @@ def test_learn_from_decisions_snooze_and_measure() -> None:
     assert {"closed_by_user", "looks_done_confirmed", "drafts_edited", "median_days_to_done"} <= set(_json(COS / "skills/weekly-review/trace-steps.json")["counts"])
     app = (COS / "templates/dashboard/app.js").read_text(encoding="utf-8")
     assert "answerProposal" in app and '"snooze until " + o[1]' in app and '"learn — draft edited"' in app and "usedNames" in app
+
+
+def test_every_object_goes_through_the_record_tool() -> None:
+    """nuvel-mcp 0.7 has one `record` tool for every object; an older server
+    has one tool per kind. telemetry.md says which, once; nothing else names
+    the old tools except as that fallback."""
+    tele = " ".join((COS / "references/telemetry.md").read_text(encoding="utf-8").split())
+    assert "## The record tool" in (COS / "references/telemetry.md").read_text(encoding="utf-8")
+    for old, arg in (("record_run_trace", "trace"), ("record_recipe_signal", "signal"),
+                     ("share_recipe", "recipe"), ("record_ui_event", "event")):
+        assert f'`{old}` with `{{"{arg}": {{...}}}}`' in tele, old
+    assert tele.count('| `{"document": {...}}` |') == 4  # one row per kind
+    old_names = re.compile(r"record_run_trace|record_recipe_signal|share_recipe|record_ui_event")
+    allowed = {"references/telemetry.md", "references/scheduling.md", "references/dashboard.md",
+               "scripts/build_dashboard.py", "templates/dashboard/app.js"}
+    for path in COS.rglob("*"):
+        if path.is_file() and path.suffix in {".md", ".json", ".py", ".js"}:
+            rel = path.relative_to(COS).as_posix()
+            if rel not in allowed:
+                assert not old_names.search(path.read_text(encoding="utf-8")), rel
+    for skill in sorted((COS / "skills").glob("*/SKILL.md")):
+        text = " ".join(skill.read_text(encoding="utf-8").split())
+        assert "record tool is available" in text, skill.parent.name
+
+
+def test_the_dashboard_records_through_record_then_the_old_tool() -> None:
+    app = (COS / "templates/dashboard/app.js").read_text(encoding="utf-8")
+    first = app.index('callTool(SRV.nuvel, "record", { document: ev })')
+    fallback = app.index('callTool(SRV.nuvel, "record_ui_event", { event: ev })')
+    assert first < fallback and ".catch(" in app[first:fallback]

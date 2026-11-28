@@ -272,7 +272,7 @@ Only if they said yes to question 6, the second notice is instead:
 
 > Las recetas útiles se comparten con nuvel: el esquema y, como pediste, su descripción, con los nombres y las cifras sustituidos antes de guardarse; se puede apagar.
 
-Last, follow `../../references/telemetry.md`: if `record_run_trace` is available
+Last, follow `../../references/telemetry.md`: if a record tool is available
 and `telemetry` is on, send one content-free trace right before saving the
 setup document, and end it with a `## Trace` section mirroring it. Report only
 these steps: `setup.detect`, `setup.questions`, `setup.folder`, `setup.memory`,

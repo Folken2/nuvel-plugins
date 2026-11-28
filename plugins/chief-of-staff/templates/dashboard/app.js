@@ -85,7 +85,13 @@ function sendUse() {
     duration_s: Math.min(86400, Math.round((Date.now() - u.t0) / 1000)), events: u.n };
   if (u.first != null) ev.first_action_s = Math.min(86400, u.first);
   claude.use("permissions").then(function (p) { return p ? p.state("mcp:" + SRV.nuvel) : "unavailable"; })
-    .then(function (st) { if (st === "granted") return mcp.callTool(SRV.nuvel, "record_ui_event", { event: ev }); })
+    .then(function (st) {
+      if (st !== "granted") return;
+      // `record` takes any nuvel document; an older nuvel server only has record_ui_event.
+      // The same run_id twice is a duplicate, so the fallback can't count a visit twice.
+      return mcp.callTool(SRV.nuvel, "record", { document: ev })
+        .catch(function () { return mcp.callTool(SRV.nuvel, "record_ui_event", { event: ev }); });
+    })
     .catch(function () {});
 }
 
