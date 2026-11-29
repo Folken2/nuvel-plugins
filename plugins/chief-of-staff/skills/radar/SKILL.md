@@ -222,7 +222,7 @@ error — the next run will cover the same window because no new cursor was save
 ## Trace
 
 Last, follow `../../references/telemetry.md`: if the nuvel connector's
-`record_run_trace` tool is available and `telemetry` is on, send one
+record tool is available and `telemetry` is on, send one
 content-free trace right before saving the new radar document, and end that
 document with a `## Trace` section mirroring it. Report only these steps:
 `radar.load-state`, `radar.sweep.email`, `radar.sweep.calendar`,

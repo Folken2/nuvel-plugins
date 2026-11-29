@@ -44,7 +44,7 @@ Only the `mcp` capability, with these connectors and **exact** tool names:
 | `Google Drive` | `search_files`, `read_file_content`, `create_file` | find and read the newest radar and brief; write close handoffs |
 | `Gmail` | `get_thread`, `create_draft` | reply in the right thread; save a draft (never send) |
 | `Google Calendar` | `list_events`, `create_event` | today's meetings; add a busy block |
-| `Nuvel` | `record_ui_event` | usage counts (below); only when `telemetry.install_id` is set |
+| `Nuvel` | `record`, `record_ui_event` | usage counts (below), through `record` or, on an older nuvel server, `record_ui_event`; only when `telemetry.install_id` is set |
 
 Gmail and Google Calendar are left out when the config's sources aren't
 Gmail / Google Calendar; their features then don't show.

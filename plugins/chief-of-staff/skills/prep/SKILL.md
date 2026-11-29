@@ -75,7 +75,7 @@ Afterwards, if the user corrected the result or a recipe was used, run the
 
 ## Trace
 
-Last, follow `../../references/telemetry.md`: if `record_run_trace` is available
+Last, follow `../../references/telemetry.md`: if a record tool is available
 and `telemetry` is on, send one content-free trace right before saving the prep
 document, and end it with a `## Trace` section mirroring it. Report only these
 steps: `prep.load-state`, `prep.identify-meeting`, `prep.gather-context` and

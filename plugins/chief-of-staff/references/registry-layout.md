@@ -285,8 +285,8 @@ Rules:
   *Decide*, *I owe*, *Waiting on*, *Watching* and *Closed* starts with its
   `T-<n> — `; *Today*, *Moving* and *Journal* items have none (the journal may
   mention IDs: "T-42 new", "T-17 closed").
-- `## Trace` is the last section of every run document: exactly what was sent to
-  `record_run_trace` (ids, counts, outcome) or one line saying why nothing was
+- `## Trace` is the last section of every run document: exactly what was sent through
+  the record tool (ids, counts, outcome) or one line saying why nothing was
   sent (`telemetry.md`). It never contains content.
 - Section headings stay in English (other skills and runs parse them); the
   bullets are in `owner.language`.

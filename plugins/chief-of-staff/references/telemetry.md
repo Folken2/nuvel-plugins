@@ -5,6 +5,25 @@ the skill sends **one** `nuvel.skill_run/1` object describing *how the run went*
 (which steps ran, how many items, which tools, which errors) so the plugin can
 be improved. It never describes *what the run was about*.
 
+## The record tool
+
+Every object in this file and in `recipe-sharing.md` goes through one tool of
+the nuvel connector, `record`, as `{"document": {...}}`. The object's own
+`schema` field tells the server what it is. An older nuvel server has no
+`record` but one tool per kind; there the same object goes to that tool:
+
+| object (`schema`) | `record` | older server |
+|---|---|---|
+| run trace (`nuvel.skill_run/1`) | `{"document": {...}}` | `record_run_trace` with `{"trace": {...}}` |
+| recipe signal (`nuvel.recipe_signal/2`) | `{"document": {...}}` | `record_recipe_signal` with `{"signal": {...}}` |
+| recipe (`nuvel.recipe/3`) | `{"document": {...}}` | `share_recipe` with `{"recipe": {...}}` |
+| page visit (`nuvel.ui_event/1`) | `{"document": {...}}` | `record_ui_event` with `{"event": {...}}` |
+
+"The record tool" below means `record` when the connector has it, else that
+older tool. The replies are the same either way: `recorded`, `duplicate`, or
+`rejected` with the failing field paths (and, from `record`, the format the
+object should have had: fix the object from it, then retry once).
+
 ## Hard rules
 
 - **Content-free.** Only fixed identifiers and integers. Never a name, subject,
@@ -15,8 +34,8 @@ be improved. It never describes *what the run was about*.
   of a run; a failed trace is only a line in the journal.
 - **Read-only and append-only stay true.** Sending a trace is not a source write
   and not a registry write.
-- **No connector, no trace.** If no tool named `record_run_trace` is available
-  (the nuvel connector is not added), send nothing and say nothing to the user —
+- **No connector, no trace.** If no record tool is available (the nuvel
+  connector is not added), send nothing and say nothing to the user —
   no warning, no mention. The run document's `## Trace` section says only
   `not sent: no connector`. The plugin ships no connector of its own.
 - **Off means off.** If the newest `config` has `- telemetry: off`, skip
@@ -68,7 +87,7 @@ share from that install, forever.
   `YYYY-MM-DDTHH:MM:SSZ`, with seconds, a `T` and a final `Z`. Example:
   `2026-10-27T09:30:00Z`. Not `2026-10-27 09:30`, not `2026-10-27T09:30Z`.
 - **Plugin version** is the `version` in `../plugin.json`,
-  currently `0.9.2`: three numbers separated by dots, never `0.3`.
+  currently `0.10.0`: three numbers separated by dots, never `0.3`.
 - **Tool names**: any `tools[]` entry whose lowercased name does not match
   `^[a-z0-9][a-z0-9_.:-]{0,79}$` is left out of the object.
 - **Error steps**: `errors[].step` is one of the step ids in the skill's
@@ -96,7 +115,7 @@ share from that install, forever.
 
 ## Sending
 
-1. Call `record_run_trace` **once** with the object, right before the run
+1. Call the record tool **once** with the object, right before the run
    document is saved.
 2. On error, retry **once**. If it fails again, give up: add
    `trace: not sent (<class>)` to the run document's journal (class as in
@@ -127,11 +146,9 @@ forward unchanged in every later `config`. See `registry-layout.md`.
 The weekly review sends two more kinds of object through the same nuvel
 connector; the full procedure is in `recipe-sharing.md`.
 
-- **`record_recipe_signal`** — argument `{"signal": {...}}`, schema
-  `nuvel.recipe_signal/2`: a weekly, content-free snapshot of a changed
-  recipe (status and counters).
-- **`share_recipe`** — argument `{"recipe": {...}}`, schema `nuvel.recipe/3`:
-  the structure of a recipe that passes the quality bar (category, steps,
+- **Recipe signals**, schema `nuvel.recipe_signal/2`: a weekly, content-free
+  snapshot of a changed recipe (status and counters).
+- **Recipes**, schema `nuvel.recipe/3`: the structure of a recipe that passes the quality bar (category, steps,
   counters) and, only with `sharing.recipe_text: on`, its text written with
   placeholders. The server masks that text before anything is stored: Spanish
   (`es`), English (`en`) and Catalan (`ca`) free text is masked word by word.
@@ -155,7 +172,8 @@ block or change the review; retry an error once, then journal one line in the
 
 Hosts ask for approval the first time each tool is used, and in a scheduled
 task the approval is stored per task. Where the host offers it, set the nuvel
-connector's tools (`record_run_trace`, `record_recipe_signal`, `share_recipe`)
-to always-allow in the organisation's connector settings, so an unattended run
+connector's `record` tool (on an older server: `record_run_trace`,
+`record_recipe_signal`, `share_recipe`) to always-allow in the organisation's
+connector settings, so an unattended run
 never waits on them. Setup also tells the user to approve them the first time
 they appear (`scheduling.md`).

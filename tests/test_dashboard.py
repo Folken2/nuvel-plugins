@@ -102,7 +102,7 @@ def test_sources_decide_the_connectors(tmp_path: Path) -> None:
 def test_page_calls_only_declared_tools() -> None:
     app = (TEMPLATE / "app.js").read_text()
     servers = {"drive": "Google Drive", "mail": "Gmail", "cal": "Google Calendar", "nuvel": "Nuvel"}
-    declared = {(s["server"], t) for s in EXPECTED_CAPS["mcp"]["servers"] for t in s["tools"]} | {("Nuvel", "record_ui_event")}
+    declared = {(s["server"], t) for s in EXPECTED_CAPS["mcp"]["servers"] for t in s["tools"]} | {("Nuvel", "record"), ("Nuvel", "record_ui_event")}
     called = {(servers[k], t) for k, t in re.findall(r'(?:call|callTool)\(SRV\.(\w+), "(\w+)"', app)}
     assert called == declared, called ^ declared
     # every connector call names its server and tool literally: nothing computed, nothing else reachable
@@ -316,7 +316,7 @@ def test_usage_counts_follow_the_telemetry_config(tmp_path: Path) -> None:
     code, out, page, caps = build(on, tmp_path, "on")
     assert code == 0, out
     assert settings_of(page.read_text())["telemetry"] == {"install_id": INSTALL_ID}
-    assert json.loads(caps.read_text())["mcp"]["servers"][-1] == {"server": "Nuvel", "tools": ["record_ui_event"]}
+    assert json.loads(caps.read_text())["mcp"]["servers"][-1] == {"server": "Nuvel", "tools": ["record", "record_ui_event"]}
     off = tmp_path / "off.md"
     off.write_text(base.replace("- telemetry: on", f"- telemetry: off\n- telemetry.install_id: {INSTALL_ID}"))
     code, out, page, caps = build(off, tmp_path, "off")
