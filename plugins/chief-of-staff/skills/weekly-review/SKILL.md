@@ -118,6 +118,9 @@ Afterwards, if the user corrected the result or a recipe was used, run the
    agent), `looks done` marks confirmed by a `close — done` vs answered with
    `keep open`, `prepared` documents vs `learn — draft used|edited` notes, and
    for each task you closed, the days from its first `since` to the close.
+   On a format 2 radar, *Registry health* also names open tasks whose `moved`
+   is 14 days old or more, grouped by the priority they serve
+   (`why: priority-<n>`), so the user can drop or delegate them.
    Drop a line that would be all zeros. Drop *What I learned this week* when
    nothing changed. The journal lists
    the recipe batch: drafts expired, recipes merged, whether an `index` was

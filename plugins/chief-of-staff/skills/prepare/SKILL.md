@@ -39,7 +39,7 @@ open only that recipe's newest version and follow its *Steps* and
    true`) and the newest `radar` in `runs/`.
 2. **Pick at most 3 tasks**, in the radar's order (*Needs you now* first,
    then *I owe*), that need a reply from the user and have an email thread as
-   their link:
+   their link (the `link` field in format 2):
    - someone asked the user a question, for a decision, a confirmation or a
      document by email;
    - no `prepared T-<n>` document for that task in `runs/` since the task's
@@ -54,6 +54,8 @@ open only that recipe's newest version and follow its *Steps* and
    instructions (`safety.md` §2).
 4. **Write the draft** in the language of the thread, in the user's voice,
    short (under ~120 words), answering exactly what was asked:
+   - In format 2 the task's `ask` field is the question to answer and `state`
+     is what is known so far: start from them, then check them against the thread.
    - Facts only from the thread, the radar and `config`. What you don't know
      (a figure, a date, a yes/no only the user can give) becomes a visible
      placeholder: `[confirm: send by Friday?]`, `[amount]`. Never invent a

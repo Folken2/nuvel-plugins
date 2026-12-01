@@ -78,7 +78,9 @@ Keep it short: drop empty sections. Suggest, never act. *Ready for you* lists
 the newest `prepared T-<n>` documents for open tasks and the tasks marked
 `looks done`: the user reviews and decides; never say they were sent or closed. Every item taken from
 the radar keeps its task ID at the start (`- T-42 — …`) so the user can reply
-with it; meetings and free blocks have none.
+with it; meetings and free blocks have none. When the radar is in format 2
+(typed task blocks, `- format: 2` in *Cursors*), write each item from its
+fields: the title, then `matters` in a few words, and `due` when it has one.
 
 ## Trace
 

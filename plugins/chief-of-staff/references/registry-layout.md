@@ -231,21 +231,49 @@ state forward, even when nothing changed.
 - Errors: none.
 
 ## Needs you now
-- T-<n> — <what> — <why it matters> — due <YYYY-MM-DD> — <link>        (max 5)
+- T-<n> — <what, as a short title>                                     (max 5, ranked)
+  - kind: owe
+  - why: priority-2
+  - matters: <one line: why this matters to the user>
+  - ask: "<the request in the sender's words, max 25 words>"
+  - who: <Name> <<address>>
+  - due: <YYYY-MM-DD>
+  - effort: quick
+  - state: <two lines at most: where the thread stands>
+  - link: <https link>
+  - since: <YYYY-MM-DD>
+  - moved: <YYYY-MM-DD>
 
 ## Decide
-- T-<n> — <unsolicited proposal / invitation / opportunity> — <who> — <why it may matter> — due <YYYY-MM-DD> — <link> — since <date>
+- T-<n> — <unsolicited proposal / invitation / opportunity>
+  - kind: decide
+  - why: other
+  - matters: <why it may matter>
+  - who: <who>
+  - effort: quick
+  - link: <https link>
+  - since: <YYYY-MM-DD>
+  - moved: <YYYY-MM-DD>
 
 ## Today
 - 11:00 <meeting> — <one-line context>
 
 ## Open loops
 ### I owe
-- T-<n> — <what> — <who> — due <date> — <link> — since <date>
+- T-<n> — <what>
+  - kind: owe
+  - … (fields as above)
+  - looks done: <what shows it> (<YYYY-MM-DD>) <evidence link>
 ### Waiting on
-- T-<n> — <what> — <who> — due <YYYY-MM-DD> — <link> — since <date>
-- T-<n> — <what> — <who> — <link> — since <date> — looks done: <what shows it> (<date>) <evidence link>
-- T-<n> — <what> — <who> — <link> — since <date> — snoozed until <YYYY-MM-DD>
+- T-<n> — <what>
+  - kind: waiting
+  - why: asked-you
+  - matters: <what waits on their answer>
+  - who: <who>
+  - next check: <YYYY-MM-DD>
+  - since: <YYYY-MM-DD>
+  - moved: <YYYY-MM-DD>
+  - snoozed until: <YYYY-MM-DD>
 ### Closed (last 14 days)
 - T-<n> — <what> — <who> — closed <date> — <done | not mine | expired>
 
@@ -253,7 +281,13 @@ state forward, even when nothing changed.
 - [project] <what changed recently>
 
 ## Watching
-- T-<n> — <slow signals; dated notices with their date/amount: renewals, expiries, invoices>
+- T-<n> — <slow signal; a dated notice with its date and amount: renewal, expiry, invoice>
+  - kind: watching
+  - why: notice
+  - matters: <one line>
+  - due: <YYYY-MM-DD, when dated>
+  - since: <YYYY-MM-DD>
+  - moved: <YYYY-MM-DD>
 
 ## Handoff
 - open: <handoff doc name> — <instruction>
@@ -264,6 +298,7 @@ state forward, even when nothing changed.
 - calendar: 2026-10-20T19:39:10+02:00 — ok
 - seen: <opaque source ids logged in the last ~3 runs, comma-separated>
 - next_task: T-<n>
+- format: 2
 
 ## Trace
 - outcome: success · steps: radar.load-state ok, radar.sweep.email ok (read 14, relevant 3) …
@@ -272,10 +307,49 @@ state forward, even when nothing changed.
 ```
 
 Rules:
+- **Typed tasks (`format: 2`).** Every open task in *Needs you now*,
+  *Decide*, *I owe*, *Waiting on* and *Watching* is its task line followed by
+  indented field bullets, one `key: value` each (keys in English, values in
+  `owner.language` except the codes). A task appears **once** per radar: its
+  loop is its `kind` (`owe`, `decide`, `waiting`, `watching`) and it sits in
+  that section, or in *Needs you now* when it ranks there (then not again in
+  its loop section). *Closed*, *Today*, *Moving* and *Journal* stay one line
+  per item. Google Docs reads the field bullets back as deeper-indented
+  bullets; readers take a bullet indented deeper than the task line above it
+  as that task's field. `## Cursors` says `- format: 2`.
+- **Fields.** Required on every open task: `kind`, `why`, `since`, `moved`;
+  and, except on `watching`, `matters` and `effort`.
+  - `why` (one code, the first that applies, in the ranking order of
+    `sources.md` *What "relevant" means*): `vip`, `priority-<n>` (n = position
+    in `config` `## Priorities`, only when `matters` can say how the task
+    serves it), `deadline`, `asked-you`, `security`, `handoff`, `notice`,
+    `other`.
+  - `matters`: one line, the radar's reading. `ask`: the request in the
+    sender's words, quoted, at most 25 words, never codes, numbers or
+    credentials. The two are never mixed: `ask` is fact, `matters` is
+    interpretation.
+  - `effort`: `quick` (a click or a one-line answer), `short` (under 30 min),
+    `deep`.
+  - `moved`: the date of the newest source activity on the task (a new
+    message, a reply, a change); `since`: when it appeared. A task whose
+    `moved` is 14+ days old and has no `due` shows as *going stale*.
+  - `who`, `due`, `blocks` (what can't move until this is done), `state`
+    (email tasks: where the thread stands, two lines at most), `link`.
+  - `waiting` tasks: `next check` (a follow-up date given, else `due`, else 5
+    working days after `since`).
+  - Marks are fields too: `looks done:`, `kept open:`, `snoozed until:`,
+    `delegated: <Name <address>> — follow up <YYYY-MM-DD>`.
+- **Format 1** (radars before 0.12): one line per task, fields separated by
+  ` — ` as in *Deadlines* and *The user closes tasks* below. The first
+  format-2 radar converts every carried task (same ID; `kind` from its
+  section; `why`, `effort` from the line and the thread; `moved` = `since`
+  when unknown) and says "Typed task fields added (format 2)" in the journal.
+  Readers accept both.
 - `## Owner` holds one bullet: `owner.name` from the newest `config`, copied
   as written. It lets readers of the run (the dashboard, a brief) greet the
   user by name. No name in the config → leave the section out.
-- **Deadlines:** an item with a deadline carries `due YYYY-MM-DD` (the word
+- **Deadlines:** an item with a deadline carries `due: YYYY-MM-DD` (format 1:
+  `due YYYY-MM-DD` in the line; the word
   `due` in English whatever `owner.language` is, the date in
   `owner.timezone`). Turn relative dates into a date ("by Friday" → that
   Friday; "end of month" → its last day; "today" → today). No deadline → leave
@@ -283,7 +357,7 @@ Rules:
   and *Waiting on*, and is carried forward unchanged unless the source moves it.
 - **Task IDs:** see *Task IDs* below. Every item in *Needs you now*,
   *Decide*, *I owe*, *Waiting on*, *Watching* and *Closed* starts with its
-  `T-<n> — `; *Today*, *Moving* and *Journal* items have none (the journal may
+  `T-<n> — ` (in format 2 a task's field bullets follow it); *Today*, *Moving* and *Journal* items have none (the journal may
   mention IDs: "T-42 new", "T-17 closed").
 - `## Trace` is the last section of every run document: exactly what was sent through
   the record tool (ids, counts, outcome) or one line saying why nothing was
@@ -302,13 +376,14 @@ Rules:
   `done` or `not mine` only because of the user's own `close` handoff (chat,
   dashboard). Evidence that a task is finished (a reply saying it's done, a
   Linear issue moved to Done, the user's own sent reply) never closes it:
-  the radar keeps the task where it is and adds a last field `— looks done:
-  <what shows it> (<date>) <evidence link>` (the words `looks done` in English
+  the radar keeps the task where it is and adds the field `looks done:
+  <what shows it> (<date>) <evidence link>` (format 1: the line's last
+  field `— looks done: …`) (the words `looks done` in English
   whatever `owner.language` is, the rest in it). The user confirms (`close —
   done`) or says it isn't (`keep open`). `expired` is the only reason the
   radar applies by itself.
 - **Kept open:** after a `keep open` handoff the radar drops the `looks done`
-  field and writes `— kept open <date>` instead, and suggests closing that task
+  field, writes `kept open: <date>` instead and sets `moved` to that date, and suggests closing that task
   again only on evidence newer than that date.
 - `I owe` is only for real commitments: something the user promised, or a
   direct ask from someone they work with. Inbound the user never asked for
@@ -452,8 +527,8 @@ in English; the draft is in the thread's language.
 ### Snoozed tasks
 
 `snooze until <date>` (a handoff, from the dashboard or chat) hides a task
-until that day: the radar ends its line with `— snoozed until YYYY-MM-DD`
-(English keywords), takes it out of *Needs you now* and keeps it in its loop
+until that day: the radar adds the field `snoozed until: YYYY-MM-DD`
+(format 1: ends the line with `— snoozed until YYYY-MM-DD`; English keywords), takes it out of *Needs you now* and keeps it in its loop
 section. On that date it drops the mark, ranks the task again (it can go back
 to *Needs you now*) and says so in the journal ("T-42 back from snooze").
 
@@ -483,8 +558,9 @@ until YYYY-MM-DD` needs a `task` (*Snoozed tasks* above). `delegated to <Name
 <email>> — follow up YYYY-MM-DD` needs a `task`, and has a `- link:` to the
 email the user sent from the dashboard (*Delegate*): it records what the user
 already did and asks nothing to be sent. The next radar moves the task to
-*Waiting on* with that person, `due <follow-up date>`, the link and `since
-<today>`.
+*Waiting on* (`kind: waiting`) with that person in `who`, the follow-up
+date as `due` and `next check`, the link, `delegated:` and `moved: <today>`
+(format 1: `due <follow-up date>`, the link and `since <today>` in the line).
 
 Notes for `learn` (the radar marks them `done` once `learn` has run):
 
@@ -511,4 +587,4 @@ and quote the matching run's name as the "when".
 - Link to the source instead of copying it. Quote at most one line of any email.
 - Never write secrets, one-time codes, passwords, bank or ID numbers, or health
   details, even when they appear in a source. See `safety.md`.
-- Keep a radar snapshot under ~150 lines: summarise, link, drop stale items.
+- Keep a radar snapshot under ~300 lines (format 2; ~150 in format 1): short fields, summarise, link, drop stale items.

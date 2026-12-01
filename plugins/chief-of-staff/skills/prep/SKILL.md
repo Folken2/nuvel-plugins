@@ -39,7 +39,8 @@ Afterwards, if the user corrected the result or a recipe was used, run the
    attachments list.
 3. Gather context, stopping when you have enough:
    1. The newest `radar`: open loops, *Decide* and *Watching* items involving
-      any attendee or the topic.
+      any attendee or the topic. In format 2 a task's `who` and `matters` fields
+      say who is involved and why it matters: use them for *Open loops*.
    2. Full-text search of `runs/` for attendee names, their company and the topic.
    3. Open handoffs about them.
    4. Recent email threads with the attendees (last 30 days; metadata first,

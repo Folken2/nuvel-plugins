@@ -42,7 +42,8 @@ handoff.
 3. Answer with the fact, **when it was seen** (the run's name), and the source
    link the run recorded. Quote a task's ID (`T-42`) whenever you mention it,
    so the user can answer with it. A question by ID ("what's T-42?") → find
-   that `T-42` line in the newest radar, else search `runs/` for it. If the newest radar is older than ~3 h or shows a
+   that `T-42` line in the newest radar (in format 2, its block: the line and
+   the field bullets under it, so answer with `matters`, `state` and `due`), else search `runs/` for it. If the newest radar is older than ~3 h or shows a
    failed source, say so.
 4. If the registry doesn't have it, say that plainly. Offer to check the live
    source now (Outlook, Teams, OneDrive or Gmail, Slack, Drive) or to run radar
