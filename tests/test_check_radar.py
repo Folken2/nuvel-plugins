@@ -22,7 +22,8 @@ def test_every_fixture_dir_has_a_case() -> None:
 @pytest.mark.parametrize("name", sorted(CASES))
 def test_case(name: str) -> None:
     case, folder = CASES[name], FIXTURES / name
-    out = subprocess.run([sys.executable, str(SCRIPT), "--previous", str(folder / "previous.md"), str(folder / "new.md")],
+    config = ["--config", str(folder / "config.md")] if (folder / "config.md").is_file() else []
+    out = subprocess.run([sys.executable, str(SCRIPT), "--previous", str(folder / "previous.md"), *config, str(folder / "new.md")],
                          capture_output=True, text=True)
     lines = out.stdout.splitlines()
     errors = [l for l in lines if l.startswith("error: ")]

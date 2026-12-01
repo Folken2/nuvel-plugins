@@ -34,12 +34,17 @@ LOOSE_ID_RE = re.compile(r"^T\s*-?\s*0*\d+\b")
 NEXT_RE = re.compile(r"^\s*[-*•]\s+next_task:\s*T-(?P<n>[1-9]\d*)\s*$", re.MULTILINE)
 LINK_RE = re.compile(r"https?://[^\s)>\]]+")
 MD_ESCAPE_RE = re.compile(r"\\([\\`*_{}\[\]()#+\-.!<>|])")  # Google Docs reads back `next\_task`, `\[infra\]`
+FIELD_RE = re.compile(r"^(?P<key>[a-z][a-z ]*?):\s*(?P<value>.*)$")
+FORMAT_RE = re.compile(r"^\s*[-*•]\s+format:\s*(?P<n>\d+)\s*$", re.MULTILINE)
 
 
 @dataclass
 class Radar:
     # id -> list of (section, line)
     tasks: dict[int, list[tuple[str, str]]] = field(default_factory=dict)
+    # id -> {key: value} from the task's indented field bullets (format 2)
+    fields: dict[int, dict[str, str]] = field(default_factory=dict)
+    format: int = 1
     next_task: int | None = None
     problems: list[str] = field(default_factory=list)
 
@@ -52,7 +57,8 @@ class Radar:
         return {i for i, where in self.tasks.items() if all(s == "Closed" for s, _ in where)}
 
     def links(self, n: int) -> set[str]:
-        return {link for _, line in self.tasks.get(n, []) for link in LINK_RE.findall(line)}
+        found = {link for _, line in self.tasks.get(n, []) for link in LINK_RE.findall(line)}
+        return found | set(LINK_RE.findall(self.fields.get(n, {}).get("link", "")))
 
 
 def _section_of(line: str) -> str | None:
@@ -66,22 +72,43 @@ def _section_of(line: str) -> str | None:
     return None
 
 
-def parse(text: str, label: str) -> Radar:
-    text = MD_ESCAPE_RE.sub(r"\1", text)
-    radar = Radar()
-    section = None
+def walk(text: str):
+    """Yield (section, body, parent) per bullet, MD escapes removed. `parent` is None for an item
+    bullet, or the item bullet's body for a field bullet: one indented deeper than the item above it
+    (a typed task's `- key: value` lines, format 2). Google Docs reads nested bullets back with more
+    leading spaces and a blank line after the item, so only relative indentation counts."""
+    text = MD_ESCAPE_RE.sub(r"\1", text or "")
+    section, top, parent = None, None, None
     for raw in text.splitlines():
         heading = _section_of(raw)
         if heading:
-            section = heading
-            continue
-        if section not in TASK_SECTIONS:
+            section, top, parent = heading, None, None
             continue
         bullet = BULLET_RE.match(raw)
         if not bullet:
             continue
+        indent = len(raw) - len(raw.lstrip())
         body = bullet.group("body").strip()
+        if top is not None and indent > top:
+            yield section, body, parent
+            continue
+        top, parent = indent, body
+        yield section, body, None
+
+
+def parse(text: str, label: str) -> Radar:
+    radar = Radar()
+    current = None  # the task the next field bullets belong to
+    for section, body, parent in walk(text):
+        if section not in TASK_SECTIONS:
+            continue
+        if parent is not None:
+            f = FIELD_RE.match(body)
+            if current is not None and f:
+                radar.fields.setdefault(current, {}).setdefault(f.group("key").strip(), f.group("value").strip())
+            continue
         task = TASK_RE.match(body)
+        current = int(task.group("n")) if task else None
         if task:
             radar.tasks.setdefault(int(task.group("n")), []).append((section, body))
         elif LOOSE_ID_RE.match(body):
@@ -89,6 +116,9 @@ def parse(text: str, label: str) -> Radar:
         elif "—" in body:
             radar.problems.append(f"{label}: item without a task ID in {section}: {body[:60]!r}")
         # A bullet with no "—" is a note such as "none", not an item.
+    text = MD_ESCAPE_RE.sub(r"\1", text or "")
+    fm = FORMAT_RE.search(text)
+    radar.format = int(fm.group("n")) if fm else 1
     m = NEXT_RE.search(text)
     radar.next_task = int(m.group("n")) if m else None
     return radar
@@ -109,8 +139,11 @@ def check(previous: str | None, new: str) -> tuple[list[str], list[str], dict[st
         distinct = set(sections)
         if "Closed" in distinct and len(distinct) > 1:
             errors.append(f"T-{n} is both closed and open ({', '.join(sorted(distinct - {'Closed'}))})")
-        others = distinct - {"Needs you now", "Closed"}  # Needs you now may repeat one loop line
-        if len(others) > 1:
+        others = distinct - {"Needs you now", "Closed"}  # format 1: Needs you now may repeat one loop line
+        if cur.format >= 2 and len(where) > 1 and not dupes:
+            errors.append(f"T-{n} is listed more than once ({', '.join(sections)}): in format 2 a task appears once, "
+                          "its loop is its `kind` field")
+        elif len(others) > 1:
             errors.append(f"T-{n} is in more than one section: {', '.join(sorted(others))}")
     if cur.next_task is None:
         errors.append("new radar has no '- next_task: T-<n>' in Cursors")

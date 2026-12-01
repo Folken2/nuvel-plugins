@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Check a new radar document against the radar contract before it is saved.
 
-    python3 check_radar.py [--previous PREVIOUS] NEW
+    python3 check_radar.py [--previous PREVIOUS] [--config CONFIG] NEW
 
 Covers what an unattended run is most likely to get wrong: the header line,
 the sections and their order, deadlines written as real dates, the cursors,
 secrets or long email text copied into the registry, and every task-ID rule
 (check_task_ids.py, run on the same two documents). PREVIOUS and NEW are the
 text of two radars (Markdown, or what a storage connector reads back from a
-Google Doc). Leave out --previous on the very first radar.
+Google Doc). Leave out --previous on the very first radar. A radar whose
+Cursors say `- format: 2` has typed tasks (a task line plus indented `- key:
+value` fields) and is held to the format-2 rules; CONFIG (the newest `config`)
+lets the check know how many `## Priorities` there are.
 
 Prints `error: ...` and `warning: ...` lines, then `tasks_new`, `tasks_closed`,
 `id_errors` and `result: ok` or `result: failed`. Exit 0 = no errors, 1 =
@@ -49,6 +52,12 @@ SECRET_PATTERNS = [
 CARD_RE = re.compile(r"\b(?:\d[ -]?){13,19}\b")
 LONG_BULLET = 400   # characters: summarise and link instead
 MAX_LINES = 150
+MAX_LINES_TYPED = 300  # format 2: a few field lines per task
+MAX_ASK_WORDS = 25
+KINDS = {"Decide": "decide", "I owe": "owe", "Waiting on": "waiting", "Watching": "watching"}
+WHY_RE = re.compile(r"^(vip|priority-[1-9]\d*|deadline|asked-you|security|handoff|notice|other)$")
+EFFORTS = ("quick", "short", "deep")
+DATE_FIELDS = ("due", "next check", "since", "moved", "kept open", "snoozed until")
 MAX_NEEDS = 5
 CLOSE_REASONS = ("done", "not mine", "expired")  # the user's close handoff, or the radar's own `expired`
 LOOKS_DONE_RE = re.compile(r"—\s*looks done:\s*(.+)$")
@@ -69,25 +78,99 @@ def luhn(digits: str) -> bool:
 
 
 def sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
+    """Section order and each section's item bullets. A typed task's field bullets (indented deeper
+    than the item above them) are not items: they are read through check_task_ids.parse."""
     order: list[str] = []
     body: dict[str, list[str]] = {}
-    cur = None
+    cur, top = None, None
     for line in text.splitlines():
         m = HEADING_RE.match(line)
         if m and not BULLET_RE.match(line):
             name = m.group(2).strip()
             known = next((s for s in SECTIONS if s.lower() == name.lower()), None)
+            cur, top = known, None
             if known:
-                cur = known
                 order.append(known)
                 body.setdefault(known, [])
-                continue
-            cur = None
             continue
         b = BULLET_RE.match(line)
         if cur and b:
+            indent = len(line) - len(line.lstrip())
+            if top is not None and indent > top:
+                continue
+            top = indent
             body[cur].append(b.group(1).strip())
     return order, body
+
+
+def priorities(config: str | None) -> int | None:
+    """How many numbered items the config's `## Priorities` has (None: no config given)."""
+    if config is None:
+        return None
+    n, inside = 0, False
+    for line in MD_ESCAPE_RE.sub(r"\1", config).splitlines():
+        if re.match(r"^\s*#{1,3}\s", line):
+            inside = line.strip().lstrip("#").strip().lower() == "priorities"
+        elif inside and re.match(r"^\s*(\d+[.)]|[-*•])\s+\S", line):
+            n += 1
+    return n
+
+
+def typed(radar: "check_task_ids.Radar", n_priorities: int | None, today: dt.date | None) -> tuple[list[str], list[str]]:
+    """Format-2 rules for each open task's fields (references/registry-layout.md, radar run)."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    for n, where in sorted(radar.tasks.items()):
+        sec = where[0][0]
+        f = radar.fields.get(n, {})
+        if sec == "Closed":
+            if "looks done" in f:
+                errors.append(f"T-{n} is in Closed and marked `looks done`: a closed task needs no mark")
+            continue
+        missing = [k for k in ("kind", "why", "since", "moved") if not f.get(k)]
+        if missing:
+            errors.append(f"T-{n} in {sec} has no {', '.join(missing)} field (format 2: '  - key: value' under the task line)")
+        kind, why, effort = f.get("kind", "").lower(), f.get("why", "").lower(), f.get("effort", "").lower()
+        if kind and kind not in KINDS.values():
+            errors.append(f"T-{n}: kind {kind!r} is not one of {', '.join(KINDS.values())}")
+        elif kind and sec in KINDS and KINDS[sec] != kind:
+            errors.append(f"T-{n} is in {sec} with kind {kind!r}: its section must match its kind (or be Needs you now)")
+        if sec == "Needs you now" and kind == "watching":
+            errors.append(f"T-{n}: a watching task never goes in Needs you now")
+        if why and not WHY_RE.match(why):
+            errors.append(f"T-{n}: why {why!r} is not a known code (vip, priority-<n>, deadline, asked-you, security, handoff, notice, other)")
+        pm = re.match(r"^priority-(\d+)$", why)
+        if pm and n_priorities is not None and int(pm.group(1)) > n_priorities:
+            errors.append(f"T-{n}: {why} but config has {n_priorities} priorities")
+        if effort and effort not in EFFORTS:
+            errors.append(f"T-{n}: effort {effort!r} is not quick, short or deep")
+        dates = {}
+        for key in DATE_FIELDS:
+            if key in f:
+                val = f[key].split()[0].rstrip(".,;") if f[key].split() else ""
+                try:
+                    dates[key] = dt.date.fromisoformat(val)
+                except ValueError:
+                    errors.append(f"T-{n}: `{key}:` must be a date YYYY-MM-DD, got {f[key][:20]!r}")
+        if "since" in dates and "moved" in dates and dates["moved"] < dates["since"]:
+            errors.append(f"T-{n}: moved {dates['moved']} is before since {dates['since']}")
+        if "snoozed until" in f and sec == "Needs you now":
+            errors.append(f"T-{n} is snoozed: it stays out of Needs you now until its date")
+        if "looks done" in f and not re.search(r"\(\d{4}-\d{2}-\d{2}\)", f["looks done"]):
+            warnings.append(f"T-{n}: `looks done` should say when, as (YYYY-MM-DD), and link the evidence")
+        ask = f.get("ask", "")
+        if ask and len(re.findall(r"\S+", ask)) > MAX_ASK_WORDS:
+            errors.append(f"T-{n}: `ask` has {len(ask.split())} words (max {MAX_ASK_WORDS}): quote the request, not the email")
+        if kind != "watching":
+            for key in ("matters", "effort"):
+                if not f.get(key):
+                    warnings.append(f"T-{n} has no `{key}` field")
+        if kind == "waiting":
+            if "next check" not in f:
+                warnings.append(f"T-{n} is waiting with no `next check` date")
+            elif today and "next check" in dates and dates["next check"] < today:
+                warnings.append(f"T-{n}: next check {dates['next check']} has passed: look at it this run")
+    return errors, warnings
 
 
 def items(lines: list[str]) -> list[str]:
@@ -95,7 +178,7 @@ def items(lines: list[str]) -> list[str]:
     return [b for b in lines if "—" in b or check_task_ids.TASK_RE.match(b)]
 
 
-def check(previous: str | None, new: str) -> tuple[list[str], list[str], dict[str, int]]:
+def check(previous: str | None, new: str, config: str | None = None) -> tuple[list[str], list[str], dict[str, int]]:
     errors: list[str] = []
     warnings: list[str] = []
     raw = new
@@ -152,7 +235,7 @@ def check(previous: str | None, new: str) -> tuple[list[str], list[str], dict[st
             if bad:
                 errors.append(f"seen holds something that is not an opaque id (names, subjects or addresses): {bad[0][:40]!r}")
             continue
-        if c.startswith("next_task:"):
+        if c.startswith(("next_task:", "format:")):
             continue
         cm = CURSOR_RE.match(c)
         if not cm:
@@ -178,8 +261,10 @@ def check(previous: str | None, new: str) -> tuple[list[str], list[str], dict[st
                 warnings.append(f"{sec}: a {len(b)}-character line; summarise and link instead of copying: {b[:50]!r}")
     if sum(1 for l in text.splitlines() if l.lstrip().startswith(">")) > 1:
         errors.append("more than one quoted line ('>'): quote at most one line of any email")
-    if len(lines) > MAX_LINES:
-        warnings.append(f"the radar is {len(lines)} lines (keep it under ~{MAX_LINES}: summarise, drop stale items)")
+    cur_radar = check_task_ids.parse(raw, "new")
+    limit = MAX_LINES_TYPED if cur_radar.format >= 2 else MAX_LINES
+    if len(lines) > limit:
+        warnings.append(f"the radar is {len(lines)} lines (keep it under ~{limit}: summarise, drop stale items)")
     for link in re.findall(r"<?(http://[^\s>]+)", text):
         warnings.append(f"plain http link: {link[:60]}")
 
@@ -190,7 +275,13 @@ def check(previous: str | None, new: str) -> tuple[list[str], list[str], dict[st
 
     # Human in the loop: the radar never closes a task on evidence, only the user does
     prev_tasks = check_task_ids.parse(previous, "previous").tasks if previous is not None else {}
-    cur_tasks = check_task_ids.parse(raw, "new").tasks
+    cur_tasks = cur_radar.tasks
+    if cur_radar.format >= 2:
+        hm = HEADER_RE.match(first.strip())
+        day = dt.date.fromisoformat(hm.group(1)) if hm else None
+        t_err, t_warn = typed(cur_radar, priorities(config), day)
+        errors += t_err
+        warnings += t_warn
     for n, where in sorted(cur_tasks.items()):
         closed_lines = [line for sec, line in where if sec == "Closed"]
         was_closed = any(sec == "Closed" for sec, _ in prev_tasks.get(n, []))
@@ -226,15 +317,17 @@ def check(previous: str | None, new: str) -> tuple[list[str], list[str], dict[st
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--previous", type=Path, help="text of the previous radar (leave out on the first radar)")
+    parser.add_argument("--config", type=Path, help="text of the newest config (checks priority-<n> against its Priorities)")
     parser.add_argument("new", type=Path, help="text of the new radar, before it is saved")
     args = parser.parse_args(argv)
     try:
         previous = args.previous.read_text(encoding="utf-8") if args.previous else None
+        config = args.config.read_text(encoding="utf-8") if args.config else None
         new = args.new.read_text(encoding="utf-8")
     except OSError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    errors, warnings, counts = check(previous, new)
+    errors, warnings, counts = check(previous, new, config)
     for line in errors:
         print(f"error: {line}")
     for line in warnings:

@@ -113,6 +113,14 @@
     ],
     "warnings": []
   },
+  "placeholder-stub": {
+    "description": "A stub written to reserve the name (seen live: only `PLACEHOLDER`).",
+    "exit": 1,
+    "errors": [
+      "first line is not"
+    ],
+    "warnings": []
+  },
   "seen-has-address": {
     "description": "An address in the seen list.",
     "exit": 1,
@@ -173,12 +181,74 @@
     ],
     "warnings": []
   },
-  "placeholder-stub": {
-    "description": "A stub written to reserve the name (seen live: only `PLACEHOLDER`).",
+  "typed-ask-too-long": {
+    "description": "Format 2: `ask` copies the email instead of quoting the request.",
     "exit": 1,
     "errors": [
-      "first line is not"
+      "`ask` has"
     ],
     "warnings": []
+  },
+  "typed-bad-date": {
+    "description": "Format 2: `moved` is not a date.",
+    "exit": 1,
+    "errors": [
+      "`moved:` must be a date"
+    ],
+    "warnings": []
+  },
+  "typed-duplicate-id": {
+    "description": "Format 2: a task listed in Needs you now and again in I owe.",
+    "exit": 1,
+    "errors": [
+      "T-12 is listed more than once"
+    ],
+    "warnings": []
+  },
+  "typed-kind-mismatch": {
+    "description": "Format 2: a task under I owe with kind waiting.",
+    "exit": 1,
+    "errors": [
+      "is in I owe with kind 'waiting'"
+    ],
+    "warnings": []
+  },
+  "typed-missing-why": {
+    "description": "Format 2: an open task without its `why` field.",
+    "exit": 1,
+    "errors": [
+      "T-14 in Needs you now has no why field"
+    ],
+    "warnings": []
+  },
+  "typed-ok": {
+    "description": "Format 2: typed task blocks, as Google Docs reads them back, converted from a format-1 previous radar.",
+    "exit": 0,
+    "errors": [],
+    "warnings": []
+  },
+  "typed-priority-out-of-range": {
+    "description": "Format 2: priority-3 but the config has 2 priorities.",
+    "exit": 1,
+    "errors": [
+      "priority-3 but config has 2 priorities"
+    ],
+    "warnings": []
+  },
+  "typed-snoozed-in-needs": {
+    "description": "Format 2: a snoozed task left in Needs you now.",
+    "exit": 1,
+    "errors": [
+      "T-12 is snoozed"
+    ],
+    "warnings": []
+  },
+  "typed-waiting-no-next-check": {
+    "description": "Format 2: a waiting task with no `next check` date.",
+    "exit": 0,
+    "errors": [],
+    "warnings": [
+      "T-11 is waiting with no `next check` date"
+    ]
   }
 }
