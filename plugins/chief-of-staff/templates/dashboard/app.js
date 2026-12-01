@@ -533,7 +533,7 @@ function todoRow(x, withAct, opt) {
     bits.forEach(function (b, i) { if (i) subT.append(" · "); subT.append(b); });
     return h("div", { class: "row typed" + (done ? " done" : ""), role: "button", tabindex: "0", onclick: function () { openSheet(x, "todo"); },
       onkeydown: function (e) { if (e.key === "Enter") openSheet(x, "todo"); } },
-      opt.num ? h("span", { class: "num", text: String(opt.num) }) : stc(x, "todo"),
+      stc(x, "todo"),
       h("div", {}, h("div", { class: "tt", text: x.title }), bits.length ? subT : null, opt.matters && x.why ? h("div", { class: "sm", text: x.why }) : null),
       h("div", { class: "rt" }, prepared(x) ? h("span", { class: "chip ready", text: t("draftReady") }) : null,
         withAct && a && !done ? h("button", { class: "act ghost", type: "button", onclick: function (e) {
@@ -688,8 +688,8 @@ function vTodoTyped(v) {
   if (todoFilter === "stale") return vStale(v, all);
   if (!all.length) { v.append(h("div", { class: "empty", text: t("allClear") })); return v; }
   var three = all.filter(function (x) { return x.rank; }).slice(0, 3); if (!three.length) three = all.slice(0, 3);
-  v.append(h("div", { class: "three" }, h("div", { class: "three-h" }, h("h2", { text: t("three") }), h("span", { class: "s", text: t("threeSub") })),
-    three.map(function (x, i) { return todoRow(x, true, { num: i + 1, matters: true }); })));
+  v.append(h("div", { class: "blk three" }, h("div", { class: "blk-h" }, h("h2", { text: t("three") }), h("span", { class: "s", text: t("threeSub") })),
+    h("div", { class: "list" }, three.map(function (x) { return todoRow(x, true, { matters: true }); }))));
   var stl = all.filter(isStale);
   if (stl.length) v.append(h("div", { class: "stale-b" }, h("span", {}, h("b", { text: stl.length === 1 ? t("staleBanner1") : t("staleBanner", { n: stl.length }) }), " " + t("staleAsk")),
     h("button", { class: "act", type: "button", onclick: function () { todoFilter = "stale"; render(); }, text: t("review") })));
