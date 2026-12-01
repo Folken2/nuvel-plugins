@@ -317,7 +317,9 @@ def test_registry_keeps_the_current_radar_in_now_and_the_rest_in_day_folders() -
     for rule in ("#### Find or create a folder", "#### The current radar: `runs/now/`", "Check the returned title",
                  "use the oldest", "Create first, move second"):
         assert rule in layout, rule
-    assert "list `runs/now/`" in layout.split('## Finding "the newest"')[1]  # the fast path comes first
+    finding = layout.split('## Finding "the newest"')[1]
+    assert "list\n`runs/now/`" in finding  # the fast path comes first, for readers
+    assert "**The radar** finds the previous radar with the full search" in finding  # the writer never relies on now/ alone
     radar = (COS / "skills/radar/SKILL.md").read_text(encoding="utf-8")
     assert "in `runs/now/`" in radar and "move the previous radar out of `now/`" in radar
     for skill in ("brief", "prepare", "prep", "weekly-review", "setup", "learn"):

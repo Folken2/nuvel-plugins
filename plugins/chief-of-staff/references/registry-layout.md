@@ -170,10 +170,18 @@ most dependable path.
 
 ## Finding "the newest"
 
-**The current radar:** list `runs/now/` (Drive: `parentId = '<now id>' and
-title contains 'radar'`; the `now` ID is in `storage.folders`, else find the
-folder as above, without creating it) and take the greatest name. No `now/`,
-or no usable radar in it → search all of `runs/` as below.
+**The current radar, for every reader except the radar itself:** list
+`runs/now/` (Drive: `parentId = '<now id>' and title contains 'radar'`; the
+`now` ID is in `storage.folders`, else find the folder as above, without
+creating it) and take the greatest name. One small result instead of every
+radar of the last days. No `now/`, or no usable radar in it → search all of
+`runs/` as below.
+
+**The radar** finds the previous radar with the full search below, never
+`now/` alone: it builds on that document, so it must not miss one written
+elsewhere (by an older plugin version, or when `now/` couldn't be made). Its
+own new radar then goes back in `now/`, so a reader that took an older radar
+from `now/` is right again after the next run.
 
 **Anything else, or as the fallback:** list the folder restricted to a
 recent window and take the greatest name, e.g.

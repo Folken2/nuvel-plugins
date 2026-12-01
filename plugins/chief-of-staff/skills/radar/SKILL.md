@@ -63,7 +63,7 @@ becomes a lesson. Interactive run corrected by the user, or a recipe was used
    report — never create one.
 2. Read the newest `config` document. If `paused: true`, write nothing and reply
    "Chief of staff is paused." Done.
-3. Read the **previous radar** (newest `radar` in `runs/`, skipping a stub without
+3. Read the **previous radar** (newest `radar` anywhere in `runs/`, with the full search, not `now/` alone; skipping a stub without
    the `# Radar ·` header: *Finding "the newest"*). No previous radar →
    this is the first run: window = last 7 days.
 4. Read open handoffs: documents in `handoff/` newer than ~30 days that the
