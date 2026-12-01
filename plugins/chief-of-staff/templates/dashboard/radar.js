@@ -21,7 +21,12 @@
   var PREPARED_TITLE_RE = /^(\d{4}-\d{2}-\d{2}) (\d{2})(\d{2}) prepared (T-[1-9]\d*)$/;
 
   function unescapeMd(s) { return s.replace(/\\([\[\]()*_`#>\\-])/g, "$1"); }
-  function stripMd(s) { return unescapeMd(s).replace(/\*\*?([^*]+)\*\*?/g, "$1").trim(); }
+  /** Task IDs are for the registry and the routines, never for the user to read: "(T-20, T-17)", "T-21:" go. */
+  function noIds(s) {
+    return String(s || "").replace(/\s*\((?:\s*T-\d+\s*(?:,|and|i|y|&)?)+\s*\)/g, "")
+      .replace(/\bT-\d+\b(?:\s*(?:,|and|i|y|&)\s*T-\d+\b)*\s*:?\s*/g, "").replace(/\s{2,}/g, " ").trim();
+  }
+  function stripMd(s) { return noIds(unescapeMd(s).replace(/\*\*?([^*]+)\*\*?/g, "$1")); }
 
   function sectionOf(line) {
     if (/^\s*[-*•]\s/.test(line)) return null;
@@ -85,7 +90,10 @@
   }
 
   function gmailThreadId(link) {
-    var m = /#[^/]*\/thread-f:(\d+)/.exec(link || "");
+    if (!/^https:\/\/mail\.google\.com\//.test(link || "")) return null;
+    var hex = /#[^/]*\/([0-9a-f]{12,20})(?:[?|&].*)?$/.exec(link);  // "#all/1a2241f4bc5e6eff": already the API's thread id
+    if (hex) return hex[1];
+    var m = /#[^/]*\/thread-f:(\d+)/.exec(link);
     if (!m || typeof BigInt === "undefined") return null;
     try { return BigInt(m[1]).toString(16); } catch (e) { return null; }
   }
@@ -262,7 +270,18 @@
     if ((m = /^close\s*[—–-]\s*(done|not mine)\b/.exec(i))) return { task: task[1], reason: m[1] };
     if (/^keep open\b/.test(i)) return { task: task[1], reason: "keep open" };
     if ((m = /^snooze until (\d{4}-\d{2}-\d{2})\b/.exec(i))) return { task: task[1], reason: "snooze until " + m[1] };
+    if ((m = /^\s*[-*]\s*instruction:\s*delegated to (.+?)\s+[—–-]\s+follow up (\d{4}-\d{2}-\d{2})\s*$/mi.exec(s))) {
+      var lk = /^\s*[-*]\s*link:\s*<?(https:\/\/[^\s<>]+)>?\s*$/mi.exec(s);
+      return { task: task[1], reason: "delegated", to: m[1], followUp: m[2], link: lk ? lk[1] : null };
+    }
     return null;
+  }
+
+  /** The handoff the board writes after the user sent a task to someone: the radar moves it to Waiting on. */
+  function delegation(taskId, d, stamp) {  // d: {to: "Name <email>", followUp: "YYYY-MM-DD", link}
+    return "# Handoff · " + stamp + "\n\n- instruction: delegated to " + String(d.to).replace(/\s+/g, " ") +
+      " — follow up " + d.followUp + "\n- task: " + taskId + (d.link ? "\n- link: <" + d.link + ">" : "") +
+      "\n- from: dashboard (on behalf of the user)\n";
   }
 
   /** `- paused: true` in a config document. */
@@ -318,6 +337,6 @@
   }
 
   return { sections: sections, item: item, parseRadar: parseRadar, parseBrief: parseBrief, newest: newest, byName: byName, isRadar: isRadar, newestRadar: newestRadar,
-    titleTime: titleTime, handoff: handoff, parseHandoff: parseHandoff, isPaused: isPaused, dueBetween: dueBetween, preparedByTask: preparedByTask, parsePrepared: parsePrepared,
+    titleTime: titleTime, handoff: handoff, delegation: delegation, parseHandoff: parseHandoff, noIds: noIds, isPaused: isPaused, dueBetween: dueBetween, preparedByTask: preparedByTask, parsePrepared: parsePrepared,
     parseLessons: parseLessons, newestLessons: newestLessons, note: note, gmailThreadId: gmailThreadId, hash: hash };
 });

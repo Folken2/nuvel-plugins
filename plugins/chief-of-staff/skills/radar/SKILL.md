@@ -165,7 +165,11 @@ what you found:
   <today>`, and mark the handoff `done`. A `snooze until <date>` handoff → end
   the task's line with `— snoozed until <date>`, take it out of *Needs you
   now*, and mark the handoff `done`; on that date drop the mark and rank the
-  task again (journal: "T-42 back from snooze"). Notes for `learn` (`learn —
+  task again (journal: "T-42 back from snooze"). A `delegated to <person> —
+  follow up <date>` handoff (the user sent it from the dashboard) → move the
+  task, same ID, out of *Needs you now* / *Decide* / *I owe* to *Waiting on*
+  with that person, `due <date>`, the handoff's link and `since <today>`, and
+  mark the handoff `done`. Notes for `learn` (`learn —
   …`, `lesson — keep|drop …`) and any `close — not mine` or `keep open`
   applied this run → run `learn` at the end (*From decisions*) and mark those
   handoffs `done`. A handoff whose `task` is no longer

@@ -57,8 +57,9 @@ without them (`../../references/registry-layout.md`).
    Skip it when both are already the same.
 6. **Tell the user** (in their language, at most 3 lines): the link; that the
    first time they open it, Claude asks to let the page use Google Drive (and
-   Gmail and Google Calendar when they first reply or block time); that it
-   never sends anything, drafts wait in Gmail. Offer once to pin it.
+   Gmail, Google Calendar and Claude when they first open Mail, reply,
+   delegate or block time); that replies wait as Gmail drafts, and only
+   *Delegate* sends an email, when they press **Send**. Offer once to pin it.
 
 Run this skill again whenever the plugin is newer than the recorded dashboard version, or
 the `config`'s language, timezone, working hours, folders or sources changed:

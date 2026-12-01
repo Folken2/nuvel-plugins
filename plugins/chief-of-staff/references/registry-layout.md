@@ -479,7 +479,12 @@ to `learn` — never to send, reply, accept or delete. `task` is optional: with 
 `close — not mine` — and the next radar moves the task to *Closed* with that
 reason; it changes only the registry. `keep open` needs a `task`: the user
 says a task the radar thinks looks done isn't (*Kept open* above). `snooze
-until YYYY-MM-DD` needs a `task` (*Snoozed tasks* above).
+until YYYY-MM-DD` needs a `task` (*Snoozed tasks* above). `delegated to <Name
+<email>> — follow up YYYY-MM-DD` needs a `task`, and has a `- link:` to the
+email the user sent from the dashboard (*Delegate*): it records what the user
+already did and asks nothing to be sent. The next radar moves the task to
+*Waiting on* with that person, `due <follow-up date>`, the link and `since
+<today>`.
 
 Notes for `learn` (the radar marks them `done` once `learn` has run):
 

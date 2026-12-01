@@ -306,3 +306,54 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 .sugg{margin-top:26px}
 .sugg .v-sub{margin:0 0 6px;font-size:13.5px}
 .sugg .rt{display:flex;align-items:center;gap:6px}
+
+/* Mail: the flagged emails as an inbox (list + reading pane); one column at phone width. */
+.view.mailv{max-width:1180px;padding-bottom:60px}
+.mgrid{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:0;border-top:1px solid var(--line);min-height:60vh}
+.mlist{border-right:1px solid var(--line);padding-right:8px}
+.mlist .grp{padding-top:14px}
+.mrow{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;width:100%;text-align:left;border:0;background:transparent;padding:10px 8px;border-radius:8px;cursor:pointer;align-items:start}
+.mrow:hover{background:var(--hover)}
+.mrow.on{background:var(--accent-soft)}
+.mrow .av{width:30px;height:30px;font-size:11.5px}
+.mm{display:flex;flex-direction:column;min-width:0;gap:1px}
+.mt{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.mt b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt .sig{flex:none}
+.ms{font-size:13.5px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mw{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mread{padding:6px 0 0 28px;min-width:0}
+.mread.empty{border:0;align-self:start;padding-top:60px}
+.mbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0 10px;position:sticky;top:0;background:var(--bg);z-index:1}
+.mbar .sp{flex:1}
+.mbar a.act{display:inline-grid;place-items:center;text-decoration:none;padding:4px 8px}
+.mbar svg,.mback svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mback{display:none;align-items:center;gap:4px}
+.msubj{font-size:21px;line-height:1.3;font-weight:650;margin:4px 0 4px;overflow-wrap:anywhere}
+.mwhy{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.msgs{display:flex;flex-direction:column;gap:8px}
+.msg{border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.msg.open{box-shadow:0 1px 2px rgba(15,15,15,.05)}
+.mhead{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;border:0;background:transparent;padding:10px 12px;cursor:pointer;border-radius:10px}
+.mhead:hover{background:var(--hover)}
+.mhead .av{width:30px;height:30px;font-size:11.5px}
+.mfrom{display:flex;flex-direction:column;min-width:0}
+.mfrom b{font-weight:600;font-size:14px}
+.maddr,.msnip{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mdate{font-size:12.5px;color:var(--faint);white-space:nowrap}
+.mto{font-size:12.5px;color:var(--muted);padding:0 12px 0 52px;margin-top:-4px}
+.mbody{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;line-height:1.6;padding:12px 14px 16px 52px}
+.matt{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 14px 52px}
+@container app (max-width:760px){
+  .mgrid{grid-template-columns:minmax(0,1fr)}
+  .mlist{border-right:0;padding-right:0}
+  .mailv.reading .mlist,.mailv.reading .mail-h{display:none}
+  .mailv:not(.reading) .mread{display:none}
+  .mread{padding-left:0}
+  .mback{display:inline-flex}
+  .mbody,.mto,.matt{padding-left:14px}
+}
+
+/* Delegate panel in the sheet */
+.compose .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.compose.dlg .bigbtn svg,.acts > .bigbtn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}

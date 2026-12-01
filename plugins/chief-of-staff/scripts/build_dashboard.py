@@ -31,7 +31,9 @@ LANGUAGES = ("en", "ca", "es")  # UI strings; any other owner.language shows Eng
 # Exact upstream tool names the page calls. Microsoft 365: fill in once the names are known.
 GOOGLE = {
     "drive": ("Google Drive", ["search_files", "read_file_content", "create_file"]),
-    "mail": ("Gmail", ["get_thread", "create_draft"]),
+    # get_thread: the Mail view and Claude's context; search_threads: people the user writes to;
+    # forward / send_message: only the Delegate button's Send, on the user's click.
+    "mail": ("Gmail", ["get_thread", "create_draft", "search_threads", "forward", "send_message"]),
     "calendar": ("Google Calendar", ["list_events", "create_event"]),
 }
 MICROSOFT = None
@@ -139,7 +141,10 @@ def capabilities(settings: dict) -> dict:
         servers.append(GOOGLE["calendar"])
     if settings["telemetry"]["install_id"]:
         servers.append(NUVEL)
-    return {"mcp": {"servers": [{"server": s, "tools": list(tools)} for s, tools in servers]}}
+    caps: dict = {"mcp": {"servers": [{"server": s, "tools": list(tools)} for s, tools in servers]}}
+    if settings["email"] == "gmail":
+        caps["sample"] = {}  # Claude writes the delegation email from the task and its thread
+    return caps
 
 
 def render(settings: dict) -> str:

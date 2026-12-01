@@ -29,9 +29,10 @@ If the user wants an action taken ("reply to Ana"), that is a separate request i
 an interactive session — routines only **suggest** it in the radar document.
 
 **The dashboard is the one exception, and only on the user's click**
-(`dashboard.md`): the page may create a Gmail **draft** (never send it), add a
-**busy block** to the user's own calendar (no attendees, no notifications), and
-create close **handoffs** in the registry. It runs in the user's browser with
+(`dashboard.md`): the page may create a Gmail **draft**, send the one
+**delegation email** the user read and pressed **Send** on (to the address they
+chose), add a **busy block** to the user's own calendar (no attendees, no
+notifications), and create **handoffs** in the registry. It runs in the user's browser with
 their own connectors; no skill or routine gains these writes.
 
 ## 1b. The user decides
