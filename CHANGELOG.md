@@ -7,13 +7,13 @@ All notable changes to the plugins in this repo. Versions are per plugin.
 ### Added
 
 - **Typed radar (format 2).** Each open task is a block of named fields
-  under its line: `kind`, `why` (vip, priority-<n>, deadline, asked-you,
+  under its line: `kind`, `why` (priority-<n>, deadline, asked-you,
   security, handoff, notice, other), `matters`, `ask`, `who`, `due`,
   `blocks`, `state`, `link`, `since` and `moved`. A task appears once; its loop is its `kind`. The radar marks it
   with `- format: 2` in *Cursors*. Spec: `docs/specs/2026-12-01-typed-radar.md`.
 - **Importance-first To-do** on the dashboard for typed radars: *Today's 3*
   (the radar's rank), then groups by why: security, each of your priorities
-  (named from your config), VIP, deadlines, asked you, handoffs, with the rest
+  (named from your config), deadlines, asked you, handoffs, with the rest
   folded into one card. Each row is the title and one quiet line: why, who
   and how long the task has been open.
 - **Going stale**: tasks that have not moved in 14 days, with no date and not
@@ -40,6 +40,8 @@ All notable changes to the plugins in this repo. Versions are per plugin.
 - The save button says *Save draft*. "Couldn't load the thread" now says why:
   Gmail keeps some messages, such as security alerts, from connected apps.
 - `who: Name <address>` shows only the name; the address fills the reply's *To*.
+- No *VIP* reason: who a task comes from is not why it matters. A VIP's task
+  gets its real reason and ranks higher; `check_radar.py` rejects `why: vip`.
 - Rebuild the dashboard (`dashboard` skill) to get the new To-do.
 
 ### Fixed

@@ -119,10 +119,11 @@ what you found:
   (*Typed tasks* and *Fields* in `registry-layout.md`). One block per task, in
   one section: its loop is `kind`; a task ranked into *Needs you now* is not
   repeated in its loop section. For each task decide, and write down:
-  - `why`: the first reason that applies (`vip`, `priority-<n>` for the n-th
+  - `why`: the first reason that applies (`priority-<n>` for the n-th
     of `config`'s `## Priorities` when you can say how it serves it, `deadline`,
     `asked-you`, `security`, `handoff`, `notice`, `other`). Never stretch a
-    task to fit a priority.
+    task to fit a priority. Who it comes from is never the reason: a VIP's
+    task gets its real `why` and ranks higher; `who` already names them.
   - `matters`: one line, your reading of why it matters to the user.
   - `ask`: what the person asked, in their words, quoted, at most 25 words.
     Facts only; never mixed with `matters`.

@@ -199,7 +199,12 @@ def test_parser_reads_typed_tasks_and_still_reads_one_line_radars() -> None:
     assert lumen["ask"] == "Can you send the signed renewal today?" and lumen["why"].startswith("Their offer expires")
     assert lumen["threadId"] == format(1880414779648821934, "x") and lumen["title"] == "Sign the renewal with Lumen Logistics"
     assert (todo["T-14"]["loop"], todo["T-14"]["blocks"]) == ("decide", "Barcelona office lease")
-    assert todo["T-16"]["whyCode"] == "vip"
+    assert todo["T-16"]["whyCode"] == "deadline"
+    old = json.loads(node(
+        'const R=require("./plugins/chief-of-staff/templates/dashboard/radar.js"),fs=require("fs");'
+        'const t=fs.readFileSync("tests/fixtures/radar/typed-vip/new.md","utf8");'
+        'console.log(JSON.stringify(R.parseRadar(t).todo.find(x=>x.id==="T-16").whyCode));'))
+    assert old == "other"  # `vip` was dropped as a reason; an older radar's value reads as other
     dele = {x["id"]: x for x in typed["dele"]}
     assert dele["T-9"]["nextCheck"] == "2026-11-18" and dele["T-11"]["delegated"] == {"to": "Laia Mas", "followUp": "2026-11-20"}
     assert out["pri"] == ["Renew the key logistics contracts", "Open the Barcelona office"]

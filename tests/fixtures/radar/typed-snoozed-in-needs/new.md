@@ -59,7 +59,7 @@
   - T-16 — Send the board deck draft to Elena
       
       - kind: owe
-      - why: vip
+      - why: deadline
       - matters: Elena reviews it before the board on the 24th.
       - who: Elena Costa
       - due: 2026-11-21

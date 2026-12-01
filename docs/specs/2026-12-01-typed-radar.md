@@ -14,6 +14,12 @@ has no effort chip, effort filter or *Quick wins* segment. Older radars that
 carry the field still pass (unknown fields are ignored). The rest of this
 spec stands; read every mention of `effort` below as removed.
 
+**Amended again, same day:** `why: vip` is dropped. Who a task comes from is
+not why it matters: a VIP's task gets its real reason (`asked-you`,
+`deadline`, a priority) and ranks higher, and `who` already names the person.
+The `## VIPs` list keeps its job in relevance and ranking. The checker
+rejects `vip`; the page reads an older `vip` as `other`.
+
 ## Problem
 
 - The radar already decides **why** a task matters (VIP, one of the
@@ -81,7 +87,7 @@ field bullets**, one `key: value` each:
 | key | required | value |
 |---|---|---|
 | `kind` | yes | `owe` · `decide` · `waiting` · `watching` |
-| `why` | yes | the ranking reason, one code: `vip` · `priority-<n>` (n = position in `config` `## Priorities`) · `deadline` · `asked-you` · `security` · `handoff` · `notice` · `other` |
+| `why` | yes | the ranking reason, one code: `priority-<n>` (n = position in `config` `## Priorities`) · `deadline` · `asked-you` · `security` · `handoff` · `notice` · `other` |
 | `matters` | yes, open tasks | one line, interpretation, in `owner.language`: why this matters to the user |
 | `ask` | when someone asked something | the request in the sender's words, quoted, at most 25 words; never codes, numbers, credentials (`safety.md`); the **facts** field, never mixed with `matters` |
 | `who` | when a person is involved | `Name <address>` (address only when the source shows it) |
@@ -156,7 +162,7 @@ Mock: <https://claude.ai/artifact/FEopHFPCiS11barDDBQZ21> (made-up data).
      subline.
   2. *Going stale* banner when tasks have `moved` 14+ days ago and no `due`:
      "N tasks haven't moved in 2 weeks", **Review**.
-  3. Groups by `why`, in ranking order: Security, Priority 1…n (named), VIPs,
+  3. Groups by `why`, in ranking order: Security, Priority 1…n (named),
      Deadlines, Asked you, then *Everything else* collapsed into one card
      with its count. Each group shows 3 and "Show N more". Inside a group:
      `due` first, then oldest `moved`.

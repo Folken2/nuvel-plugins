@@ -318,10 +318,11 @@ Rules:
 - **Fields.** Required on every open task: `kind`, `why`, `since`, `moved`;
   and, except on `watching`, `matters`.
   - `why` (one code, the first that applies, in the ranking order of
-    `sources.md` *What "relevant" means*): `vip`, `priority-<n>` (n = position
+    `sources.md` *What "relevant" means*): `priority-<n>` (n = position
     in `config` `## Priorities`, only when `matters` can say how the task
     serves it), `deadline`, `asked-you`, `security`, `handoff`, `notice`,
-    `other`.
+    `other`. A sender being a VIP is not a reason: it raises the task's rank,
+    and `who` names them.
   - `matters`: one line, the radar's reading. `ask`: the request in the
     sender's words, quoted, at most 25 words, never codes, numbers or
     credentials. The two are never mixed: `ask` is fact, `matters` is

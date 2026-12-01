@@ -55,7 +55,7 @@ MAX_LINES = 150
 MAX_LINES_TYPED = 300  # format 2: a few field lines per task
 MAX_ASK_WORDS = 25
 KINDS = {"Decide": "decide", "I owe": "owe", "Waiting on": "waiting", "Watching": "watching"}
-WHY_RE = re.compile(r"^(vip|priority-[1-9]\d*|deadline|asked-you|security|handoff|notice|other)$")
+WHY_RE = re.compile(r"^(priority-[1-9]\d*|deadline|asked-you|security|handoff|notice|other)$")
 DATE_FIELDS = ("due", "next check", "since", "moved", "kept open", "snoozed until")
 MAX_NEEDS = 5
 CLOSE_REASONS = ("done", "not mine", "expired")  # the user's close handoff, or the radar's own `expired`
@@ -137,7 +137,8 @@ def typed(radar: "check_task_ids.Radar", n_priorities: int | None, today: dt.dat
         if sec == "Needs you now" and kind == "watching":
             errors.append(f"T-{n}: a watching task never goes in Needs you now")
         if why and not WHY_RE.match(why):
-            errors.append(f"T-{n}: why {why!r} is not a known code (vip, priority-<n>, deadline, asked-you, security, handoff, notice, other)")
+            errors.append(f"T-{n}: why {why!r} is not a known code (priority-<n>, deadline, asked-you, security, handoff, notice, other)"
+                          + ("; a VIP is not a reason: write the task's real why" if why == "vip" else ""))
         pm = re.match(r"^priority-(\d+)$", why)
         if pm and n_priorities is not None and int(pm.group(1)) > n_priorities:
             errors.append(f"T-{n}: {why} but config has {n_priorities} priorities")

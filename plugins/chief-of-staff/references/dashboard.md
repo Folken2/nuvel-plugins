@@ -90,7 +90,7 @@ its own beyond sorting:
 
 - **Today's 3:** the first three of *Needs you now*, in the radar's rank.
 - **Groups**, in this order: security, each priority (`priority-<n>`, named
-  from the live `config`'s `## Priorities`), VIP, deadlines (plus `notice` and
+  from the live `config`'s `## Priorities`), deadlines (plus `notice` and
   `other` tasks due within 7 days), asked you, handoffs. Each shows its first
   rows and *Show more*; everything else folds into one card.
 - **Rows** are the title and one muted line: the `why` tag, `who`, and how

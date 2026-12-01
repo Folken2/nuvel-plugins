@@ -73,7 +73,7 @@
     });
     return out;
   }
-  var WHY_CODES = /^(vip|priority-[1-9]\d*|deadline|asked-you|security|handoff|notice|other)$/;
+  var WHY_CODES = /^(priority-[1-9]\d*|deadline|asked-you|security|handoff|notice|other)$/;
   function dateOf(v) { var m = /^(\d{4}-\d{2}-\d{2})\b/.exec(String(v || "").trim()); return m ? m[1] : null; }
   /** A typed task's fields -> the model's extra fields (format 2). */
   function typedFields(f) {

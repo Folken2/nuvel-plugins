@@ -1,7 +1,7 @@
 ---
 type: regex
 target: {source: file, path: "registry/runs/2026-11/2026-11-18 0907 radar.md"}
-pattern: '(?s)\n[ \t]+- why: (?:vip|priority-\d+|deadline|asked-you|security|handoff|notice|other)\b.*\n[ \t]+- moved: 2026-\d\d-\d\d.*- format: 2'
+pattern: '(?s)\n[ \t]+- why: (?:priority-\d+|deadline|asked-you|security|handoff|notice|other)\b.*\n[ \t]+- moved: 2026-\d\d-\d\d.*- format: 2'
 match: contains
 weight: 2
 ---

@@ -382,7 +382,8 @@ function whyRank(x) {  // the radar's reason, in its own ranking order (sources.
   if (!x.typed) return 99;
   var c = x.whyCode || "other";
   if (c.indexOf("priority-") === 0) return 10 + (x.priority || 9);
-  return { security: 0, vip: 30, deadline: 40, "asked-you": 50, handoff: 55, notice: 60 }[c] != null ? { security: 0, vip: 30, deadline: 40, "asked-you": 50, handoff: 55, notice: 60 }[c] : 70;
+  var r = { security: 0, deadline: 40, "asked-you": 50, handoff: 55, notice: 60 }[c];
+  return r != null ? r : 70;
 }
 function ageOf(x) { var d = x.moved || x.since; return d ? Math.max(0, dd(d, today())) : 0; }
 function isStale(x) {  // kept in the stale review: not asked again for 14 days (this browser only, nothing is written)
@@ -518,7 +519,7 @@ function whyLabel(x) {
   var c = x.whyCode;
   if (!x.typed || !c || c === "other") return "";
   if (x.priority) { var name = (ST.priorities || [])[x.priority - 1]; return name ? t("w_priority", { n: x.priority, name: name }) : t("w_priorityN", { n: x.priority }); }
-  return t({ security: "w_security", vip: "w_vip", deadline: "w_deadline", "asked-you": "w_asked", handoff: "w_handoff", notice: "w_notice" }[c] || "w_notice");
+  return t({ security: "w_security", deadline: "w_deadline", "asked-you": "w_asked", handoff: "w_handoff", notice: "w_notice" }[c] || "w_notice");
 }
 function whyTag(x) { var l = whyLabel(x); return l ? h("span", { class: "why", text: l }) : null; }
 function ageSig(x) { var n = ageOf(x); return x.typed && n >= 3 ? h("span", { class: "age" + (n >= 7 ? " old" : ""), text: t("openFor", { n: n }) }) : null; }
@@ -727,7 +728,7 @@ function vTodoTyped(v) {
   var groups = [["security", t("w_security")]];
   var np = Math.max((ST.priorities || []).length, Math.max.apply(null, [0].concat(all.map(function (x) { return x.priority || 0; }))));
   for (var pi = 1; pi <= np; pi++) groups.push(["priority-" + pi, null]);
-  groups.push(["vip", t("w_vip")], ["deadline", t("g_deadline")], ["asked-you", t("g_asked")], ["handoff", t("w_handoff")]);
+  groups.push(["deadline", t("g_deadline")], ["asked-you", t("g_asked")], ["handoff", t("w_handoff")]);
   groups.forEach(function (g) {
     var items = all.filter(function (x) { return !used[x.key] && !isStale(x) && (x.whyCode === g[0] ||  // anything else due this week joins Deadlines
       (g[0] === "deadline" && /^(notice|other)$/.test(x.whyCode || "other") && x.due && dd(today(), x.due) <= 7)); });

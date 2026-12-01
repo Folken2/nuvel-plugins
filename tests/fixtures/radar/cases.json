@@ -250,5 +250,13 @@
     "warnings": [
       "T-11 is waiting with no `next check` date"
     ]
+  },
+  "typed-vip": {
+    "description": "Format 2: `why: vip`, dropped as a reason (who is not why).",
+    "exit": 1,
+    "errors": [
+      "a VIP is not a reason"
+    ],
+    "warnings": []
   }
 }
