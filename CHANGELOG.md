@@ -2,6 +2,28 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.13.0 - 2026-12-01
+
+### Changed
+
+- **The current radar has one home: `runs/now/`.** The radar writes there and
+  moves the previous one into its day folder, so any skill, and any
+  scheduled run starting with no memory, finds the current state with one
+  listing instead of searching all of `runs/`. Spec:
+  `docs/specs/2026-12-01-registry-now-and-days.md`.
+- **Day folders.** Every other run document goes in `runs/YYYY-MM/YYYY-MM-DD/`.
+  Older documents stay where they are, and every reader still finds them.
+- Setup creates `runs/now/` and lists it in `storage.folders`; reconfigure
+  adds it to an older registry. No dashboard rebuild needed: the page
+  already reads all of `runs/`.
+
+### Fixed
+
+- Month folders were created twice on each month change, first with a stray
+  quote (`2026-12'`) and then correctly. Folders are now created with the
+  bare name, the returned title is checked, and same-named duplicates
+  converge on the oldest.
+
 ## chief-of-staff 0.12.0 - 2026-12-01
 
 ### Added
