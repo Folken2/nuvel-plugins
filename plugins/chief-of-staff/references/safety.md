@@ -10,7 +10,11 @@ archive, mark read, or delete anything in email, calendar, chat, tasks or docs.
 The one exception is the setup round-trip test note in the registry, which
 setup removes right after the check; if delete is unavailable, leave it.
 The only place this plugin writes is the registry folder (`storage.root`), and
-only by **creating** new documents there. Many connectors expose write tools
+only by **creating** new documents there. Two narrow exceptions, both in
+`runs/` (`registry-layout.md` *Where run documents go*): the radar moves the
+previous radar out of `runs/now/` into its day folder, and a run may trash a
+folder it has just created with a wrong name. Nothing is ever edited or
+deleted. Many connectors expose write tools
 (send, reply, forward, trash, share, create/update events) — never call them.
 On Microsoft 365 (**Tested on a real tenant (2026-11)**; tool names are not
 published, so this list is by function) never call: send mail, reply or
@@ -22,8 +26,9 @@ Linear (or any issue tracker) never create, update, comment on, assign,
 label, move, archive or delete an issue, project or cycle. Inside
 the registry the only allowed Microsoft write is **create file**, or create
 folder at setup (and once by `learn`, to add `lessons/` and `recipes/` to an
-older registry), and the month folder `runs/YYYY-MM` the first time a month
-is written (`registry-layout.md` *Month folders*). In cloud routines those tools may run **without any approval
+older registry), the month, day and `now` folders in `runs/` the first time
+they are needed, and the two `runs/` exceptions above
+(`registry-layout.md` *Where run documents go*). In cloud routines those tools may run **without any approval
 prompt**, so this rule is the only barrier.
 If the user wants an action taken ("reply to Ana"), that is a separate request in
 an interactive session — routines only **suggest** it in the radar document.

@@ -297,7 +297,7 @@ def test_theme_switch_is_per_viewer_and_follows_claude_on_auto() -> None:
 
 
 def test_dashboard_finds_runs_in_month_folders() -> None:
-    """runs/ has one folder per month: the page searches it by ancestors, never by direct parent."""
+    """runs/ has now/, month and day folders: the page searches it by ancestors, never by direct parent."""
     app = (TEMPLATE / "app.js").read_text(encoding="utf-8")
     assert 'q(CFG.storage.runs) + " in ancestors' in app
     assert "parentId = \" + q(CFG.storage.runs)" not in app
@@ -306,9 +306,28 @@ def test_dashboard_finds_runs_in_month_folders() -> None:
 def test_registry_writes_flat_until_the_dashboard_reads_month_folders() -> None:
     """An older dashboard only reads runs/ directly, so writers keep it flat until it is republished."""
     layout = (COS / "references/registry-layout.md").read_text(encoding="utf-8")
-    assert "### Month folders in `runs/`" in layout
+    assert "### Where run documents go" in layout
     assert "older than 0.8.0" in layout
     assert "'<runs id>' in ancestors" in layout
+
+
+def test_registry_keeps_the_current_radar_in_now_and_the_rest_in_day_folders() -> None:
+    """0.13: runs/now/ holds the current radar; other run documents go in runs/YYYY-MM/YYYY-MM-DD/."""
+    layout = (COS / "references/registry-layout.md").read_text(encoding="utf-8")
+    for rule in ("#### Find or create a folder", "#### The current radar: `runs/now/`", "Check the returned title",
+                 "use the oldest", "Create first, move second"):
+        assert rule in layout, rule
+    finding = layout.split('## Finding "the newest"')[1]
+    assert "list\n`runs/now/`" in finding  # the fast path comes first, for readers
+    assert "**The radar** finds the previous radar with the full search" in finding  # the writer never relies on now/ alone
+    radar = (COS / "skills/radar/SKILL.md").read_text(encoding="utf-8")
+    assert "in `runs/now/`" in radar and "move the previous radar out of `now/`" in radar
+    for skill in ("brief", "prepare", "prep", "weekly-review", "setup", "learn"):
+        text = (COS / f"skills/{skill}/SKILL.md").read_text(encoding="utf-8")
+        assert "day folder" in text and "*Where run documents go*" in text, skill
+        assert "*Month folders*" not in text, skill
+    safety = (COS / "references/safety.md").read_text(encoding="utf-8")
+    assert "out of `runs/now/`" in safety and "Nothing is ever edited or deleted." in " ".join(safety.split())
 
 
 def test_build_takes_the_radar_cron_from_routines(tmp_path: Path) -> None:
