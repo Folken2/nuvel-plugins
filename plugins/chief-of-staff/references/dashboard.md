@@ -114,7 +114,8 @@ its own beyond sorting:
   the matching threads that aren't tasks under *All of Gmail*; any of them
   opens in the reading pane and *Reply* drafts an answer the same way. A
   divider to drag (or move with the arrow keys) sets the list's width,
-  remembered on this device.
+  remembered on this device. The open email stays in place while the list
+  scrolls.
 - `who` may be written `Name <address>`: the page shows the name and uses the
   address as the reply's *To* when the thread can't be read.
 
