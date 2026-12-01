@@ -17,7 +17,7 @@ function t(k, v) { var s = STR.S[LANG][k] || STR.S.en[k] || k; if (v) for (var x
 
 /* ---------- per-viewer memory (never shared, never read by Claude) ---------- */
 var KEY = "cos.dash." + CFG.storage.root;
-var MEM = { doing: {}, closing: {}, read: {}, side: false, theme: "auto", answered: {}, dlg: {} };
+var MEM = { doing: {}, closing: {}, read: {}, side: false, theme: "auto", answered: {}, dlg: {}, kept: {} };
 try { var m0 = JSON.parse(localStorage.getItem(KEY) || "{}"); for (var k0 in MEM) if (m0[k0] != null) MEM[k0] = m0[k0]; } catch (e) {}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(MEM)); } catch (e) {} }
 
@@ -144,7 +144,7 @@ function loadPaused(fresh) {  // the newest config, read live: a pause from chat
     var f = (p.files || []).filter(function (x) { return /^\d{4}-\d{2}-\d{2} \d{4} config$/.test(x.title || ""); })
       .sort(function (a, b) { return a.title < b.title ? 1 : -1; })[0];
     if (!f) return;
-    return readDoc(f.id, fresh).then(function (txt) { ST.paused = R.isPaused(txt); });
+    return readDoc(f.id, fresh).then(function (txt) { ST.paused = R.isPaused(txt); ST.priorities = R.parsePriorities(txt); });
   }).catch(function () {});
 }
 function loadRemoteHandoffs(fresh) {  // closes and snoozes made on another device or in chat since the radar ran
@@ -319,6 +319,19 @@ function requestClose(x, reason) {
     delete MEM.closing[x.id]; save(); render(); use("task.undo"); toast(t("undone")); } });
 }
 
+function bulkClose(items) {  // [[task, reason], ...]: one undo window and one toast for the lot
+  var ids = [];
+  items.forEach(function (p) { var x = p[0]; if (!x.id || (MEM.closing[x.id] && MEM.closing[x.id].written)) return;
+    MEM.closing[x.id] = { reason: p[1], at: Date.now(), written: false }; delete MEM.doing[x.key]; ids.push(x.id);
+    use(p[1] === "keep open" ? "task.keep_open" : "task.not_mine"); });
+  if (!ids.length) return;
+  save(); render();
+  var timer = setTimeout(function () { ids.forEach(function (id) { writeClose(id); }); }, 6000);
+  toast(ids.length === 1 ? t("markedBulk1") : t("markedBulk", { n: ids.length }), { label: t("undo"), fn: function () {
+    clearTimeout(timer); ids.forEach(function (id) { var c = MEM.closing[id]; if (c && !c.written && !c.inflight) delete MEM.closing[id]; });
+    save(); render(); use("task.undo"); toast(t("undone")); } });
+}
+
 /* ---------- model helpers ---------- */
 function closing(x) { var c = x.id && MEM.closing[x.id]; return c && c.reason !== "keep open" && !/^snooze/.test(c.reason) ? c : null; }
 function snoozed(x) {  // until this date the task stays out of the lists
@@ -359,10 +372,23 @@ function openDele() { return deleAll().filter(function (x) { return status(x) !=
 function waited(x) { return x.since ? dd(x.since, today()) : 0; }
 function overdueDele() { return openDele().filter(function (x) { return (x.due && dd(today(), x.due) < 0) || waited(x) >= 7; }); }
 function infoLeft() { return ST.model ? ST.model.info.filter(function (i) { return !MEM.read[i.key]; }) : []; }
+function whyRank(x) {  // the radar's reason, in its own ranking order (sources.md); one-line radars have none
+  if (!x.typed) return 99;
+  var c = x.whyCode || "other";
+  if (c.indexOf("priority-") === 0) return 10 + (x.priority || 9);
+  return { security: 0, vip: 30, deadline: 40, "asked-you": 50, handoff: 55, notice: 60 }[c] != null ? { security: 0, vip: 30, deadline: 40, "asked-you": 50, handoff: 55, notice: 60 }[c] : 70;
+}
+function ageOf(x) { var d = x.moved || x.since; return d ? Math.max(0, dd(d, today())) : 0; }
+function isStale(x) {  // kept in the stale review: not asked again for 14 days (this browser only, nothing is written)
+  var k = x.id && MEM.kept[x.id];
+  return !!x.typed && !x.due && !x.rank && ageOf(x) >= 14 && status(x) !== "done" && !(k && dd(k, today()) < 14);
+}
 function rankTodo(list) {
   var ko = { needs: 0, decide: 1, owe: 2 };
-  function band(x) { if (x.due && dd(today(), x.due) < 0) return 0; if (x.due && dd(today(), x.due) === 0) return 1; return 2 + ko[x.kind]; }
-  return list.slice().sort(function (a, b) { return band(a) - band(b) || ((a.due || "9") < (b.due || "9") ? -1 : (a.due || "9") > (b.due || "9") ? 1 : 0); });
+  function band(x) { if (x.due && dd(today(), x.due) < 0) return 0; if (x.due && dd(today(), x.due) === 0) return 1; return 2 + (ko[x.kind] || 0); }
+  return list.slice().sort(function (a, b) {
+    return (a.rank ? 0 : 1) - (b.rank ? 0 : 1) || (a.rank || 0) - (b.rank || 0) || band(a) - band(b) || whyRank(a) - whyRank(b) ||
+      ((a.due || "9") < (b.due || "9") ? -1 : (a.due || "9") > (b.due || "9") ? 1 : 0) || ageOf(b) - ageOf(a); });
 }
 function hasData() { return !!ST.model && (ST.phase === "ready" || ST.phase === "disc"); }
 function radarDate() { return ST.model && ST.model.at ? ST.model.at.slice(0, 10) : null; }
@@ -482,9 +508,31 @@ function listEmpty(kind) {
 /* ---------- rows ---------- */
 function actOf(x) { return x.kind === "decide" ? "decide" : (x.threadId && ST.canDraft) ? "reply" : safeUrl(x.link) ? "open" : null; }
 function kindLabel(k) { return t("k_" + k); }
-function todoRow(x, withAct) {
+function whyLabel(x) {
+  var c = x.whyCode;
+  if (!x.typed || !c || c === "other") return "";
+  if (x.priority) { var name = (ST.priorities || [])[x.priority - 1]; return name ? t("w_priority", { n: x.priority, name: name }) : t("w_priorityN", { n: x.priority }); }
+  return t({ security: "w_security", vip: "w_vip", deadline: "w_deadline", "asked-you": "w_asked", handoff: "w_handoff", notice: "w_notice" }[c] || "w_notice");
+}
+function whyClass(x) { return x.priority ? "w-p" + Math.min(x.priority, 3) : "w-" + (x.whyCode || "other"); }
+function whyTag(x) { var l = whyLabel(x); return l ? h("span", { class: "why " + whyClass(x) }, h("i"), l) : null; }
+function effTag(x) { return x.effort ? h("span", { class: "eff" + (x.effort === "quick" ? " q" : ""), text: t("eff_" + x.effort) }) : null; }
+function ageSig(x) { var n = ageOf(x); return x.typed && n >= 3 ? h("span", { class: "age" + (n >= 7 ? " old" : ""), text: t("openFor", { n: n }) }) : null; }
+function todoRow(x, withAct, opt) {
+  opt = opt || {};
   var a = actOf(x), done = status(x) === "done", closedRow = x.closedOn !== undefined;
   var label = a === "decide" ? t("decide") : a === "reply" ? t("reply") : t("openBtn");
+  if (x.typed && !closedRow) {
+    var subT = h("div", { class: "ss" }), bits = [opt.noWhy ? null : whyTag(x), x.who ? h("span", { text: x.who }) : null, opt.matters && x.why ? h("span", { text: x.why }) : null].filter(Boolean);
+    bits.forEach(function (b, i) { if (i) subT.append(" · "); subT.append(b); });
+    return h("div", { class: "row" + (done ? " done" : ""), role: "button", tabindex: "0", onclick: function () { openSheet(x, "todo"); },
+      onkeydown: function (e) { if (e.key === "Enter") openSheet(x, "todo"); } },
+      opt.num ? h("span", { class: "num", text: String(opt.num) }) : stc(x, "todo"),
+      h("div", {}, h("div", { class: "tt", text: x.title }), bits.length ? subT : null),
+      h("div", { class: "rt" }, prepared(x) ? h("span", { class: "chip ready", text: t("draftReady") }) : null, effTag(x), signal(x, false) || ageSig(x),
+        withAct && a && !done ? h("button", { class: "act pri", type: "button", onclick: function (e) {
+          e.stopPropagation(); if (a === "open") openUrl(x.link); else openSheet(x, "todo", a === "reply" ? "reply" : null); }, text: label }) : null));
+  }
   var sub = [closedRow ? null : kindLabel(x.kind), x.who, x.why].filter(Boolean).join(" · ");
   return h("div", { class: "row" + (done ? " done" : ""), role: "button", tabindex: "0", onclick: function () { if (!closedRow) openSheet(x, "todo"); },
     onkeydown: function (e) { if (e.key === "Enter" && !closedRow) openSheet(x, "todo"); } },
@@ -575,11 +623,18 @@ function vTodo() {
   var v = h("div", { class: "view" }, h("h1", { class: "v-h1", text: t("todo") }), h("p", { class: "v-sub", text: t("todoSub") }));
   var n = stateNotice(); if (n) v.append(n);
   var e = listEmpty("todo"); if (e) { v.append(e); return v; }
-  var sz = snoozedAll(), segs = sz.length ? ["open", "snoozed", "done"] : ["open", "done"];
-  if (todoFilter === "snoozed" && !sz.length) todoFilter = "open";
-  v.append(h("div", { class: "vtools" }, h("span", { class: "seg", role: "group" }, segs.map(function (f) {
-    return h("button", { type: "button", "aria-pressed": String(todoFilter === f), onclick: function () { todoFilter = f; render(); },
-      text: f === "open" ? t("open") + " (" + openTodo().length + ")" : f === "snoozed" ? t("snoozedTab") + " (" + sz.length + ")" : t("done") }); }))));
+  var sz = snoozedAll(), typed = typedModel(), op = openTodo();
+  var nq = typed ? op.filter(function (x) { return x.effort === "quick"; }).length : 0, ns = typed ? op.filter(isStale).length : 0;
+  var segs = ["open"].concat(nq ? ["quick"] : [], ns ? ["stale"] : [], sz.length ? ["snoozed"] : [], ["done"]);
+  if (segs.indexOf(todoFilter) < 0) todoFilter = "open";
+  if (typed) v.querySelector(".v-sub").textContent = t("todoSubTyped");
+  var tools = h("div", { class: "vtools" }, h("span", { class: "seg", role: "group" }, segs.map(function (f) {
+    return h("button", { type: "button", "aria-pressed": String(todoFilter === f), onclick: function () { todoFilter = f; query = ""; render(); },
+      text: f === "open" ? t("open") + " (" + op.length + ")" : f === "quick" ? t("segQuick") + " (" + nq + ")" : f === "stale" ? t("segStale") + " (" + ns + ")" :
+        f === "snoozed" ? t("snoozedTab") + " (" + sz.length + ")" : t("done") }); })));
+  if (typed) tools.append(h("input", { class: "tsearch", type: "search", id: "tsearch", placeholder: t("searchPH"), "aria-label": t("searchPH"), value: query,
+    oninput: function (e) { query = e.target.value; todoFilter = "open"; render(); var n = document.getElementById("tsearch"); if (n) { n.focus(); n.setSelectionRange(query.length, query.length); } } }));
+  v.append(tools);
   if (todoFilter === "snoozed") {
     v.append(h("div", { class: "list" }, sz.sort(function (a, b) { return snoozed(a) < snoozed(b) ? -1 : 1; }).map(function (x) {
       return h("div", { class: "row", role: "button", tabindex: "0", onclick: function () { openSheet(x, x.kind ? "todo" : "dele"); } },
@@ -587,6 +642,7 @@ function vTodo() {
         h("div", { class: "rt" }, h("span", { class: "sig", text: t("snoozedUntil", { d: dlong(snoozed(x)) }) }))); })));
     return v;
   }
+  if (typedModel() && (todoFilter === "open" || todoFilter === "quick" || todoFilter === "stale")) return vTodoTyped(v);
   var list = todoFilter === "open" ? rankTodo(openTodo()) : doneTodo();
   if (!list.length) { v.append(h("div", { class: "empty", text: todoFilter === "open" ? t("allClear") : t("noneDone") })); return v; }
   var days = {};
@@ -595,6 +651,84 @@ function vTodo() {
   Object.keys(days).sort(function (a, b) { return a === "earlier" ? 1 : b === "earlier" ? -1 : a < b ? 1 : -1; }).forEach(function (k) {
     v.append(h("div", { class: "grp" }, h("span", { text: k === "earlier" ? t("earlier") : rel(k) }), h("span", { class: "n", text: String(days[k].length) })),
       h("div", { class: "list" }, days[k].map(function (x) { return todoRow(x, false); }))); });
+  return v;
+}
+var query = "", grpOpen = {}, qSkip = 0, staleChoice = {};
+function typedModel() { return !!(ST.model && ST.model.format >= 2); }
+function vTodoTyped(v) {
+  var all = rankTodo(openTodo()), q = query.trim().toLowerCase();
+  if (q) {
+    var hits = all.filter(function (x) { return [x.title, x.who, x.ask, x.why].join(" ").toLowerCase().indexOf(q) >= 0; });
+    v.append(h("div", { class: "wgrp" }, h("span", { text: t("matches", { n: hits.length }) }), h("span", { class: "bar" })),
+      hits.length ? h("div", { class: "list" }, hits.map(function (x) { return todoRow(x, false); })) : h("div", { class: "empty", text: t("allClear") }));
+    return v;
+  }
+  if (todoFilter === "quick") return vQuick(v, all);
+  if (todoFilter === "stale") return vStale(v, all);
+  if (!all.length) { v.append(h("div", { class: "empty", text: t("allClear") })); return v; }
+  var three = all.filter(function (x) { return x.rank; }).slice(0, 3); if (!three.length) three = all.slice(0, 3);
+  v.append(h("div", { class: "three" }, h("div", { class: "three-h" }, h("h2", { text: t("three") }), h("span", { class: "s", text: t("threeSub") })),
+    three.map(function (x, i) { return todoRow(x, true, { num: i + 1, matters: true }); })));
+  var stl = all.filter(isStale);
+  if (stl.length) v.append(h("div", { class: "stale-b" }, h("span", {}, h("b", { text: stl.length === 1 ? t("staleBanner1") : t("staleBanner", { n: stl.length }) }), " " + t("staleAsk")),
+    h("button", { class: "act", type: "button", onclick: function () { todoFilter = "stale"; render(); }, text: t("review") })));
+  var used = {}; three.forEach(function (x) { used[x.key] = 1; });
+  var groups = [["security", t("w_security")]];
+  var np = Math.max((ST.priorities || []).length, Math.max.apply(null, [0].concat(all.map(function (x) { return x.priority || 0; }))));
+  for (var pi = 1; pi <= np; pi++) groups.push(["priority-" + pi, null]);
+  groups.push(["vip", t("w_vip")], ["deadline", t("g_deadline")], ["asked-you", t("g_asked")], ["handoff", t("w_handoff")]);
+  groups.forEach(function (g) {
+    var items = all.filter(function (x) { return !used[x.key] && !isStale(x) && (x.whyCode === g[0] ||  // anything else due this week joins Deadlines
+      (g[0] === "deadline" && /^(notice|other)$/.test(x.whyCode || "other") && x.due && dd(today(), x.due) <= 7)); });
+    if (!items.length) return;
+    items.forEach(function (x) { used[x.key] = 1; });
+    var open = grpOpen[g[0]], label = g[1] || whyLabel(items[0]);
+    v.append(h("div", { class: "wgrp" }, h("span", { class: "why " + whyClass(items[0]) }, h("i"), label), h("span", { class: "n", text: String(items.length) }), h("span", { class: "bar" })),
+      h("div", { class: "list" }, (open ? items : items.slice(0, 3)).map(function (x) { return todoRow(x, false, { noWhy: true }); }),
+        items.length > 3 ? h("div", { class: "more-row" }, h("button", { type: "button", onclick: function () { grpOpen[g[0]] = !open; render(); },
+          text: open ? t("showLess") : t("showMore", { n: items.length - 3 }) })) : null));
+  });
+  var rest = all.filter(function (x) { return !used[x.key] && !isStale(x); });
+  if (rest.length && grpOpen.rest) v.append(h("div", { class: "wgrp" }, h("span", { text: t("elseT") }), h("span", { class: "n", text: String(rest.length) }), h("span", { class: "bar" })),
+    h("div", { class: "list" }, rest.map(function (x) { return todoRow(x, false); })),
+    h("div", { class: "more-row" }, h("button", { type: "button", onclick: function () { grpOpen.rest = false; render(); }, text: t("showLess") })));
+  else if (rest.length) v.append(h("div", { class: "tail", role: "button", tabindex: "0", onclick: function () { grpOpen.rest = true; render(); },
+    onkeydown: function (e) { if (e.key === "Enter") { grpOpen.rest = true; render(); } } },
+    h("span", { class: "n", text: String(rest.length) }), h("span", { class: "l" }, t("elseT"), h("small", { text: t("elseSub") })), h("span", { class: "chev", text: "›" })));
+  return v;
+}
+function vQuick(v, all) {
+  var quick = all.filter(function (x) { return x.effort === "quick"; });
+  v.append(h("p", { class: "v-sub", text: t("quickSub") }));
+  if (!quick.length) { v.append(h("div", { class: "empty", text: t("noQuick") })); return v; }
+  var i = qSkip % quick.length, x = quick[i], a = actOf(x);
+  v.append(h("div", { class: "runner" }, h("div", { class: "k", text: t("quickT", { i: i + 1, n: quick.length }) }),
+    h("h3", { text: x.title }), h("div", { class: "ss" }, whyTag(x), x.who ? " " + x.who : ""),
+    x.ask ? h("div", { class: "q", text: "“" + x.ask + "”" }) : x.why ? h("div", { class: "q", text: x.why }) : null,
+    h("div", { class: "btns" },
+      a && a !== "open" ? h("button", { class: "act pri", type: "button", onclick: function () { openSheet(x, "todo", a === "reply" ? "reply" : null); }, text: a === "decide" ? t("decide") : t("reply") }) : null,
+      h("button", { class: "act" + (a && a !== "open" ? "" : " pri"), type: "button", onclick: function () { requestClose(x, "done"); }, text: t("doneNext") }),
+      h("button", { class: "act", type: "button", onclick: function () { qSkip = i + 1; render(); }, text: t("skip") }),
+      h("button", { class: "ghost", type: "button", onclick: function () { openSheet(x, "todo"); }, text: t("openBtn") }))));
+  var next = quick.slice(i + 1).concat(quick.slice(0, i)).slice(0, 5);
+  if (next.length) v.append(h("div", { class: "wgrp" }, h("span", { text: t("upNext") }), h("span", { class: "bar" })), h("div", { class: "list" }, next.map(function (y) { return todoRow(y, false); })));
+  return v;
+}
+function vStale(v, all) {
+  var stl = all.filter(isStale).sort(function (a, b) { return ageOf(b) - ageOf(a); });
+  v.append(h("p", { class: "v-sub", text: t("staleSub") }));
+  if (!stl.length) { v.append(h("div", { class: "empty", text: t("noStale") })); return v; }
+  v.append(h("div", { class: "list" }, stl.map(function (x) {
+    var c = staleChoice[x.key] || "keep";
+    return h("div", { class: "rv" }, h("div", {}, h("div", { class: "tt", text: x.title }), h("div", { class: "ss", text: [t("openFor", { n: ageOf(x) }), x.who].filter(Boolean).join(" · ") })),
+      h("div", { class: "opts", role: "group" }, [["keep", t("keep")], ["drop", t("drop")]].map(function (o) {
+        return h("button", { type: "button", "aria-pressed": String(c === o[0]), onclick: function () { staleChoice[x.key] = o[0]; render(); }, text: o[1] }); }),
+        ST.canSend && x.id ? h("button", { type: "button", onclick: function () { openSheet(x, "todo", "delegate"); }, text: t("delegate") }) : null)); })));
+  var drops = stl.filter(function (x) { return staleChoice[x.key] === "drop"; }), keeps = stl.length - drops.length;
+  v.append(h("div", { class: "bulk" }, h("span", { text: t("applyN", { d: drops.length, k: keeps }) }), h("span", { class: "sp" }),
+    h("button", { type: "button", onclick: function () {  // only "not mine" reaches the registry; a keep is remembered here
+      stl.forEach(function (x) { if (staleChoice[x.key] !== "drop" && x.id) MEM.kept[x.id] = today(); }); save();
+      bulkClose(drops.map(function (x) { return [x, "not mine"]; })); staleChoice = {}; todoFilter = "open"; render(); }, text: t("apply") })));
   return v;
 }
 function vDele() {
@@ -726,8 +860,13 @@ function openSheet(x, set, mode) {
     h("button", { class: "ghost x", type: "button", onclick: closeSheet, text: t("close") })), body);
   body.append(h("h2", { class: "sh-title", text: x.title }), h("div", { class: "stsel", role: "group" }, ["todo", "doing", "done"].map(function (k) {
     return h("button", { type: "button", "aria-pressed": String(st === k), onclick: function () { if (st !== k) setStatus(x, k, set); } }, h("span", { class: "stc " + k }, h("span", { class: "ring" })), stLabel(set, k)); })));
+  if (x.ask) body.append(h("div", { class: "ask" }, h("div", { class: "k", text: t("askL") }), h("blockquote", { text: x.ask })));
   if (x.why) body.append(h("p", { class: "sh-why", text: x.why }));
+  if (x.state) body.append(h("div", { class: "ask" }, h("div", { class: "k", text: t("stateL") }), h("p", { text: x.state })));
   var f = h("div", { class: "facts" }); function fact(k, v) { f.append(h("div", { class: "k", text: k }), h("div", {}, v)); }
+  if (whyLabel(x)) fact(t("f_why"), whyTag(x));
+  if (x.blocks) fact(t("f_blocks"), x.blocks);
+  if (x.effort) fact(t("f_effort"), t("eff_" + x.effort));
   if (x.who) fact(set === "dele" ? t("f_asked") : t("f_from"), h("span", { class: "who" }, h("span", { class: "av", text: initials(x.who) }), x.who));
   fact(t("f_due"), x.due ? (function () { var n = dd(today(), x.due); return dlong(x.due) + (n < 0 ? " · " + t("daysOver", { n: -n }) : n === 0 ? " · " + t("todayL") : ""); })() : t("noDeadline"));
   if (x.since) fact(set === "dele" ? t("f_since") : t("f_first"), set === "dele" ? dlong(x.since) + " · " + t("days", { n: waited(x) }) : rel(x.since));
@@ -974,7 +1113,14 @@ function block(body, x, acts) {
   body.append(box);
 }
 document.getElementById("scrim").addEventListener("click", closeSheet);
-document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSheet(); });
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") closeSheet();
+  var tag = (document.activeElement && document.activeElement.tagName) || "";
+  if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(tag) && !sheetOpen) {
+    if (cur !== "todo") go("todo");
+    var n = document.getElementById("tsearch"); if (n) { e.preventDefault(); n.focus(); }
+  }
+});
 
 /* ---------- toast ---------- */
 var tt = null;
