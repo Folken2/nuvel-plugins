@@ -119,6 +119,19 @@ def test_page_renders_text_never_html() -> None:
     assert "safeUrl" in app and "^https:" in app
 
 
+def test_native_append_never_gets_null() -> None:
+    # h() skips null children; the DOM's own append() prints them as "null".
+    app = (TEMPLATE / "app.js").read_text()
+    for line in app.splitlines():
+        for call in re.finditer(r"\.append\(", line):
+            depth = 1
+            for i in range(call.end(), len(line)):  # only the append's own arguments, depth 1
+                depth += {"(": 1, ")": -1, "[": 1, "]": -1, "{": 1, "}": -1}.get(line[i], 0)
+                if depth == 0:
+                    break
+                assert not (depth == 1 and line.startswith(": null", i)), line.strip()
+
+
 def test_dashboard_contract_names_every_tool() -> None:
     doc = (COS / "references/dashboard.md").read_text()
     for server in EXPECTED_CAPS["mcp"]["servers"]:
@@ -166,6 +179,38 @@ def test_parser_reads_the_radar_contract() -> None:
 
 
 @pytest.mark.skipif(not NODE, reason="node not installed")
+def test_parser_reads_typed_tasks_and_still_reads_one_line_radars() -> None:
+    """Format 2: one block per task, as Google Docs reads it back; the same tasks as the format-1 fixture."""
+    out = json.loads(node(
+        'const R=require("./plugins/chief-of-staff/templates/dashboard/radar.js"),fs=require("fs");'
+        'const t=fs.readFileSync("tests/fixtures/radar/typed-ok/new.md","utf8"),o=fs.readFileSync("tests/fixtures/radar/typed-ok/previous.md","utf8");'
+        'const c=fs.readFileSync("tests/fixtures/radar/typed-ok/config.md","utf8");'
+        'console.log(JSON.stringify({typed:R.parseRadar(t),old:R.parseRadar(o),pri:R.parsePriorities(c)}));'))
+    typed, old = out["typed"], out["old"]
+    assert (typed["format"], old["format"]) == (2, 1)
+    ids = lambda m, k: sorted(x["id"] for x in m[k] if x["id"])  # noqa: E731
+    for k in ("todo", "dele", "closed", "info"):
+        assert ids(typed, k) == ids(old, k), k
+    todo = {x["id"]: x for x in typed["todo"]}
+    lumen = todo["T-12"]
+    assert (lumen["kind"], lumen["loop"], lumen["rank"], lumen["whyCode"], lumen["priority"]) == ("needs", "owe", 1, "priority-1", 1)
+    assert (lumen["who"], lumen["due"], lumen["since"], lumen["moved"]) == ("Joan Serra (Lumen)", "2026-11-17", "2026-11-13", "2026-11-14")
+    assert "effort" not in lumen  # dropped from the contract: misleading as a guess
+    assert lumen["ask"] == "Can you send the signed renewal today?" and lumen["why"].startswith("Their offer expires")
+    assert lumen["threadId"] == format(1880414779648821934, "x") and lumen["title"] == "Sign the renewal with Lumen Logistics"
+    assert (todo["T-14"]["loop"], todo["T-14"]["blocks"]) == ("decide", "Barcelona office lease")
+    assert todo["T-16"]["whyCode"] == "deadline"
+    old = json.loads(node(
+        'const R=require("./plugins/chief-of-staff/templates/dashboard/radar.js"),fs=require("fs");'
+        'const t=fs.readFileSync("tests/fixtures/radar/typed-vip/new.md","utf8");'
+        'console.log(JSON.stringify(R.parseRadar(t).todo.find(x=>x.id==="T-16").whyCode));'))
+    assert old == "other"  # `vip` was dropped as a reason; an older radar's value reads as other
+    dele = {x["id"]: x for x in typed["dele"]}
+    assert dele["T-9"]["nextCheck"] == "2026-11-18" and dele["T-11"]["delegated"] == {"to": "Laia Mas", "followUp": "2026-11-20"}
+    assert out["pri"] == ["Renew the key logistics contracts", "Open the Barcelona office"]
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
 def test_parser_handoff_matches_the_registry_contract() -> None:
     text = json.loads(node(
         'const R=require("./plugins/chief-of-staff/templates/dashboard/radar.js");'
@@ -208,7 +253,7 @@ def test_parser_agrees_with_checker_on_task_ids() -> None:
     sys.path.insert(0, str(COS / "scripts"))
     import check_task_ids  # noqa: E402
 
-    for new in sorted((ROOT / "tests/fixtures/task-ids").glob("*/new.md")):
+    for new in sorted((ROOT / "tests/fixtures/task-ids").glob("*/new.md")) + sorted((ROOT / "tests/fixtures/radar").glob("typed-*/new.md")):
         py = set(check_task_ids.parse(new.read_text(), "new").tasks)
         js = json.loads(node(
             'const R=require("./plugins/chief-of-staff/templates/dashboard/radar.js");'

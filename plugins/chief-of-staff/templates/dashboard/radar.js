@@ -37,16 +37,63 @@
     return null;
   }
 
-  /** Split a document into {section: [bullet text, ...]}. */
-  function sections(text) {
-    var out = {}, cur = null;
+  /** Split a document into {section: [{body, fields}]}. A bullet indented deeper than the bullet above
+   *  it is a field of that item (a typed task's `- key: value` lines, radar format 2); Google Docs reads
+   *  nested bullets back with more spaces and a blank line, so only relative indentation counts. */
+  function blocks(text) {
+    var out = {}, cur = null, top = null, last = null;
     String(text || "").split(/\r?\n/).forEach(function (raw) {
       var s = sectionOf(raw);
-      if (s) { cur = s; out[cur] = out[cur] || []; return; }
-      var b = /^\s*[-*•]\s+(.*)$/.exec(raw);
-      if (cur && b) out[cur].push(b[1].trim());
+      if (s) { cur = s; out[cur] = out[cur] || []; top = null; last = null; return; }
+      var b = /^(\s*)[-*•]\s+(.*)$/.exec(raw);
+      if (!cur || !b) return;
+      var indent = b[1].length, body = b[2].trim();
+      if (top !== null && indent > top) {
+        var f = /^([a-z][a-z ]*?):\s*(.*)$/.exec(unescapeMd(body));
+        if (last && f && !(f[1] in last.fields)) last.fields[f[1]] = f[2].trim();
+        return;
+      }
+      top = indent; last = { body: body, fields: {} }; out[cur].push(last);
     });
     return out;
+  }
+  /** Split a document into {section: [bullet text, ...]} (top-level bullets only). */
+  function sections(text) {
+    var b = blocks(text), out = {};
+    Object.keys(b).forEach(function (k) { out[k] = b[k].map(function (x) { return x.body; }); });
+    return out;
+  }
+  /** `## Priorities` of a config document, in order: ["Launch nuvel 0.5", ...]. */
+  function parsePriorities(text) {
+    var out = [], inside = false;
+    String(text || "").split(/\r?\n/).forEach(function (raw) {
+      if (/^\s*#{1,3}\s/.test(raw)) { inside = /^\s*#{1,3}\s*priorities\s*$/i.test(raw); return; }
+      var m = inside && /^\s*(?:\d+[.)]|[-*•])\s+(.+?)\s*$/.exec(raw);
+      if (m) out.push(stripMd(m[1]));
+    });
+    return out;
+  }
+  var WHY_CODES = /^(priority-[1-9]\d*|deadline|asked-you|security|handoff|notice|other)$/;
+  function dateOf(v) { var m = /^(\d{4}-\d{2}-\d{2})\b/.exec(String(v || "").trim()); return m ? m[1] : null; }
+  /** A typed task's fields -> the model's extra fields (format 2). */
+  function typedFields(f) {
+    var why = String(f.why || "").toLowerCase().trim();
+    var lk = LINK_RE.exec(f.link || ""), ld = f["looks done"], ldl = ld && LINK_RE.exec(ld), ldd = ld && /\((\d{4}-\d{2}-\d{2})\)/.exec(ld);
+    var dl = f.delegated && /^(.*?)\s+—\s+follow up (\d{4}-\d{2}-\d{2})/.exec(f.delegated);
+    return {
+      whyCode: WHY_CODES.test(why) ? why : "other",
+      priority: /^priority-(\d+)$/.test(why) ? +why.slice(9) : null,
+      matters: f.matters ? stripMd(f.matters) : "",
+      ask: f.ask ? stripMd(f.ask).replace(/^["“'«]|["”'»]$/g, "") : "",
+      who: f.who ? stripMd(f.who).replace(/\s*<[^<>]*@[^<>]*>\s*/g, " ").trim() : "",  // `Name <address>`: the name shows,
+      whoEmail: (/<([^<>\s]+@[^<>\s]+)>/.exec(f.who || "") || [])[1] || null,             // the address is for replies
+      due: dateOf(f.due), nextCheck: dateOf(f["next check"]), since: dateOf(f.since), moved: dateOf(f.moved),
+      blocks: f.blocks ? stripMd(f.blocks) : "", state: f.state ? stripMd(f.state) : "",
+      link: lk ? lk[1] : null,
+      looksDone: ld ? { text: stripMd(ld.replace(LINK_RE, "").replace(/\(\d{4}-\d{2}-\d{2}\)/, "").trim()), date: ldd ? ldd[1] : null, link: ldl ? ldl[1] : null } : null,
+      keptOpen: dateOf(f["kept open"]), snoozedUntil: dateOf(f["snoozed until"]),
+      delegated: dl ? { to: stripMd(dl[1]), followUp: dl[2] } : null
+    };
   }
 
   /** One bullet -> {id, title, fields, link, due, dates}. Free-text fields stay in order. */
@@ -106,9 +153,30 @@
 
   /** Newest radar text -> the board's model. */
   function parseRadar(text) {
-    var s = sections(text);
-    var list = function (name) { return (s[name] || []).filter(function (b) { return !isNote(b); }); };
-    var todo = [], byId = {}, closed = [], dele = [], info = [];
+    var bl = blocks(text), s = sections(text);
+    var typed = /^\s*[-*•]\s*format:\s*([2-9]|\d{2,})\s*$/m.test(unescapeMd(String(text || "")));
+    var fieldsOf = {};  // bullet body -> its typed fields
+    Object.keys(bl).forEach(function (k) { bl[k].forEach(function (x) { if (Object.keys(x.fields).length) fieldsOf[k + "\u0000" + x.body] = x.fields; }); });
+    var list = function (name) { return (s[name] || []).filter(function (b) { return !isNote(b) || fieldsOf[name + "\u0000" + b]; }); };
+    var todo = [], byId = {}, closed = [], dele = [], info = [], needRank = 0;
+    var LOOPS = { owe: "owe", decide: "decide", waiting: "waiting", watching: "watching" };
+
+    /** Format 2: one block per task; its loop is its `kind` field, Needs you now is a ranking. */
+    function pushTyped(section, body, f) {
+      var it = item(body), tf = typedFields(f), loop = LOOPS[String(f.kind || "").toLowerCase().trim()] ||
+        { "Decide": "decide", "I owe": "owe", "Waiting on": "waiting", "Watching": "watching" }[section] || "owe";
+      var title = body.replace(TASK_RE, "$2");
+      var base = { key: it.id || hash(section + body), id: it.id, typed: true, title: stripMd(title), who: tf.who,
+        why: tf.matters, link: tf.link || it.link, threadId: gmailThreadId(tf.link || it.link) };
+      Object.keys(tf).forEach(function (k) { if (!(k in base) || base[k] == null || base[k] === "") base[k] = tf[k]; });
+      if (section === "Needs you now") base.rank = ++needRank;
+      if (byId[base.key]) return;  // listed twice: the checker reports it; the first block wins
+      byId[base.key] = base;
+      if (loop === "watching") { var t = topicOf(unescapeMd(title)); base.topic = t.topic; base.title = stripMd(t.text); base.detail = tf.matters; info.push(base); return; }
+      if (loop === "waiting") { dele.push(base); return; }
+      base.kind = section === "Needs you now" ? "needs" : loop; base.loop = loop;
+      todo.push(base);
+    }
 
     function push(kind, body) {
       var it = item(body), key = it.id || hash(kind + body);
@@ -132,10 +200,15 @@
       byId[key] = x;
       todo.push(x);
     }
-    list("Needs you now").forEach(function (b) { push("needs", b); });
-    list("Decide").forEach(function (b) { push("decide", b); });
-    list("I owe").forEach(function (b) { push("owe", b); });
+    if (typed) ["Needs you now", "Decide", "I owe", "Waiting on", "Watching"].forEach(function (sec) {
+      list(sec).forEach(function (b) { var f = fieldsOf[sec + "\u0000" + b]; if (f && TASK_RE.test(b)) pushTyped(sec, b, f); });
+    });
+    var done = function (b) { var m = TASK_RE.exec(b); return typed && m && byId["T-" + m[1]]; };
+    list("Needs you now").forEach(function (b) { if (!done(b)) push("needs", b); });
+    list("Decide").forEach(function (b) { if (!done(b)) push("decide", b); });
+    list("I owe").forEach(function (b) { if (!done(b)) push("owe", b); });
     list("Waiting on").forEach(function (b) {
+      if (done(b)) return;
       var it = item(b);
       dele.push({ key: it.id || hash("w" + b), id: it.id, title: it.title, who: it.fields[0] || "",
         why: it.fields.slice(1).join(" — "), link: it.link, due: it.due,
@@ -149,7 +222,7 @@
       closed.push({ key: it.id || hash("c" + b), id: it.id, title: it.title, who: f[0] || "",
         reason: reason, note: f.slice(1).join(" — "), closedOn: all[all.length - 1] || null, link: it.link });
     });
-    list("Watching").concat((s["Moving"] || []).filter(function (b) { return !/^(none|cap|ninguno|res)\.?$/i.test(b); }))
+    list("Watching").filter(function (b) { return !done(b); }).concat((s["Moving"] || []).filter(function (b) { return !/^(none|cap|ninguno|res)\.?$/i.test(b); }))
       .forEach(function (b) {
         var it = item(b), t = topicOf(unescapeMd(it.title));
         info.push({ key: it.id || hash("i" + b), id: it.id, topic: t.topic, title: stripMd(t.text),
@@ -158,7 +231,7 @@
     var today = (s["Today"] || []).filter(function (b) { return !isNote(b); }).map(stripMd);
     var owner = (s["Owner"] || [])[0] || "";
     var head = /^#?\s*Radar · (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/m.exec(String(text || ""));
-    return { owner: stripMd(owner), todo: todo, dele: dele, closed: closed, info: info, today: today,
+    return { format: typed ? 2 : 1, owner: stripMd(owner), todo: todo, dele: dele, closed: closed, info: info, today: today,
       at: head ? head[1] + "T" + head[2] : null };
   }
 
@@ -336,7 +409,7 @@
     return out;
   }
 
-  return { sections: sections, item: item, parseRadar: parseRadar, parseBrief: parseBrief, newest: newest, byName: byName, isRadar: isRadar, newestRadar: newestRadar,
+  return { sections: sections, blocks: blocks, parsePriorities: parsePriorities, item: item, parseRadar: parseRadar, parseBrief: parseBrief, newest: newest, byName: byName, isRadar: isRadar, newestRadar: newestRadar,
     titleTime: titleTime, handoff: handoff, delegation: delegation, parseHandoff: parseHandoff, noIds: noIds, isPaused: isPaused, dueBetween: dueBetween, preparedByTask: preparedByTask, parsePrepared: parsePrepared,
     parseLessons: parseLessons, newestLessons: newestLessons, note: note, gmailThreadId: gmailThreadId, hash: hash };
 });

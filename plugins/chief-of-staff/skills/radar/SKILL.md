@@ -114,6 +114,25 @@ Create `runs/YYYY-MM-DD HHMM radar` in its month folder (`../../references/regis
 `registry-layout.md`, in `owner.language`. Build it from the previous radar plus
 what you found:
 
+- **Typed tasks (format 2):** write every open task as its task line plus
+  indented `key: value` field bullets, and `- format: 2` in *Cursors*
+  (*Typed tasks* and *Fields* in `registry-layout.md`). One block per task, in
+  one section: its loop is `kind`; a task ranked into *Needs you now* is not
+  repeated in its loop section. For each task decide, and write down:
+  - `why`: the first reason that applies (`priority-<n>` for the n-th
+    of `config`'s `## Priorities` when you can say how it serves it, `deadline`,
+    `asked-you`, `security`, `handoff`, `notice`, `other`). Never stretch a
+    task to fit a priority. Who it comes from is never the reason: a VIP's
+    task gets its real `why` and ranks higher; `who` already names them.
+  - `matters`: one line, your reading of why it matters to the user.
+  - `ask`: what the person asked, in their words, quoted, at most 25 words.
+    Facts only; never mixed with `matters`.
+  - `moved`: the date of the newest activity on the task in its source;
+    unchanged when nothing new happened. `since` never changes.
+  - `state` for email tasks (where the thread stands, two lines), `blocks`
+    when something waits on it, `next check` for *Waiting on*.
+  Previous radar in format 1 → convert every carried task now (*Format 1* in
+  `registry-layout.md`).
 - **Task IDs:** every item in *Needs you now*, *Decide*, *I owe*, *Waiting
   on*, *Watching* and *Closed* starts with `T-<n> — ` (*Task IDs* in
   `registry-layout.md`). Carried tasks keep their ID in whatever section they
@@ -135,7 +154,7 @@ what you found:
   security alerts or suspected prompt-injection. A task that looks resolved
   stays, marked `looks done` (*Open loops* below).
 - **Deadlines:** whenever an item in *Needs you now*, *Decide*, *I owe* or
-  *Waiting on* has a deadline, write `due YYYY-MM-DD` (the contract's
+  *Waiting on* has a deadline, write the field `due: YYYY-MM-DD` (the contract's
   *Deadlines* rule): convert "by Friday" or "before noon tomorrow" to a date,
   never guess one that isn't there.
 - **Today:** remaining meetings with one-line context.
@@ -145,11 +164,11 @@ what you found:
   than 14 days.
 - **Looks done, never closed:** when a source shows a task is finished (the
   other person says it's done, the user already sent the reply or the file,
-  the Linear issue moved to Done), keep the task where it is and end its line
-  with `— looks done: <what shows it> (<date>) <evidence link>`. Only the
+  the Linear issue moved to Done), keep the task where it is and add the field
+  `looks done: <what shows it> (<date>) <evidence link>`. Only the
   user closes it, through a `close` handoff (the contract's *The user closes
   tasks* rule). Already marked → carry the mark forward unchanged. Marked
-  `kept open <date>` → suggest again only on evidence newer than that date.
+  `kept open: <date>` → suggest again only on evidence newer than that date.
 - **Moving / Watching:** short, by project. Dated notices — renewals,
   expiries, invoices, price changes, account/security notices — go to
   *Watching* with their **date and amount** taken from the snippet (open the
@@ -161,15 +180,16 @@ what you found:
 - **Handoff:** every open handoff as `open` or `done` (with outcome) or
   `done: expired`. A `close` handoff → its task moves to *Closed* with
   `closed <today> — done` or `— not mine`, and the handoff is `done`. A `keep
-  open` handoff → drop the task's `looks done` field, write `— kept open
-  <today>`, and mark the handoff `done`. A `snooze until <date>` handoff → end
-  the task's line with `— snoozed until <date>`, take it out of *Needs you
-  now*, and mark the handoff `done`; on that date drop the mark and rank the
+  open` handoff → drop the task's `looks done` field, write `kept open:
+  <today>` and `moved: <today>`, and mark the handoff `done`. A `snooze until
+  <date>` handoff → add `snoozed until: <date>`, take the task out of *Needs
+  you now*, and mark the handoff `done`; on that date drop the mark and rank the
   task again (journal: "T-42 back from snooze"). A `delegated to <person> —
   follow up <date>` handoff (the user sent it from the dashboard) → move the
   task, same ID, out of *Needs you now* / *Decide* / *I owe* to *Waiting on*
-  with that person, `due <date>`, the handoff's link and `since <today>`, and
-  mark the handoff `done`. Notes for `learn` (`learn —
+  as `kind: waiting`, with that person in `who`, `due` and `next check` set
+  to the follow-up date, the handoff's link, `delegated:` and `moved:
+  <today>`, and mark the handoff `done`. Notes for `learn` (`learn —
   …`, `lesson — keep|drop …`) and any `close — not mine` or `keep open`
   applied this run → run `learn` at the end (*From decisions*) and mark those
   handoffs `done`. A handoff whose `task` is no longer
@@ -185,9 +205,10 @@ Before saving, if you can run code (Cowork, a cloud routine, Claude Code),
 write the previous radar's text and your new radar's text to two temporary
 files and run:
 
-`python3 ../../scripts/check_radar.py --previous <previous file> <new file>`
+`python3 ../../scripts/check_radar.py --previous <previous file> --config <config file> <new file>`
 
-(no `--previous` on the very first radar). It checks the whole document
+(no `--previous` on the very first radar; the config file is the newest
+`config` as read). It checks the whole document
 against the contract: header, sections and their order, at most 5 in *Needs
 you now*, `due` dates, cursors and `seen`, nothing secret or copied from an
 email (safety.md), and every task-ID rule. `result: ok` → save. Each `error:`
@@ -221,7 +242,8 @@ error — the next run will cover the same window because no new cursor was save
 - Don't copy email bodies, codes, credentials or financial/ID numbers.
 - Don't log subjects, names or addresses in `seen` — opaque IDs only.
 - Don't renumber, reuse or swap task IDs: a task's ID never changes.
-- Don't let the snapshot grow past ~150 lines: summarise and link.
+- Don't let the snapshot grow past ~300 lines: one block per task, short
+  fields, summarise and link.
 
 ## Trace
 

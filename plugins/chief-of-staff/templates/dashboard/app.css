@@ -116,6 +116,16 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 .ev .em{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev.meet{background:var(--accent-soft);border-color:rgba(35,131,226,.28)}
 .ev.meet.past{opacity:.5}
+.ev.meet.key{border-left:3px solid var(--accent);z-index:1}
+/* meetings the radar gave context for, listed above the grid */
+.kmeet{display:flex;flex-direction:column;border-top:1px solid var(--line);margin-bottom:14px}
+.km{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:start;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;padding:9px 4px;cursor:pointer}
+.km:hover{background:var(--hover)}
+.km .kt{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted);padding-top:1px}
+.km .kb{display:flex;flex-direction:column;min-width:0;gap:1px}
+.km b{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.km .kb span{font-size:13px;color:var(--muted);line-height:1.4}
+.km.past{opacity:.55}
 .ev.free{background:transparent;border:1.5px dashed var(--line);border-color:color-mix(in srgb,var(--fg) 18%,transparent)}
 .ev.free .et{font-weight:550;color:var(--muted)}
 .ev.free .em{white-space:normal;color:var(--fg)}
@@ -309,8 +319,8 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 
 /* Mail: the flagged emails as an inbox (list + reading pane); one column at phone width. */
 .view.mailv{max-width:1180px;padding-bottom:60px}
-.mgrid{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:0;border-top:1px solid var(--line);min-height:60vh}
-.mlist{border-right:1px solid var(--line);padding-right:8px}
+.mgrid{display:grid;grid-template-columns:var(--mlw,320px) 9px minmax(0,1fr);gap:0;border-top:1px solid var(--line);min-height:60vh}
+.mlist{padding-right:4px;min-width:0}
 .mlist .grp{padding-top:14px}
 .mrow{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;width:100%;text-align:left;border:0;background:transparent;padding:10px 8px;border-radius:8px;cursor:pointer;align-items:start}
 .mrow:hover{background:var(--hover)}
@@ -322,7 +332,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 .mt .sig{flex:none}
 .ms{font-size:13.5px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .mw{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mread{padding:6px 0 0 28px;min-width:0}
+.mread{padding:6px 0 24px 28px;min-width:0;position:sticky;top:0;align-self:start;max-height:100vh;overflow-y:auto;overscroll-behavior:contain}  /* the open email stays put while the list scrolls */
 .mread.empty{border:0;align-self:start;padding-top:60px}
 .mbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0 10px;position:sticky;top:0;background:var(--bg);z-index:1}
 .mbar .sp{flex:1}
@@ -346,10 +356,12 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 .matt{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 14px 52px}
 @container app (max-width:760px){
   .mgrid{grid-template-columns:minmax(0,1fr)}
+  .mresize{display:none}
+  .mailv.reading .mtools{display:none}
   .mlist{border-right:0;padding-right:0}
   .mailv.reading .mlist,.mailv.reading .mail-h{display:none}
   .mailv:not(.reading) .mread{display:none}
-  .mread{padding-left:0}
+  .mread{padding-left:0;position:static;max-height:none;overflow:visible}
   .mback{display:inline-flex}
   .mbody,.mto,.matt{padding-left:14px}
 }
@@ -357,3 +369,70 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 /* Delegate panel in the sheet */
 .compose .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .compose.dlg .bigbtn svg,.acts > .bigbtn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* importance-first To-do (radar format 2) */
+.tsearch{flex:1;min-width:180px;font:14px/1.4 var(--sans);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 10px}
+.blk-h .s{font-size:13px;color:var(--muted)}
+.three{margin-top:14px}
+.age{font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--faint)}
+.age.old{color:var(--amber);font-weight:550}
+.wgrp{display:flex;align-items:center;gap:8px;padding:22px 6px 7px;font-size:13px;font-weight:650}
+.wgrp .n{color:var(--faint);font-weight:500}
+.wgrp .bar{flex:1;height:1px;background:var(--line)}
+.more-row{padding:7px 6px;border-bottom:1px solid var(--line)}
+.more-row button{border:0;background:transparent;color:var(--muted);font-size:13px;cursor:pointer;padding:2px 6px;border-radius:5px}
+.more-row button:hover{background:var(--hover);color:var(--fg)}
+.tail{display:flex;align-items:center;gap:12px;border:1px dashed color-mix(in srgb,var(--fg) 16%,transparent);border-radius:10px;padding:12px 14px;margin-top:22px;cursor:pointer}
+.tail:hover{background:var(--hover)}
+.tail .n{font-size:18px;font-weight:650;min-width:34px;font-variant-numeric:tabular-nums}
+.tail .l{flex:1;font-size:14px}.tail .l small{display:block;color:var(--muted);font-size:12.5px}
+.tail .chev{color:var(--faint)}
+.stale-b{display:flex;align-items:center;gap:12px;background:var(--amber-soft);border-radius:10px;padding:10px 14px;margin:14px 0 2px;font-size:14px}
+.stale-b b{font-weight:650}
+.stale-b .act{margin-left:auto}
+.rv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--line)}
+.rv .tt{font-weight:500;overflow-wrap:anywhere}.rv .ss{font-size:13px;color:var(--muted)}
+.rv .opts{display:inline-flex;gap:4px;flex-wrap:wrap}
+.rv .opts button{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:1px 9px;font-size:12.5px;cursor:pointer;color:var(--muted)}
+.rv .opts button[aria-pressed="true"]{border-color:var(--fg);color:var(--fg);font-weight:600}
+.bulk{position:sticky;bottom:16px;display:flex;align-items:center;gap:8px;background:var(--fg);color:var(--bg);border-radius:10px;padding:8px 10px 8px 14px;margin-top:16px;box-shadow:var(--shadow);font-size:13.5px}
+.bulk button{border:0;background:color-mix(in srgb,var(--bg) 18%,transparent);color:inherit;border-radius:7px;padding:4px 10px;font-size:13px;cursor:pointer;font-weight:600}
+.bulk .sp{flex:1}
+.ask .k{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+.ask blockquote{margin:0;border-left:3px solid var(--line);padding:2px 0 2px 12px;line-height:1.5;color:var(--fg)}
+.ask p{margin:0;line-height:1.5}
+@container app (max-width:720px){.tsearch{min-width:0;flex-basis:100%}}
+
+/* calmer rows: one muted meta line, a quiet action that shows on hover */
+.row.typed .ss .age,.row.typed .ss .sig{font-size:inherit}
+.row .sm{font-size:13.5px;color:var(--muted);line-height:1.4;margin-top:4px}
+.act.ghost{background:transparent;border-color:transparent;color:var(--muted);font-weight:500}
+.act.ghost:hover{background:var(--bg);border-color:var(--line);color:var(--fg)}
+@media (hover:hover){.row .act.ghost{opacity:0;transition:opacity .12s}.row:hover .act.ghost,.row:focus-within .act.ghost{opacity:1}}
+/* search + filter (To-do and Mail) */
+.mtools{margin:0 0 10px}
+/* Mail: drag the divider to resize the list */
+.mresize{cursor:col-resize;position:relative;touch-action:none;outline:0}
+.mresize::before{content:"";position:absolute;top:0;bottom:0;left:4px;width:1px;background:var(--line);transition:background .12s}
+.mresize:hover::before,.mresize:focus-visible::before,.mgrid.resizing .mresize::before{left:3px;width:3px;background:var(--faint)}
+.mgrid.resizing{user-select:none;cursor:col-resize}
+
+/* filter menus (To-do and Mail): a quiet button per dimension, a popover list with counts */
+.dds{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-2px 0 12px}
+.dd{position:relative}
+.ddb{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:4px 9px;font:13px/1.4 var(--sans);color:var(--muted);cursor:pointer;white-space:nowrap}
+.ddb:hover{background:var(--hover);color:var(--fg)}
+.ddb.on{color:var(--fg);border-color:var(--faint)}
+.ddb.on .k::after{content:":"}
+.ddb .v{font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.ddb .car{width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);margin-left:2px;opacity:.7}
+.ddm{position:absolute;top:calc(100% + 4px);left:0;z-index:15;min-width:200px;max-width:280px;max-height:320px;overflow-y:auto;background:var(--bg);border-radius:9px;box-shadow:var(--shadow);padding:4px}
+.ddi{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;text-align:left;padding:6px 8px 6px 26px;border-radius:6px;font:13.5px/1.35 var(--sans);color:var(--fg);cursor:pointer;position:relative}
+.ddi:hover,.ddi:focus-visible{background:var(--hover);outline:0}
+.ddi[aria-checked="true"]::before{content:"";position:absolute;left:10px;top:50%;width:8px;height:4px;border-left:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:translateY(-70%) rotate(-45deg)}
+.ddi .l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ddi .c{color:var(--faint);font-variant-numeric:tabular-nums;font-size:12.5px}
+.ddsep{height:1px;background:var(--line);margin:4px 2px}
+.fclear{border:0;background:transparent;color:var(--muted);font:13px/1.4 var(--sans);cursor:pointer;padding:4px 6px;border-radius:6px}
+.fclear:hover{background:var(--hover);color:var(--fg)}
+.mhint{font-size:13px;color:var(--faint);padding:8px 8px 12px}

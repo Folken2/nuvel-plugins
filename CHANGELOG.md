@@ -2,6 +2,52 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.12.0 - 2026-12-01
+
+### Added
+
+- **Typed radar (format 2).** Each open task is a block of named fields
+  under its line: `kind`, `why` (priority-<n>, deadline, asked-you,
+  security, handoff, notice, other), `matters`, `ask`, `who`, `due`,
+  `blocks`, `state`, `link`, `since` and `moved`. A task appears once; its loop is its `kind`. The radar marks it
+  with `- format: 2` in *Cursors*. Spec: `docs/specs/2026-12-01-typed-radar.md`.
+- **Importance-first To-do** on the dashboard for typed radars: *Today's 3*
+  (the radar's rank), then groups by why: security, each of your priorities
+  (named from your config), deadlines, asked you, handoffs, with the rest
+  folded into one card. Each row is the title and one quiet line: why, who
+  and how long the task has been open.
+- **Going stale**: tasks that have not moved in 14 days, with no date and not
+  urgent, reviewed in one pass: Keep (hidden from the review for 14 days, on
+  this device), Not mine (closed together, one undo) or Delegate.
+- **Search and a filter by why** on the To-do tab (`/`).
+- **Mail search reaches all of Gmail**: filter menus for status, why and
+  person; a search also lists matching Gmail threads that aren't tasks, and
+  any of them can be read and answered with a Claude draft.
+- **Claude writes replies**: Reply, Follow up, Accept, Decline and More time
+  open with a draft Claude writes from the task and the whole thread, with a
+  box for what to say and *Write it again*. The fixed template is the fallback.
+- **Resizable mail list**: drag the divider; remembered on this device.
+- **Key meetings on the calendar**: the meetings your radar wrote context for
+  are listed above the calendar with why they matter, and marked in it.
+
+### Changed
+
+- `check_radar.py` checks typed radars (fields, codes, dates, the `ask`
+  length, one block per task) and takes `--config` to check `priority-<n>`
+  against your priorities. A typed radar may be ~300 lines.
+- Brief, prepare, prep, recall and weekly-review read the fields. One-line
+  radars (format 1) still read and render as before.
+- The save button says *Save draft*. "Couldn't load the thread" now says why:
+  Gmail keeps some messages, such as security alerts, from connected apps.
+- `who: Name <address>` shows only the name; the address fills the reply's *To*.
+- No *VIP* reason: who a task comes from is not why it matters. A VIP's task
+  gets its real reason and ranks higher; `check_radar.py` rejects `why: vip`.
+- Rebuild the dashboard (`dashboard` skill) to get the new To-do.
+
+### Fixed
+
+- An opened email without attachments no longer ends in the word "null".
+
 ## chief-of-staff 0.11.0 - 2026-12-01
 
 ### Added

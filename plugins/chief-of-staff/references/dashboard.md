@@ -67,14 +67,14 @@ days, then 14, then everything):
 | view | radar sections |
 |---|---|
 | Today · *Needs you* | top 3 open to-dos, overdue first |
-| To-do | *Needs you now* (`needs`), *Decide* (`decide`), *I owe* (`owe`); one row per task ID — a task in *Needs you now* and *I owe* is one row; *Done* = closed in the last 7 days |
+| To-do | *Needs you now* (`needs`), *Decide* (`decide`), *I owe* (`owe`); one row per task ID — a task in *Needs you now* and *I owe* is one row; *Done* = closed in the last 7 days. On a format 2 radar (see below) the tab is importance-first instead |
 | Delegated | *Waiting on*; "overdue or waiting a week" when `due` passed or *since* ≥ 7 days |
 | Nice to know | *Watching* and *Moving*, grouped by `[project]` tag |
-| Calendar | today's events from Google Calendar (declined and all-day left out); free gaps ≥ 45 min in `owner.working_hours`, labelled with the brief's *Free blocks* |
+| Calendar | today's events from Google Calendar (declined and all-day left out); free gaps ≥ 45 min in `owner.working_hours`, labelled with the brief's *Free blocks*. Meetings the radar's `## Today` gives context for (`10:00 Title — context`, matched by start time) are listed above the grid with that context and marked with an accent bar in it |
 | Focus | `**Focus today:**` of today's brief, when there is one |
 | *Draft ready* | the newest `prepared T-<n>` document in `runs/` for an open task |
-| *Looks done?* | a task whose line ends with `— looks done: …`: the evidence, its link, and the user's two choices |
-| *Snoozed* (To-do tab) | tasks marked `— snoozed until <date>` (or snoozed on this page and not yet applied), with their date |
+| *Looks done?* | a task with a `looks done:` field (format 1: its line ends with `— looks done: …`): the evidence, its link, and the user's two choices |
+| *Snoozed* (To-do tab) | tasks with a `snoozed until:` field (format 1: `— snoozed until <date>`), or snoozed on this page and not yet applied, with their date |
 | *Suggestions* (Today) | the `## Proposed` lines of the newest `lessons` document (needs the `lessons` folder in `config`) |
 | Mail | open to-dos whose link is a Gmail thread, read like an inbox: *For today* (in *Needs you now*, or due today or overdue), then the rest; the reading pane shows the whole thread (`get_thread`), newest message open |
 
@@ -82,8 +82,47 @@ Task IDs (`T-<n>`) are for the registry and the routines: the page never shows
 one. They are stripped from every text it shows (`(T-20, T-17)`, `T-21:`), and
 messages name a task by its title.
 
-Item fields follow the radar contract (`T-<n> — <what> — … — due … — <link> —
-since …`); `since` / `closed` dates are read whatever word precedes them
+**Format 2 (typed tasks).** When the radar's *Cursors* say `- format: 2`, each
+task is a block of named fields (`kind`, `why`, `matters`, `ask`, `who`, `due`,
+`blocks`, `state`, `link`, `since`, `moved`; see
+`registry-layout.md`). The page shows them as written and does no ranking of
+its own beyond sorting:
+
+- **Today's 3:** the first three of *Needs you now*, in the radar's rank.
+- **Groups**, in this order: security, each priority (`priority-<n>`, named
+  from the live `config`'s `## Priorities`), deadlines (plus `notice` and
+  `other` tasks due within 7 days), asked you, handoffs. Each shows its first
+  rows and *Show more*; everything else folds into one card.
+- **Rows** are the title and one muted line: the `why` tag, `who`, and how
+  long the task has been open (amber from 7 days); in Today's 3, `matters` on
+  a line of its own. The row's action is a quiet button that shows on hover;
+  the row itself opens the task. The sheet shows `ask` as a quote, `matters`,
+  `state`, and the facts *Why* and *Holds up* (`blocks`).
+- **Segments:** Open, *Going stale* (`moved` 14 days ago or more, no `due`, not in *Needs you now*),
+  Snoozed, Done. *Going stale* is a review: **Keep** hides the task from the
+  review on this device for 14 days and writes nothing; **Not mine** closes the
+  chosen tasks in one `close — not mine` batch with one undo; **Delegate** opens
+  the Delegate flow.
+- **Search and filter:** `/` focuses the search; it matches title, `matters`,
+  `ask`, `who` and `state` across every open task. The filter beside it picks
+  one `why` from a menu (only the values the open tasks have, with counts). Either one shows a flat
+  list of matches.
+- **Mail** has its own search and three filter menus above its list: *Status*
+  (*For today*, *Overdue*, *Draft ready*, *Looks done*), *Why*, and *Person*
+  (everyone with open mail, most first), each with counts. A search of two or more characters also asks
+  Gmail (`search_threads`, the user's own Gmail search syntax works) and lists
+  the matching threads that aren't tasks under *All of Gmail*; any of them
+  opens in the reading pane and *Reply* drafts an answer the same way. A
+  divider to drag (or move with the arrow keys) sets the list's width,
+  remembered on this device. The open email stays in place while the list
+  scrolls.
+- `who` may be written `Name <address>`: the page shows the name and uses the
+  address as the reply's *To* when the thread can't be read.
+
+A format 1 radar (one line per task) renders as before.
+
+Item fields follow the radar contract (format 1: `T-<n> — <what> — … — due … — <link> —
+since …`; format 2: the field bullets); `since` / `closed` dates are read whatever word precedes them
 (radars write them in `owner.language`). *Stale* = a scheduled radar was due
 (more than 30 min after the newest radar, and at least 45 min ago) and none
 came. The schedule is the cron in the `## Routines` radar line (`schedule.radar`;
