@@ -20,8 +20,8 @@ All notable changes to the plugins in this repo. Versions are per plugin.
   urgent, reviewed in one pass: Keep (hidden from the review for 14 days, on
   this device), Not mine (closed together, one undo) or Delegate.
 - **Search and a filter by why** on the To-do tab (`/`).
-- **Mail search reaches all of Gmail**: filter chips for status, why and
-  people; a search also lists matching Gmail threads that aren't tasks, and
+- **Mail search reaches all of Gmail**: filter menus for status, why and
+  person; a search also lists matching Gmail threads that aren't tasks, and
   any of them can be read and answered with a Claude draft.
 - **Claude writes replies**: Reply, Follow up, Accept, Decline and More time
   open with a draft Claude writes from the task and the whole thread, with a

@@ -298,7 +298,10 @@ var COS_STRINGS = {
 "allMail": "All of {m}",
 "allMailLoading": "Searching all of {m}…",
 "allMailNone": "Nothing else in {m}.",
-"noSubject": "(no subject)"
+"noSubject": "(no subject)",
+"fStatus": "Status",
+"fPerson": "Person",
+"fAny": "Any"
 },
 "ca": {
 "today": "Avui",
@@ -597,7 +600,10 @@ var COS_STRINGS = {
 "allMail": "Tot {m}",
 "allMailLoading": "Cercant a tot {m}…",
 "allMailNone": "Res més a {m}.",
-"noSubject": "(sense assumpte)"
+"noSubject": "(sense assumpte)",
+"fStatus": "Estat",
+"fPerson": "Persona",
+"fAny": "Qualsevol"
 },
 "es": {
 "today": "Hoy",
@@ -896,7 +902,10 @@ var COS_STRINGS = {
 "allMail": "Todo {m}",
 "allMailLoading": "Buscando en todo {m}…",
 "allMailNone": "Nada más en {m}.",
-"noSubject": "(sin asunto)"
+"noSubject": "(sin asunto)",
+"fStatus": "Estado",
+"fPerson": "Persona",
+"fAny": "Cualquiera"
 }
 },
 "DRAFT": {

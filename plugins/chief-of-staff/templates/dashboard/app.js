@@ -650,7 +650,7 @@ function vTodo() {
         f === "snoozed" ? t("snoozedTab") + " (" + sz.length + ")" : t("done") }); })));
   if (typed) tools.append(h("input", { class: "tsearch", type: "search", id: "tsearch", placeholder: t("searchPH"), "aria-label": t("searchPH"), value: query,
     oninput: function (e) { query = e.target.value; todoFilter = "open"; render(); refocus("tsearch"); } }),
-    filterSelect(op, tfilter, function (f) { tfilter = f; todoFilter = "open"; render(); }) || "");
+    whyOpts(op).length ? dropdown(t("f_why"), whyOpts(op), tfilter, function (f) { tfilter = f; todoFilter = "open"; render(); }) : "");
   v.append(tools);
   if (todoFilter === "snoozed") {
     v.append(h("div", { class: "list" }, sz.sort(function (a, b) { return snoozed(a) < snoozed(b) ? -1 : 1; }).map(function (x) {
@@ -676,15 +676,35 @@ function refocus(id) { var n = document.getElementById(id); if (n) { n.focus(); 
 function whyKey(x) { return x.priority ? "priority-" + x.priority : x.whyCode || "other"; }
 function matchQ(x, q) { return !q || [x.title, x.who, x.ask, x.why, x.state].join(" ").toLowerCase().indexOf(q) >= 0; }
 function passF(x, f) { if (!f) return true; var i = f.indexOf(":"), k = f.slice(0, i), v = f.slice(i + 1); return k === "why" ? whyKey(x) === v : true; }
-function filterSelect(items, value, onpick) {  // the why values present in `items`; null when there is nothing to filter by
+function dropdown(name, opts, value, onpick) {  // a filter menu: button + popover list with counts; opts [{v, label, n}]
+  var cur = opts.filter(function (o) { return o.v === value; })[0];
+  var menu = h("div", { class: "ddm", role: "menu", hidden: true });
+  var btn = h("button", { type: "button", class: "ddb" + (cur ? " on" : ""), "aria-haspopup": "menu", "aria-expanded": "false",
+    onclick: function () { menu.hidden ? open() : shut(); } },
+    h("span", { class: "k", text: name }), cur ? h("span", { class: "v", text: cur.label }) : null, h("span", { class: "car", "aria-hidden": "true" }));
+  function item(o) {
+    return h("button", { type: "button", role: "menuitemradio", "aria-checked": String((o.v || "") === (value || "")), class: "ddi",
+      onclick: function () { shut(); onpick(o.v); } }, h("span", { class: "l", text: o.label }), o.n != null ? h("span", { class: "c", text: String(o.n) }) : null);
+  }
+  menu.append(item({ v: "", label: t("fAny") }), h("div", { class: "ddsep" }));
+  opts.forEach(function (o) { menu.append(item(o)); });
+  function away(e) { if (!box.contains(e.target)) shut(); }
+  function open() { menu.hidden = false; btn.setAttribute("aria-expanded", "true"); document.addEventListener("pointerdown", away, true);
+    var on = menu.querySelector('[aria-checked="true"]') || menu.querySelector(".ddi"); if (on) on.focus(); }
+  function shut() { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("pointerdown", away, true); }
+  var box = h("div", { class: "dd", onkeydown: function (e) {
+    if (e.key === "Escape" && !menu.hidden) { e.stopPropagation(); shut(); btn.focus(); return; }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault(); if (menu.hidden) { open(); return; }
+    var its = Array.from(menu.querySelectorAll(".ddi")), i = its.indexOf(document.activeElement);
+    its[(i + (e.key === "ArrowDown" ? 1 : its.length - 1)) % its.length].focus(); } }, btn, menu);
+  return box;
+}
+function whyOpts(items) {  // the why values present in `items`, in importance order, with counts
   var whys = {};
-  items.forEach(function (x) { var k = whyKey(x), l = whyLabel(x); if (l && !whys[k]) whys[k] = l; });
-  var pri = Object.keys(whys).filter(function (k) { return /^priority-/.test(k); }).sort(function (a, b) { return +a.slice(9) - +b.slice(9); });
-  var wk = ["security"].concat(pri, ["vip", "deadline", "asked-you", "handoff", "notice"]).filter(function (k) { return whys[k]; });
-  if (!wk.length) return null;
-  return h("select", { class: "tfilter" + (value ? " on" : ""), "aria-label": t("filterL"), onchange: function (e) { onpick(e.target.value); } },
-    h("option", { value: "", text: t("fAll") }),
-    wk.map(function (k) { return h("option", { value: "why:" + k, selected: value === "why:" + k, text: whys[k] }); }));
+  items.forEach(function (x) { var k = whyKey(x); if (whyLabel(x)) (whys[k] = whys[k] || { x: x, n: 0 }).n++; });
+  return Object.keys(whys).sort(function (a, b) { return whyRank(whys[a].x) - whyRank(whys[b].x); })
+    .map(function (k) { return { v: "why:" + k, label: whyLabel(whys[k].x), n: whys[k].n }; });
 }
 function typedModel() { return !!(ST.model && ST.model.format >= 2); }
 function vTodoTyped(v) {
@@ -843,23 +863,14 @@ function passMail(x) {
 }
 function mailFacets(items) {
   if (!items.length && !mailS && !mailF && !mailP) return null;
-  function chip(label, n, on, pick) {
-    return h("button", { type: "button", class: "fchip" + (on ? " on" : ""), "aria-pressed": String(on), onclick: function () { pick(); render(); } },
-      h("span", { text: label }), h("span", { class: "c", text: String(n) }));
-  }
-  var box = h("div", { class: "fchips", role: "group", "aria-label": t("filterL") }), groups = [];
-  groups.push(MAIL_STATUS.map(function (s) { var n = items.filter(s[2]).length;
-    return n || mailS === s[0] ? chip(t(s[1]), n, mailS === s[0], function () { mailS = mailS === s[0] ? "" : s[0]; }) : null; }).filter(Boolean));
-  if (typedModel()) {
-    var whys = {}; items.forEach(function (x) { var k = whyKey(x); if (whyLabel(x)) (whys[k] = whys[k] || { x: x, n: 0 }).n++; });
-    groups.push(Object.keys(whys).sort(function (a, b) { return whyRank(whys[a].x) - whyRank(whys[b].x); }).map(function (k) {
-      var on = mailF === "why:" + k;
-      return chip(whyLabel(whys[k].x), whys[k].n, on, function () { mailF = on ? "" : "why:" + k; }); }));
-  }
+  var box = h("div", { class: "dds", role: "group", "aria-label": t("filterL") });
+  var st = MAIL_STATUS.map(function (s) { return { v: s[0], label: t(s[1]), n: items.filter(s[2]).length }; }).filter(function (o) { return o.n || o.v === mailS; });
+  if (st.length) box.append(dropdown(t("fStatus"), st, mailS, function (v) { mailS = v; render(); }));
+  var wy = typedModel() ? whyOpts(items) : [];
+  if (wy.length || mailF) box.append(dropdown(t("f_why"), wy, mailF, function (v) { mailF = v; render(); }));
   var ppl = {}; items.forEach(function (x) { if (x.who) ppl[x.who] = (ppl[x.who] || 0) + 1; });
-  groups.push(Object.keys(ppl).sort(function (a, b) { return ppl[b] - ppl[a] || (a < b ? -1 : 1); }).slice(0, 6).map(function (p) {
-    return chip(p.replace(/\s*\(.*\)$/, ""), ppl[p], mailP === p, function () { mailP = mailP === p ? "" : p; }); }));
-  groups.filter(function (g) { return g.length; }).forEach(function (g, i) { if (i) box.append(h("span", { class: "fsep", "aria-hidden": "true" })); g.forEach(function (c) { box.append(c); }); });
+  var pp = Object.keys(ppl).sort(function (a, b) { return ppl[b] - ppl[a] || (a < b ? -1 : 1); }).map(function (p) { return { v: p, label: p, n: ppl[p] }; });
+  if (pp.length || mailP) box.append(dropdown(t("fPerson"), pp, mailP, function (v) { mailP = v; render(); }));
   if (mailS || mailF || mailP) box.append(h("button", { type: "button", class: "fclear", onclick: function () { mailS = mailF = mailP = ""; render(); }, text: t("clearF") }));
   return box.childNodes.length ? box : null;
 }

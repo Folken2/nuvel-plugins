@@ -105,11 +105,11 @@ its own beyond sorting:
   the Delegate flow.
 - **Search and filter:** `/` focuses the search; it matches title, `matters`,
   `ask`, `who` and `state` across every open task. The filter beside it picks
-  one `why` (only the values the open tasks have). Either one shows a flat
+  one `why` from a menu (only the values the open tasks have, with counts). Either one shows a flat
   list of matches.
-- **Mail** has its own search and filter chips above its list: status (*For
-  today*, *Overdue*, *Draft ready*, *Looks done*), the `why` values, and the
-  people with most open mail. A search of two or more characters also asks
+- **Mail** has its own search and three filter menus above its list: *Status*
+  (*For today*, *Overdue*, *Draft ready*, *Looks done*), *Why*, and *Person*
+  (everyone with open mail, most first), each with counts. A search of two or more characters also asks
   Gmail (`search_threads`, the user's own Gmail search syntax works) and lists
   the matching threads that aren't tasks under *All of Gmail*; any of them
   opens in the reading pane and *Reply* drafts an answer the same way. A

@@ -410,8 +410,6 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 .act.ghost:hover{background:var(--bg);border-color:var(--line);color:var(--fg)}
 @media (hover:hover){.row .act.ghost{opacity:0;transition:opacity .12s}.row:hover .act.ghost,.row:focus-within .act.ghost{opacity:1}}
 /* search + filter (To-do and Mail) */
-.tfilter{font:13.5px/1.4 var(--sans);color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 8px;max-width:200px}
-.tfilter.on{color:var(--fg);border-color:var(--fg)}
 .mtools{margin:0 0 10px}
 /* Mail: drag the divider to resize the list */
 .mresize{cursor:col-resize;position:relative;touch-action:none;outline:0}
@@ -419,14 +417,22 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 .mresize:hover::before,.mresize:focus-visible::before,.mgrid.resizing .mresize::before{left:3px;width:3px;background:var(--faint)}
 .mgrid.resizing{user-select:none;cursor:col-resize}
 
-/* Mail filters: one tap per chip, counts over the search's matches */
-.fchips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-2px 0 12px}
-.fchip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:3px 10px;font:13px/1.4 var(--sans);color:var(--muted);display:inline-flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap}
-.fchip:hover{color:var(--fg);border-color:var(--faint)}
-.fchip .c{color:var(--faint);font-variant-numeric:tabular-nums}
-.fchip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-.fchip.on .c{color:inherit;opacity:.7}
-.fsep{width:1px;height:18px;background:var(--line);margin:0 4px}
-.fclear{border:0;background:transparent;color:var(--accent);font:13px/1.4 var(--sans);cursor:pointer;padding:3px 6px}
+/* filter menus (To-do and Mail): a quiet button per dimension, a popover list with counts */
+.dds{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-2px 0 12px}
+.dd{position:relative}
+.ddb{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:4px 9px;font:13px/1.4 var(--sans);color:var(--muted);cursor:pointer;white-space:nowrap}
+.ddb:hover{background:var(--hover);color:var(--fg)}
+.ddb.on{color:var(--fg);border-color:var(--faint)}
+.ddb.on .k::after{content:":"}
+.ddb .v{font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.ddb .car{width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);margin-left:2px;opacity:.7}
+.ddm{position:absolute;top:calc(100% + 4px);left:0;z-index:15;min-width:200px;max-width:280px;max-height:320px;overflow-y:auto;background:var(--bg);border-radius:9px;box-shadow:var(--shadow);padding:4px}
+.ddi{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;text-align:left;padding:6px 8px 6px 26px;border-radius:6px;font:13.5px/1.35 var(--sans);color:var(--fg);cursor:pointer;position:relative}
+.ddi:hover,.ddi:focus-visible{background:var(--hover);outline:0}
+.ddi[aria-checked="true"]::before{content:"";position:absolute;left:10px;top:50%;width:8px;height:4px;border-left:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:translateY(-70%) rotate(-45deg)}
+.ddi .l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ddi .c{color:var(--faint);font-variant-numeric:tabular-nums;font-size:12.5px}
+.ddsep{height:1px;background:var(--line);margin:4px 2px}
+.fclear{border:0;background:transparent;color:var(--muted);font:13px/1.4 var(--sans);cursor:pointer;padding:4px 6px;border-radius:6px}
+.fclear:hover{background:var(--hover);color:var(--fg)}
 .mhint{font-size:13px;color:var(--faint);padding:8px 8px 12px}
-@container app (max-width:720px){.fchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-18px;padding-right:18px}.fsep{flex:none}}
