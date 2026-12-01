@@ -116,6 +116,17 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 .ev .em{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev.meet{background:var(--accent-soft);border-color:rgba(35,131,226,.28)}
 .ev.meet.past{opacity:.5}
+.ev.meet.key{background:var(--accent);border-color:var(--accent);z-index:1}
+.ev.meet.key .et,.ev.meet.key .em{color:var(--on-accent)}
+/* meetings the radar gave context for, listed above the grid */
+.kmeet{display:flex;flex-direction:column;border-top:1px solid var(--line);margin-bottom:14px}
+.km{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:start;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;padding:9px 4px;cursor:pointer}
+.km:hover{background:var(--hover)}
+.km .kt{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent);padding-top:1px}
+.km .kb{display:flex;flex-direction:column;min-width:0;gap:1px}
+.km b{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.km .kb span{font-size:13px;color:var(--muted);line-height:1.4}
+.km.past{opacity:.55}
 .ev.free{background:transparent;border:1.5px dashed var(--line);border-color:color-mix(in srgb,var(--fg) 18%,transparent)}
 .ev.free .et{font-weight:550;color:var(--muted)}
 .ev.free .em{white-space:normal;color:var(--fg)}

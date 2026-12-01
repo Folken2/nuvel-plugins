@@ -27,6 +27,8 @@ All notable changes to the plugins in this repo. Versions are per plugin.
   open with a draft Claude writes from the task and the whole thread, with a
   box for what to say and *Write it again*. The fixed template is the fallback.
 - **Resizable mail list**: drag the divider; remembered on this device.
+- **Key meetings on the calendar**: the meetings your radar wrote context for
+  are listed above the calendar with why they matter, and stand out in it.
 
 ### Changed
 

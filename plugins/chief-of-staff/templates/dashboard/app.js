@@ -565,14 +565,25 @@ function calendar() {
     calOk ? h("span", { class: "s", text: t("calSum", { m: ST.meetings.length, h: Math.max(0, Math.round((wh[1] - wh[0] - busy) / 30) / 2) }) }) : null));
   if (ST.phase === "loading") { wrap.append(h("div", { class: "skel", style: "height:" + ((END - START) * H) + "px;border-radius:8px" })); return wrap; }
   if (!calOk) { wrap.append(h("div", { class: "empty", style: "border:1px dashed var(--line);border-radius:8px", text: !ST.calOn ? t("noCal") : ST.err.cal ? errText(ST.err.cal, SRV.cal) : t("noMcpT") })); return wrap; }
+  // The radar's "Today" lines (`10:00 Title — context`) say which meetings matter and why: they lead, above the grid.
+  var notes = ((ST.model && ST.model.today) || []).map(function (s) {
+    var m = /^(\d{1,2}:\d{2})\s*(?:[–-]\s*\d{1,2}:\d{2}\s*)?(.*?)(?:\s+[—–]\s+(.*))?$/.exec(s);
+    return m ? { t: m[1].padStart(5, "0"), title: m[2], ctx: m[3] || "" } : null; }).filter(Boolean);
+  var keyed = ST.meetings.map(function (m) {
+    var n = notes.filter(function (x) { return x.t === m.t; })[0];
+    return { m: m, ctx: n ? n.ctx : "", key: !!(n && n.ctx) }; });
+  var keys = keyed.filter(function (k) { return k.key; });
+  if (keys.length) wrap.append(h("div", { class: "kmeet" }, keys.map(function (k) { var m = k.m, past = mm(m.e) <= nm;
+    return h("button", { class: "km" + (past ? " past" : ""), type: "button", onclick: function () { openUrl(m.link); } },
+      h("span", { class: "kt", text: m.t }), h("span", { class: "kb" }, h("b", { text: m.title }), h("span", { text: k.ctx }))); })));
   var cal = h("div", { class: "cal", style: "height:" + ((END - START) * H) + "px" });
   for (var hr = START; hr <= END; hr++) cal.append(h("div", { class: "hr", style: "top:" + ((hr - START) * H) + "px" }, h("span", { text: String(hr).padStart(2, "0") + ":00" })));
   function place(a, b) { var top = (mm(a) - START * 60) / 60 * H, ht = Math.max(22, (mm(b) - mm(a)) / 60 * H - 3); return "top:" + (top + 1) + "px;height:" + ht + "px"; }
   ST.free.forEach(function (f) { var long = mm(f.e) - mm(f.t) >= 60;
     cal.append(h("button", { class: "ev free", type: "button", style: place(f.t, f.e), onclick: function () { toast(t("pickTodo", { r: f.t + "–" + f.e })); go("todo"); } },
       h("span", { class: "et", text: t("free") + " " + f.t + "–" + f.e }), long && f.use ? h("span", { class: "em", text: f.use }) : null)); });
-  ST.meetings.forEach(function (m) { var past = mm(m.e) <= nm, short = mm(m.e) - mm(m.t) < 45;
-    cal.append(h("button", { class: "ev meet" + (past ? " past" : ""), type: "button", style: place(m.t, m.e), onclick: function () { openUrl(m.link); } },
+  keyed.forEach(function (k) { var m = k.m, past = mm(m.e) <= nm, short = mm(m.e) - mm(m.t) < 45;
+    cal.append(h("button", { class: "ev meet" + (k.key ? " key" : "") + (past ? " past" : ""), type: "button", style: place(m.t, m.e), title: k.ctx || null, onclick: function () { openUrl(m.link); } },
       h("span", { class: "et", text: short ? m.t + " " + m.title : m.title }), short ? null : h("span", { class: "em", text: m.t + "–" + m.e + (m.sub ? " · " + m.sub : "") }))); });
   if (nm >= START * 60 && nm <= END * 60) cal.append(h("div", { class: "nowl", style: "top:" + ((nm - START * 60) / 60 * H) + "px" }));
   wrap.append(cal, h("div", { class: "cal-legend" }, h("span", {}, h("i", { style: "background:var(--accent-soft);border:1px solid rgba(35,131,226,.28)" }), t("legMeet")),
