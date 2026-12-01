@@ -47,10 +47,16 @@ var ST = { phase: "loading", model: null, radar: null, brief: null, meetings: []
   err: { drive: null, cal: null }, canDraft: false, canEvent: false, canSend: false, canRead: false, calOn: CFG.calendar === "google", paused: false };
 var timers = {};
 
-function errText(e, server) {
-  var c = e && e.code || "upstream_error", k = "e_" + c;
-  var s = STR.S[LANG][k] || STR.S.en[k] ? t(k, { s: server }) : t("e_other", { s: server, c: c });
-  return s;
+function denied(e) {  // the connector refused this item (Gmail keeps some messages, such as security alerts, from apps)
+  return /permission|forbidden|not allowed|\b403\b/i.test(String(e && (e.message || e.detail) || ""));
+}
+function errText(e, server) {  // a sentence for people: never a raw code
+  var c = e && e.code || "upstream_error", msg = String(e && (e.message || e.detail) || ""), k = "e_" + c;
+  if (STR.S[LANG][k] || STR.S.en[k]) return t(k, { s: server });
+  if (denied(e)) return t("e_denied", { s: server });
+  if (/not.?found|\b404\b/i.test(msg)) return t("e_not_found", { s: server });
+  if (/rate|quota|too many|\b429\b/i.test(msg)) return t("e_server_unavailable", { s: server });
+  return t("e_other", { s: server });
 }
 
 /* ---------- connector calls ---------- */
@@ -841,7 +847,7 @@ function reader(x) {
   }).catch(function (e) {
     if (mailSel !== x.key) return;
     msgsBox.replaceChildren(h("div", { class: "notice calm" }, h("span", { class: "ic", "aria-hidden": "true", text: "i" }),
-      h("div", { class: "tx" }, h("b", { text: t("mailLoadFail") + " " }), h("span", { text: e && e.code === "upstream_error" ? t("mailBlocked", { m: PROV.mail }) : errText(e, SRV.mail) })),
+      h("div", { class: "tx" }, h("b", { text: t("mailLoadFail") + " " }), h("span", { text: e && (e.code === "upstream_error" || denied(e)) ? t("mailBlocked", { m: PROV.mail }) : errText(e, SRV.mail) })),
       u ? h("a", { class: "act nb", href: u, target: "_blank", rel: "noopener", text: t("openIn", { m: PROV.mail }) }) : null));
   });
   return pane;

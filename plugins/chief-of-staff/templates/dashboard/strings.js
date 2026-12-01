@@ -161,7 +161,7 @@ var COS_STRINGS = {
 "e_approval_required": "This needs your approval for {s}.",
 "e_server_unavailable": "{s} isn't answering right now. Try again in a minute.",
 "e_selection_required": "Choose which {s} account this page should use.",
-"e_other": "{s} returned an error ({c}).",
+"e_other": "{s} couldn't do that right now. Try again in a minute.",
 "draftFail": "The draft wasn't saved. {e}",
 "eventFail": "Nothing was added. {e}",
 "openDraft": "Open draft",
@@ -287,7 +287,9 @@ var COS_STRINGS = {
 "fAll": "Everything",
 "filterL": "Filter",
 "mailSearchPH": "Search mail",
-"resizeL": "Drag to resize the list"
+"resizeL": "Drag to resize the list",
+"e_denied": "{s} doesn't let this page open it. Open it in {s} instead.",
+"e_not_found": "{s} can't find it any more. It may have been deleted or moved."
 },
 "ca": {
 "today": "Avui",
@@ -449,7 +451,7 @@ var COS_STRINGS = {
 "e_approval_required": "Cal la teva aprovació per a {s}.",
 "e_server_unavailable": "{s} no respon ara mateix. Torna-ho a provar d'aquí a un minut.",
 "e_selection_required": "Tria quin compte de {s} ha de fer servir aquesta pàgina.",
-"e_other": "{s} ha retornat un error ({c}).",
+"e_other": "{s} no ho ha pogut fer ara mateix. Torna-ho a provar d'aquí a un minut.",
 "draftFail": "No s'ha desat l'esborrany. {e}",
 "eventFail": "No s'ha afegit res. {e}",
 "openDraft": "Obre l'esborrany",
@@ -575,7 +577,9 @@ var COS_STRINGS = {
 "fAll": "Tot",
 "filterL": "Filtre",
 "mailSearchPH": "Cerca correus",
-"resizeL": "Arrossega per canviar l'amplada de la llista"
+"resizeL": "Arrossega per canviar l'amplada de la llista",
+"e_denied": "{s} no deixa obrir-ho des d'aquesta pàgina. Obre-ho a {s}.",
+"e_not_found": "{s} ja no ho troba. Potser s'ha esborrat o mogut."
 },
 "es": {
 "today": "Hoy",
@@ -737,7 +741,7 @@ var COS_STRINGS = {
 "e_approval_required": "Hace falta tu aprobación para {s}.",
 "e_server_unavailable": "{s} no responde ahora mismo. Vuelve a probar en un minuto.",
 "e_selection_required": "Elige qué cuenta de {s} debe usar esta página.",
-"e_other": "{s} ha devuelto un error ({c}).",
+"e_other": "{s} no ha podido hacerlo ahora mismo. Vuelve a probar en un minuto.",
 "draftFail": "No se ha guardado el borrador. {e}",
 "eventFail": "No se ha añadido nada. {e}",
 "openDraft": "Abrir borrador",
@@ -863,7 +867,9 @@ var COS_STRINGS = {
 "fAll": "Todo",
 "filterL": "Filtro",
 "mailSearchPH": "Buscar correos",
-"resizeL": "Arrastra para cambiar el ancho de la lista"
+"resizeL": "Arrastra para cambiar el ancho de la lista",
+"e_denied": "{s} no deja abrirlo desde esta página. Ábrelo en {s}.",
+"e_not_found": "{s} ya no lo encuentra. Puede que se haya borrado o movido."
 }
 },
 "DRAFT": {
