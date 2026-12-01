@@ -20,9 +20,9 @@ NODE = shutil.which("node")
 
 EXPECTED_CAPS = {"mcp": {"servers": [
     {"server": "Google Drive", "tools": ["search_files", "read_file_content", "create_file"]},
-    {"server": "Gmail", "tools": ["get_thread", "create_draft"]},
+    {"server": "Gmail", "tools": ["get_thread", "create_draft", "search_threads", "forward", "send_message"]},
     {"server": "Google Calendar", "tools": ["list_events", "create_event"]},
-]}}
+]}, "sample": {}}
 
 
 def build(config: Path, tmp: Path, name: str = "page") -> tuple[int, str, Path, Path]:
@@ -94,7 +94,9 @@ def test_sources_decide_the_connectors(tmp_path: Path) -> None:
                    .replace("- calendar: Google Calendar connector", "- calendar: Outlook calendar"))
     code, _, page, caps = build(cfg, tmp_path)
     assert code == 0
-    assert [s["server"] for s in json.loads(caps.read_text())["mcp"]["servers"]] == ["Google Drive"]
+    manifest = json.loads(caps.read_text())
+    assert [s["server"] for s in manifest["mcp"]["servers"]] == ["Google Drive"]
+    assert "sample" not in manifest  # no Gmail, no Delegate: Claude isn't asked for
     s = settings_of(page.read_text())
     assert (s["email"], s["calendar"]) == ("other", "other")
 
@@ -340,3 +342,47 @@ def test_usage_event_names_are_fixed_and_documented() -> None:
     assert built <= names | {"refresh"}, built - names
     assert all(re.fullmatch(r"[a-z0-9][a-z0-9_.:-]{0,79}", n) for n in built)
     assert len(built) <= 50
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_task_ids_never_reach_the_screen() -> None:
+    out = json.loads(node(
+        'const R=require("./plugins/chief-of-staff/templates/dashboard/radar.js");'
+        'console.log(JSON.stringify([R.noIds("Tancar primer les alertes (T-20, T-17, T-18) abans de tot"),'
+        'R.noIds("T-42 back from snooze"), R.noIds("deploys caiguts (T-21)."),'
+        'R.parseBrief("**Focus today:** Close T-20 and T-17 first").focus]));'))
+    assert out == ["Tancar primer les alertes abans de tot", "back from snooze", "deploys caiguts.", "Close first"]
+    app = (TEMPLATE / "app.js").read_text()
+    assert 'class: "pend", text: x.id' not in app and "{id}" not in (TEMPLATE / "strings.js").read_text()
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_gmail_links_give_the_thread_id_in_both_forms() -> None:
+    out = json.loads(node(
+        'const R=require("./plugins/chief-of-staff/templates/dashboard/radar.js");'
+        'console.log(JSON.stringify(["https://mail.google.com/mail/u/0/#all/1a2241f4bc5e6eff",'
+        '"https://mail.google.com/mail/?authuser=a@b.c#all/thread-f:1883140113582419711",'
+        '"https://mail.google.com/mail/u/0/#all/thread-a:r2789522943583286675", "https://example.com/#all/1a2241f4bc5e6eff"].map(R.gmailThreadId)));'))
+    assert out == ["1a2241f4bc5e6eff", format(1883140113582419711, "x"), None, None]
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_delegation_handoff_round_trips() -> None:
+    out = json.loads(node(
+        'const R=require("./plugins/chief-of-staff/templates/dashboard/radar.js");'
+        'const h=R.delegation("T-3",{to:"Ana Puig <ana@example.com>",followUp:"2026-12-04",link:"https://mail.google.com/mail/u/0/#all/1a2241f4bc5e6eff"},"2026-12-01 16:00");'
+        'console.log(JSON.stringify([h, R.parseHandoff(h)]));'))
+    assert out[0] == ("# Handoff · 2026-12-01 16:00\n\n- instruction: delegated to Ana Puig <ana@example.com> — follow up 2026-12-04\n"
+                      "- task: T-3\n- link: <https://mail.google.com/mail/u/0/#all/1a2241f4bc5e6eff>\n- from: dashboard (on behalf of the user)\n")
+    assert out[1] == {"task": "T-3", "reason": "delegated", "to": "Ana Puig <ana@example.com>", "followUp": "2026-12-04",
+                      "link": "https://mail.google.com/mail/u/0/#all/1a2241f4bc5e6eff"}
+    assert "delegated to <Name\n<email>> — follow up" in (COS / "references/registry-layout.md").read_text()
+    assert "delegated to <person> —" in (COS / "skills/radar/SKILL.md").read_text()
+
+
+def test_only_delegate_sends_and_only_on_click() -> None:
+    app = (TEMPLATE / "app.js").read_text()
+    sends = [m.start() for m in re.finditer(r'callTool\(SRV\.mail, "(?:send_message|forward)"', app)]
+    assert len(sends) == 2
+    handler = app.rindex('send.addEventListener("click"', 0, sends[0])
+    assert app.index("function delegate(", 0) < handler < sends[0] < sends[1]

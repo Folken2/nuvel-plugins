@@ -2,6 +2,37 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.11.0 - 2026-12-01
+
+### Added
+
+- **Delegate** on the dashboard: in a task's detail, pick a person (people
+  from the thread and the ones you write to, or any address), a follow-up
+  date and a language, and ask Claude to write the email from the task and
+  the whole thread. You read and edit it; **Send** sends that one email from
+  your Gmail (a forward of the thread with your text on top, or a new email
+  when the task has no thread). A `delegated to … — follow up <date>` handoff
+  then moves the task to *Waiting on* at the next radar; until then it waits
+  in *Delegated*.
+- **Mail** view: the flagged emails read like an inbox. *For today* first,
+  then the rest; the reading pane shows the whole conversation, with Reply,
+  Delegate, Done and Open in Gmail.
+
+### Changed
+
+- Task IDs are never shown on the dashboard: they are stripped from every
+  text (`(T-20, T-17)`, `T-21:`), and messages name a task by its title.
+- The dashboard declares `search_threads`, `forward` and `send_message` on
+  Gmail and the `sample` capability. Rebuild it (`dashboard` skill).
+- `safety.md`: the dashboard's one exception now includes the delegation
+  email the user sends with **Send**. Skills and routines stay read-only.
+
+### Fixed
+
+- Radar links in the `#all/<thread id>` form gave the dashboard no Gmail
+  thread, so **Reply** never showed for those tasks and drafts weren't
+  threaded. Both link forms now work.
+
 ## chief-of-staff 0.10.0 - 2026-11-28
 
 ### Changed

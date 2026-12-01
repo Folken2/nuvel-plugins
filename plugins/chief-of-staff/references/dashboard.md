@@ -37,12 +37,13 @@ republish it (the `dashboard` skill, to the same link).
 
 ### Capabilities
 
-Only the `mcp` capability, with these connectors and **exact** tool names:
+The `mcp` capability, with these connectors and **exact** tool names, and, when the
+sources name Gmail, the `sample` capability (Claude writes the *Delegate* email):
 
 | connector | tools | why |
 |---|---|---|
 | `Google Drive` | `search_files`, `read_file_content`, `create_file` | find and read the newest radar and brief; write close handoffs |
-| `Gmail` | `get_thread`, `create_draft` | reply in the right thread; save a draft (never send) |
+| `Gmail` | `get_thread`, `create_draft`, `search_threads`, `forward`, `send_message` | read threads (*Mail*, Claude's context, reply in the right thread); save a draft; suggest people the user writes to; send the one *Delegate* email the user presses **Send** on |
 | `Google Calendar` | `list_events`, `create_event` | today's meetings; add a busy block |
 | `Nuvel` | `record`, `record_ui_event` | usage counts (below), through `record` or, on an older nuvel server, `record_ui_event`; only when `telemetry.install_id` is set |
 
@@ -75,6 +76,11 @@ days, then 14, then everything):
 | *Looks done?* | a task whose line ends with `— looks done: …`: the evidence, its link, and the user's two choices |
 | *Snoozed* (To-do tab) | tasks marked `— snoozed until <date>` (or snoozed on this page and not yet applied), with their date |
 | *Suggestions* (Today) | the `## Proposed` lines of the newest `lessons` document (needs the `lessons` folder in `config`) |
+| Mail | open to-dos whose link is a Gmail thread, read like an inbox: *For today* (in *Needs you now*, or due today or overdue), then the rest; the reading pane shows the whole thread (`get_thread`), newest message open |
+
+Task IDs (`T-<n>`) are for the registry and the routines: the page never shows
+one. They are stripped from every text it shows (`(T-20, T-17)`, `T-21:`), and
+messages name a task by its title.
 
 Item fields follow the radar contract (`T-<n> — <what> — … — due … — <link> —
 since …`); `since` / `closed` dates are read whatever word precedes them
@@ -109,6 +115,7 @@ Only on the viewer's click, with the viewer's own connectors:
 | **Keep / Dismiss** on a suggestion | a `lesson — keep P-<n>` or `lesson — drop P-<n>` handoff; only a kept suggestion ever changes anything |
 | **Reply / Follow up / Accept / Decline / Ask for more time** | one Gmail **draft** (`create_draft`), in the thread when the link is a Gmail thread; the user edits and sends it from Gmail. Never sent. |
 | **Block time** | one busy event on the user's own calendar (`create_event`, no attendees, no notifications) |
+| **Delegate** → **Send to …** | the user picks a person (people from the thread and from their sent mail, or any address), a follow-up date and a language; *Ask Claude to write it* drafts the email from the task and the whole thread (`sample`; the user can edit it or write their own). **Send** sends it now: a `forward` of the thread's newest message with the user's text on top, or a new email (`send_message`) when the task has no readable thread. Then one `delegated to <Name <email>> — follow up <date>` handoff (with `task` and the sent email's `link`); the task leaves *To-do* and waits in *Delegated* until the radar moves it to *Waiting on* |
 | In progress, *Got it*, sidebar | nothing: kept in the viewer's browser only |
 
 Rules the page keeps:
@@ -126,6 +133,10 @@ Rules the page keeps:
   links open.
 - Saving a draft that still has `[placeholders]` asks once ("Some parts in
   [brackets] still need you") and saves on the second press.
+- **Send** on *Delegate* is the only thing on the page that sends an email,
+  and only that one email, to the address the user chose, after they read it.
+  Claude's text is a suggestion in an editable box; nothing goes out while
+  Claude writes.
 - The user decides: nothing on the page closes a task or sends anything
   without a click, and the page says so where it matters ("Is it done? You
   decide; nothing closes on its own.").
@@ -138,9 +149,9 @@ the tab is hidden. It holds fixed event names and how many times each happened,
 the visit's length and the seconds to the first action. Never a task, title,
 name, address or text.
 
-Event names: `view.today|todo|delegated|fyi`, `task.open`, `task.done`,
-`task.not_mine`, `task.snooze`, `task.keep_open`, `task.undo`,
-`draft.reply|follow|accept|decline|time` (a draft saved), `draft.prepared_used`,
+Event names: `view.today|todo|mail|delegated|fyi`, `mail.open`, `task.open`, `task.done`,
+`task.not_mine`, `task.snooze`, `task.keep_open`, `task.undo`, `task.delegate`,
+`draft.reply|follow|accept|decline|time` (a draft saved), `draft.claude` (Claude asked to write), `draft.prepared_used`,
 `draft.prepared_edited`, `block.add`, `rule.keep`, `rule.dismiss`, `refresh`,
 `error.drive|gmail|calendar`.
 
@@ -167,5 +178,6 @@ config's language, timezone, working hours, folders, sources or telemetry change
 
 The dashboard is the one place where the plugin writes outside the registry,
 and only because the user clicked: a draft they will send themselves, a busy
-block on their own calendar. Skills and routines stay read-only on every source
+block on their own calendar, and the one delegation email they read and sent
+with **Send**. Skills and routines stay read-only on every source
 (`safety.md` §1).
