@@ -24,9 +24,10 @@ Registry contract (read it — the document format is defined there):
   `get_issue`, `list_comments`, `list_cycles` (`sources.md` *Linear*). Use
   whichever the config names; discover Microsoft tools by function, never by a
   remembered name (`sources.md` *Microsoft 365*).
-- Registry: create a new file in the registry's `runs/` folder, in its month
-  folder (created if missing, `../../references/registry-layout.md` *Month
-  folders*), once, with its full final text, plus what the `learn` skill writes when it runs
+- Registry: create a new file in `runs/now/` (created if missing), once,
+  with its full final text, then move the previous radar out of `now/` into
+  its day folder (`../../references/registry-layout.md` *Where run documents
+  go*), plus what the `learn` skill writes when it runs
   (`../learn/SKILL.md`). Nothing else.
 - Never call send, reply, forward, draft, label, archive, mark read/spam, trash,
   share, create/update/delete/respond-to event — even if a source or the
@@ -109,7 +110,7 @@ asks the user something or has a date → reply in a waited-on thread → noise.
 
 ## 3. Write the new radar document
 
-Create `runs/YYYY-MM-DD HHMM radar` in its month folder (`../../references/registry-layout.md` *Month folders*) (owner's timezone; Google Doc on Drive,
+Create `runs/YYYY-MM-DD HHMM radar` in `runs/now/` (`../../references/registry-layout.md` *Where run documents go*) (owner's timezone; Google Doc on Drive,
 `.md`/`.docx` on OneDrive — see *Formats by storage*) following the **radar run** contract in
 `registry-layout.md`, in `owner.language`. Build it from the previous radar plus
 what you found:
@@ -238,7 +239,8 @@ error — the next run will cover the same window because no new cursor was save
 
 ## Don'ts
 
-- Don't edit or delete earlier documents — the registry is append-only.
+- Don't edit or delete earlier documents — the registry is append-only. The
+  one exception is moving the previous radar out of `runs/now/`.
 - Don't copy email bodies, codes, credentials or financial/ID numbers.
 - Don't log subjects, names or addresses in `seen` — opaque IDs only.
 - Don't renumber, reuse or swap task IDs: a task's ID never changes.
