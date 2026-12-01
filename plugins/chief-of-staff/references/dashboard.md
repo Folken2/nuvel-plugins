@@ -107,9 +107,16 @@ its own beyond sorting:
   `ask`, `who` and `state` across every open task. The filter beside it picks
   one `why` (only the values the open tasks have). Either one shows a flat
   list of matches.
-- **Mail** has the same search and filter above its list, and a divider to
-  drag (or move with the arrow keys) that sets the list's width, remembered
-  on this device.
+- **Mail** has its own search and filter chips above its list: status (*For
+  today*, *Overdue*, *Draft ready*, *Looks done*), the `why` values, and the
+  people with most open mail. A search of two or more characters also asks
+  Gmail (`search_threads`, the user's own Gmail search syntax works) and lists
+  the matching threads that aren't tasks under *All of Gmail*; any of them
+  opens in the reading pane and *Reply* drafts an answer the same way. A
+  divider to drag (or move with the arrow keys) sets the list's width,
+  remembered on this device.
+- `who` may be written `Name <address>`: the page shows the name and uses the
+  address as the reply's *To* when the thread can't be read.
 
 A format 1 radar (one line per task) renders as before.
 

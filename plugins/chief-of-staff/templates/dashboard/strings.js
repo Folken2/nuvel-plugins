@@ -286,10 +286,19 @@ var COS_STRINGS = {
 "markedBulk1": "1 task updated",
 "fAll": "Everything",
 "filterL": "Filter",
-"mailSearchPH": "Search mail",
+"mailSearchPH": "Search here and in all of {m} (from:, has:attachment…)",
 "resizeL": "Drag to resize the list",
 "e_denied": "{s} doesn't let this page open it. Open it in {s} instead.",
-"e_not_found": "{s} can't find it any more. It may have been deleted or moved."
+"e_not_found": "{s} can't find it any more. It may have been deleted or moved.",
+"fToday": "For today",
+"fOverdue": "Overdue",
+"fDraft": "Draft ready",
+"fLooks": "Looks done",
+"clearF": "Clear",
+"allMail": "All of {m}",
+"allMailLoading": "Searching all of {m}…",
+"allMailNone": "Nothing else in {m}.",
+"noSubject": "(no subject)"
 },
 "ca": {
 "today": "Avui",
@@ -576,10 +585,19 @@ var COS_STRINGS = {
 "markedBulk1": "1 tasca actualitzada",
 "fAll": "Tot",
 "filterL": "Filtre",
-"mailSearchPH": "Cerca correus",
+"mailSearchPH": "Cerca aquí i a tot {m} (from:, has:attachment…)",
 "resizeL": "Arrossega per canviar l'amplada de la llista",
 "e_denied": "{s} no deixa obrir-ho des d'aquesta pàgina. Obre-ho a {s}.",
-"e_not_found": "{s} ja no ho troba. Potser s'ha esborrat o mogut."
+"e_not_found": "{s} ja no ho troba. Potser s'ha esborrat o mogut.",
+"fToday": "Per avui",
+"fOverdue": "Vençudes",
+"fDraft": "Esborrany llest",
+"fLooks": "Sembla fet",
+"clearF": "Treu filtres",
+"allMail": "Tot {m}",
+"allMailLoading": "Cercant a tot {m}…",
+"allMailNone": "Res més a {m}.",
+"noSubject": "(sense assumpte)"
 },
 "es": {
 "today": "Hoy",
@@ -866,10 +884,19 @@ var COS_STRINGS = {
 "markedBulk1": "1 tarea actualizada",
 "fAll": "Todo",
 "filterL": "Filtro",
-"mailSearchPH": "Buscar correos",
+"mailSearchPH": "Busca aquí y en todo {m} (from:, has:attachment…)",
 "resizeL": "Arrastra para cambiar el ancho de la lista",
 "e_denied": "{s} no deja abrirlo desde esta página. Ábrelo en {s}.",
-"e_not_found": "{s} ya no lo encuentra. Puede que se haya borrado o movido."
+"e_not_found": "{s} ya no lo encuentra. Puede que se haya borrado o movido.",
+"fToday": "Para hoy",
+"fOverdue": "Vencidas",
+"fDraft": "Borrador listo",
+"fLooks": "Parece hecho",
+"clearF": "Quitar filtros",
+"allMail": "Todo {m}",
+"allMailLoading": "Buscando en todo {m}…",
+"allMailNone": "Nada más en {m}.",
+"noSubject": "(sin asunto)"
 }
 },
 "DRAFT": {

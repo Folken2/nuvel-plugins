@@ -85,7 +85,8 @@
       priority: /^priority-(\d+)$/.test(why) ? +why.slice(9) : null,
       matters: f.matters ? stripMd(f.matters) : "",
       ask: f.ask ? stripMd(f.ask).replace(/^["“'«]|["”'»]$/g, "") : "",
-      who: f.who ? stripMd(f.who) : "",
+      who: f.who ? stripMd(f.who).replace(/\s*<[^<>]*@[^<>]*>\s*/g, " ").trim() : "",  // `Name <address>`: the name shows,
+      whoEmail: (/<([^<>\s]+@[^<>\s]+)>/.exec(f.who || "") || [])[1] || null,             // the address is for replies
       due: dateOf(f.due), nextCheck: dateOf(f["next check"]), since: dateOf(f.since), moved: dateOf(f.moved),
       blocks: f.blocks ? stripMd(f.blocks) : "", state: f.state ? stripMd(f.state) : "",
       link: lk ? lk[1] : null,

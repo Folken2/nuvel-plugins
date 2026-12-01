@@ -424,3 +424,15 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 .mresize::before{content:"";position:absolute;top:0;bottom:0;left:4px;width:1px;background:var(--line);transition:background .12s}
 .mresize:hover::before,.mresize:focus-visible::before,.mgrid.resizing .mresize::before{left:3px;width:3px;background:var(--faint)}
 .mgrid.resizing{user-select:none;cursor:col-resize}
+
+/* Mail filters: one tap per chip, counts over the search's matches */
+.fchips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-2px 0 12px}
+.fchip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:3px 10px;font:13px/1.4 var(--sans);color:var(--muted);display:inline-flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap}
+.fchip:hover{color:var(--fg);border-color:var(--faint)}
+.fchip .c{color:var(--faint);font-variant-numeric:tabular-nums}
+.fchip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.fchip.on .c{color:inherit;opacity:.7}
+.fsep{width:1px;height:18px;background:var(--line);margin:0 4px}
+.fclear{border:0;background:transparent;color:var(--accent);font:13px/1.4 var(--sans);cursor:pointer;padding:3px 6px}
+.mhint{font-size:13px;color:var(--faint);padding:8px 8px 12px}
+@container app (max-width:720px){.fchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-18px;padding-right:18px}.fsep{flex:none}}

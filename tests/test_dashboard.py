@@ -119,6 +119,19 @@ def test_page_renders_text_never_html() -> None:
     assert "safeUrl" in app and "^https:" in app
 
 
+def test_native_append_never_gets_null() -> None:
+    # h() skips null children; the DOM's own append() prints them as "null".
+    app = (TEMPLATE / "app.js").read_text()
+    for line in app.splitlines():
+        for call in re.finditer(r"\.append\(", line):
+            depth = 1
+            for i in range(call.end(), len(line)):  # only the append's own arguments, depth 1
+                depth += {"(": 1, ")": -1, "[": 1, "]": -1, "{": 1, "}": -1}.get(line[i], 0)
+                if depth == 0:
+                    break
+                assert not (depth == 1 and line.startswith(": null", i)), line.strip()
+
+
 def test_dashboard_contract_names_every_tool() -> None:
     doc = (COS / "references/dashboard.md").read_text()
     for server in EXPECTED_CAPS["mcp"]["servers"]:

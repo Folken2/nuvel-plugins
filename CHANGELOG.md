@@ -19,7 +19,10 @@ All notable changes to the plugins in this repo. Versions are per plugin.
 - **Going stale**: tasks that have not moved in 14 days, with no date and not
   urgent, reviewed in one pass: Keep (hidden from the review for 14 days, on
   this device), Not mine (closed together, one undo) or Delegate.
-- **Search and a filter by why** on the To-do tab (`/`) and in Mail.
+- **Search and a filter by why** on the To-do tab (`/`).
+- **Mail search reaches all of Gmail**: filter chips for status, why and
+  people; a search also lists matching Gmail threads that aren't tasks, and
+  any of them can be read and answered with a Claude draft.
 - **Claude writes replies**: Reply, Follow up, Accept, Decline and More time
   open with a draft Claude writes from the task and the whole thread, with a
   box for what to say and *Write it again*. The fixed template is the fallback.
@@ -34,7 +37,12 @@ All notable changes to the plugins in this repo. Versions are per plugin.
   radars (format 1) still read and render as before.
 - The save button says *Save draft*. "Couldn't load the thread" now says why:
   Gmail keeps some messages, such as security alerts, from connected apps.
+- `who: Name <address>` shows only the name; the address fills the reply's *To*.
 - Rebuild the dashboard (`dashboard` skill) to get the new To-do.
+
+### Fixed
+
+- An opened email without attachments no longer ends in the word "null".
 
 ## chief-of-staff 0.11.0 - 2026-12-01
 

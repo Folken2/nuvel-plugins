@@ -758,7 +758,7 @@ function vFyi() {
   if (!left.length) { v.append(h("div", { class: "empty", text: t("upToDate") })); return v; }
   var tp = {}; left.forEach(function (i) { (tp[i.topic] = tp[i.topic] || []).push(i); });
   Object.keys(tp).sort().forEach(function (k) {
-    v.append(k ? h("div", { class: "topic", text: k }) : null, h("div", { class: "list" }, tp[k].map(function (i) {
+    v.append(k ? h("div", { class: "topic", text: k }) : "", h("div", { class: "list" }, tp[k].map(function (i) {
       var u = safeUrl(i.link);
       return h("div", { class: "irow" }, h("div", {}, h("div", { class: "tt", text: i.title }), i.detail || u ? h("div", { class: "ss" }, i.detail || null,
         u ? h("a", { href: u, target: "_blank", rel: "noopener", text: (i.detail ? " · " : "") + t("openSrc") }) : null) : null),
@@ -780,36 +780,109 @@ function vMail() {
   var n = stateNotice(); if (n) v.append(n);
   var e = listEmpty("todo"); if (e) { v.append(e); return v; }
   if (!ST.canRead) { v.append(h("div", { class: "empty", text: t("mailOff") })); return v; }
-  var src = mailAll(), q = mailQ.trim().toLowerCase();
-  if (!src.length) { v.append(h("div", { class: "empty", text: t("mailEmpty") })); return v; }
+  var src = mailAll(), q = mailQ.trim(), ql = q.toLowerCase();
   v.append(h("div", { class: "vtools mtools" },
-    h("input", { class: "tsearch", type: "search", id: "msearch", placeholder: t("mailSearchPH"), "aria-label": t("mailSearchPH"), value: mailQ,
-      oninput: function (e) { mailQ = e.target.value; render(); refocus("msearch"); } }),
-    typedModel() ? filterSelect(src, mailF, function (f) { mailF = f; render(); }) : null));
-  var all = src.filter(function (x) { return matchQ(x, q) && passF(x, mailF); }), td = all.filter(forToday), later = all.filter(function (x) { return !forToday(x); });
-  if (!all.length) { v.append(h("div", { class: "empty", text: t("matches", { n: 0 }) })); return v; }
-  var sel = all.filter(function (x) { return x.key === mailSel; })[0] || null;
+    h("input", { class: "tsearch", type: "search", id: "msearch", placeholder: t("mailSearchPH", { m: PROV.mail }), "aria-label": t("mailSearchPH", { m: PROV.mail }), value: mailQ,
+      oninput: function (ev) { mailQ = ev.target.value; render(); refocus("msearch"); clearTimeout(gTimer); gTimer = setTimeout(function () { gmailSearch(mailQ.trim()); }, 350); } })));
+  // facets: one pick per group (status, why, person); counts are over the search's matches
+  var hits = src.filter(function (x) { return matchQ(x, ql); });
+  var facets = mailFacets(hits);
+  if (facets) v.append(facets);
+  var all = hits.filter(passMail), td = all.filter(forToday), later = all.filter(function (x) { return !forToday(x); });
+  var ext = gmailExtra(q, src);
+  if (!src.length && !q) { v.append(h("div", { class: "empty", text: t("mailEmpty") })); return v; }
+  var pool = all.concat(ext.items);
+  var sel = pool.filter(function (x) { return x.key === mailSel; })[0] || null;
   if (!sel) mailSel = null;
   var wide = document.getElementById("main").clientWidth > 760;
-  if (!sel && wide) { sel = all[0]; mailSel = sel.key; }
+  if (!sel && wide && pool.length) { sel = pool[0]; mailSel = sel.key; }
   var list = h("div", { class: "mlist", role: "list" });
+  function row(x) {
+    return h("button", { class: "mrow" + (sel === x ? " on" : ""), type: "button", role: "listitem", "aria-current": sel === x ? "true" : null,
+      onclick: function () { mailSel = x.key; use("mail.open"); render(); document.getElementById("main").scrollTop = 0; } },
+      h("span", { class: "av", text: initials(x.who || x.title) }),
+      h("span", { class: "mm" }, h("span", { class: "mt" }, h("b", { text: x.who || kindLabel(x.kind) }), x.ext ? h("span", { class: "sig muted", text: x.when || "" }) : signal(x, false)),
+        h("span", { class: "ms", text: x.title }), x.why ? h("span", { class: "mw", text: x.why }) : null));
+  }
   [["mailToday", td], ["mailLater", later]].forEach(function (g) {
     if (!g[1].length) return;
     list.append(h("div", { class: "grp" }, h("span", { text: t(g[0]) }), h("span", { class: "n", text: String(g[1].length) })));
-    g[1].forEach(function (x) {
-      list.append(h("button", { class: "mrow" + (sel === x ? " on" : ""), type: "button", role: "listitem", "aria-current": sel === x ? "true" : null,
-        onclick: function () { mailSel = x.key; use("mail.open"); render(); document.getElementById("main").scrollTop = 0; } },
-        h("span", { class: "av", text: initials(x.who || x.title) }),
-        h("span", { class: "mm" }, h("span", { class: "mt" }, h("b", { text: x.who || kindLabel(x.kind) }), signal(x, false)),
-          h("span", { class: "ms", text: x.title }), x.why ? h("span", { class: "mw", text: x.why }) : null)));
-    });
+    g[1].forEach(function (x) { list.append(row(x)); });
   });
+  if (!all.length && (mailS || mailF || mailP)) list.append(h("div", { class: "empty", text: t("matches", { n: 0 }) }));
+  if (q.length >= 2) {  // the rest of the mailbox: Gmail's own search, so from:, has:attachment and the like work
+    list.append(h("div", { class: "grp" }, h("span", { text: t("allMail", { m: PROV.mail }) }), ext.items.length ? h("span", { class: "n", text: String(ext.items.length) }) : null));
+    if (ext.state === "loading") list.append(h("div", { class: "mhint", text: t("allMailLoading", { m: PROV.mail }) }));
+    else if (ext.state === "error") list.append(h("div", { class: "mhint", text: errText(ext.error, SRV.mail) }));
+    else if (!ext.items.length) list.append(h("div", { class: "mhint", text: t("allMailNone", { m: PROV.mail }) }));
+    ext.items.forEach(function (x) { list.append(row(x)); });
+  }
   var w = MEM.mailW || 320, handle = h("div", { class: "mresize", role: "separator", tabindex: "0", "aria-orientation": "vertical", "aria-label": t("resizeL"),
     title: t("resizeL"), "aria-valuemin": "220", "aria-valuemax": "600", "aria-valuenow": String(w) });
   var grid = h("div", { class: "mgrid", style: "--mlw:" + w + "px" }, list, handle, sel ? reader(sel) : h("div", { class: "mread empty", text: t("mailPick") }));
   mailResize(grid, handle);
   v.append(grid);
   return v;
+}
+var mailS = "", mailP = "", gTimer = null, GMAIL = {};
+var MAIL_STATUS = [["today", "fToday", forToday], ["overdue", "fOverdue", function (x) { return !!x.due && dd(today(), x.due) < 0; }],
+  ["draft", "fDraft", function (x) { return !!prepared(x); }], ["looks", "fLooks", function (x) { return !!looksDone(x); }]];
+function passMail(x) {
+  var st = MAIL_STATUS.filter(function (s) { return s[0] === mailS; })[0];
+  return (!st || st[2](x)) && passF(x, mailF) && (!mailP || x.who === mailP);
+}
+function mailFacets(items) {
+  if (!items.length && !mailS && !mailF && !mailP) return null;
+  function chip(label, n, on, pick, dot) {
+    return h("button", { type: "button", class: "fchip" + (on ? " on" : ""), "aria-pressed": String(on), onclick: function () { pick(); render(); } },
+      dot || null, h("span", { text: label }), h("span", { class: "c", text: String(n) }));
+  }
+  var box = h("div", { class: "fchips", role: "group", "aria-label": t("filterL") }), groups = [];
+  groups.push(MAIL_STATUS.map(function (s) { var n = items.filter(s[2]).length;
+    return n || mailS === s[0] ? chip(t(s[1]), n, mailS === s[0], function () { mailS = mailS === s[0] ? "" : s[0]; }) : null; }).filter(Boolean));
+  if (typedModel()) {
+    var whys = {}; items.forEach(function (x) { var k = whyKey(x); if (whyLabel(x)) (whys[k] = whys[k] || { x: x, n: 0 }).n++; });
+    groups.push(Object.keys(whys).sort(function (a, b) { return whyRank(whys[a].x) - whyRank(whys[b].x); }).map(function (k) {
+      var on = mailF === "why:" + k;
+      return chip(whyLabel(whys[k].x), whys[k].n, on, function () { mailF = on ? "" : "why:" + k; }, h("span", { class: "why " + whyClass(whys[k].x) }, h("i"))); }));
+  }
+  var ppl = {}; items.forEach(function (x) { if (x.who) ppl[x.who] = (ppl[x.who] || 0) + 1; });
+  groups.push(Object.keys(ppl).sort(function (a, b) { return ppl[b] - ppl[a] || (a < b ? -1 : 1); }).slice(0, 6).map(function (p) {
+    return chip(p.replace(/\s*\(.*\)$/, ""), ppl[p], mailP === p, function () { mailP = mailP === p ? "" : p; }); }));
+  groups.filter(function (g) { return g.length; }).forEach(function (g, i) { if (i) box.append(h("span", { class: "fsep", "aria-hidden": "true" })); g.forEach(function (c) { box.append(c); }); });
+  if (mailS || mailF || mailP) box.append(h("button", { type: "button", class: "fclear", onclick: function () { mailS = mailF = mailP = ""; render(); }, text: t("clearF") }));
+  return box.childNodes.length ? box : null;
+}
+var ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+function plain(s) {  // Gmail snippets come HTML-escaped; decode the entities as text, never through HTML
+  return String(s || "").replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, function (m, e) {
+    if (e[0] === "#") { var n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : +e.slice(1); return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m; }
+    return ENT[e.toLowerCase()] || m; });
+}
+function gmailSearch(q) {  // results are cached per query for this visit
+  if (q.length < 2 || GMAIL[q]) return;
+  GMAIL[q] = { state: "loading", items: [] };
+  call(SRV.mail, "search_threads", { query: q, pageSize: 20, view: "THREAD_VIEW_SUMMARY" }).then(function (p) {
+    GMAIL[q] = { state: "done", items: (p.threads || []).map(function (th) {
+      var m = (th.messages || [])[0] || {}, d = m.date ? new Date(m.date) : null;
+      return { key: "g:" + th.id, ext: true, threadId: th.id, title: plain(m.subject) || t("noSubject"), who: nameOf(m, m.sender) || m.sender || "",
+        why: plain(m.snippet), link: "https://mail.google.com/mail/u/0/#all/" + th.id, when: d && !isNaN(d) ? rel(parts(d).date) : "" }; }) };
+  }).catch(function (e) { GMAIL[q] = { state: "error", error: e, items: [] }; })
+    .then(function () { if (cur === "mail" && mailQ.trim() === q) { var f = document.activeElement && document.activeElement.id === "msearch"; render(); if (f) refocus("msearch"); } });
+}
+function gmailExtra(q, src) {  // the search's Gmail results, minus threads already listed as tasks
+  if (q.length < 2) return { state: "none", items: [] };
+  var g = GMAIL[q]; if (!g) return { state: "loading", items: [] };
+  var mine = {}; src.forEach(function (x) { mine[x.threadId] = 1; });
+  return { state: g.state, error: g.error, items: g.items.filter(function (x) { return !mine[x.threadId]; }) };
+}
+function replySheet(x) {  // reply to any Gmail thread, not only a task's: a draft in Gmail, never sent from here
+  sheetOpen = { x: x, set: "mail" }; use("task.open");
+  var s = document.getElementById("sheet"); s.replaceChildren(); s.setAttribute("aria-label", x.title);
+  var body = h("div", { class: "sh-body" }, h("h2", { class: "sh-title", text: x.title }));
+  s.append(h("div", { class: "sh-top" }, h("span", { class: "chip", text: PROV.mail }), h("button", { class: "ghost x", type: "button", onclick: closeSheet, text: t("close") })), body);
+  s.classList.add("on"); s.setAttribute("aria-hidden", "false"); document.getElementById("scrim").classList.add("on");
+  compose(body, x, "reply", h("div"));
 }
 function mailResize(grid, handle) {  // drag (or arrow keys) to set the list's width; remembered on this device; double-click resets
   function set(w) { w = Math.max(220, Math.min(600, Math.round(w))); MEM.mailW = w; grid.style.setProperty("--mlw", w + "px"); handle.setAttribute("aria-valuenow", String(w)); }
@@ -829,12 +902,12 @@ function reader(x) {
   pane.append(h("div", { class: "mbar" },
     h("button", { class: "ghost mback", type: "button", onclick: function () { mailSel = null; render(); } }, svg(ICON.back), t("back")),
     h("span", { class: "sp" }),
-    ST.canDraft ? h("button", { class: "act", type: "button", onclick: function () { openSheet(x, "todo", "reply"); }, text: x.kind === "decide" ? t("decide") : t("reply") }) : null,
+    ST.canDraft ? h("button", { class: "act", type: "button", onclick: function () { if (x.ext) replySheet(x); else openSheet(x, "todo", "reply"); }, text: x.kind === "decide" ? t("decide") : t("reply") }) : null,
     ST.canSend && x.id ? h("button", { class: "act", type: "button", onclick: function () { openSheet(x, "todo", "delegate"); }, text: t("delegate") }) : null,
-    h("button", { class: "act", type: "button", onclick: function () { mailSel = null; requestClose(x, "done"); }, text: t("st_done") }),
+    x.ext ? null : h("button", { class: "act", type: "button", onclick: function () { mailSel = null; requestClose(x, "done"); }, text: t("st_done") }),
     u ? h("a", { class: "act", href: u, target: "_blank", rel: "noopener", title: t("openIn", { m: PROV.mail }) }, svg(ICON.ext)) : null));
   pane.append(h("h2", { class: "msubj", text: x.title }));
-  var meta = [kindLabel(x.kind), x.why].filter(Boolean).join(" · ");
+  var meta = x.ext ? "" : [kindLabel(x.kind), x.why].filter(Boolean).join(" · ");
   if (meta) pane.append(h("p", { class: "mwhy", text: meta }));
   var msgsBox = h("div", { class: "msgs" }, h("div", { class: "skel", style: "height:90px;border-radius:10px" }), h("div", { class: "skel", style: "height:220px;border-radius:10px" }));
   pane.append(msgsBox);
@@ -869,7 +942,7 @@ function message(m, open) {
     var to = (m.toRecipients || []).map(function (a) { return nameOf(m, a); }).join(", "), cc = (m.ccRecipients || []).map(function (a) { return nameOf(m, a); }).join(", ");
     card.append(h("div", { class: "mto", text: t("toL") + " " + to + (cc ? " · cc " + cc : "") }),
       h("div", { class: "mbody", text: String(m.plaintextBody || m.snippet || "").replace(/\n{3,}/g, "\n\n").trim() }),
-      (m.attachments || []).length ? h("div", { class: "matt" }, (m.attachments || []).map(function (a) { return h("span", { class: "chip", text: a.filename || a.name || t("attachment") }); })) : null);
+      (m.attachments || []).length ? h("div", { class: "matt" }, (m.attachments || []).map(function (a) { return h("span", { class: "chip", text: a.filename || a.name || t("attachment") }); })) : "");  // native append writes null as "null"
   }
   return card;
 }
@@ -967,7 +1040,7 @@ function compose(body, x, m, acts) {
         var same = ref.original.trim() === msg.value.trim();
         writeNote(same ? "learn — draft used" : "learn — draft edited", same ? { task: x.id } : { task: x.id, prepared: ref.original, saved: msg.value }).catch(function () {});
       }
-      if (status(x) === "todo" && m !== "follow") { MEM.doing[x.key] = 1; save(); render(); }
+      if (!x.ext && status(x) === "todo" && m !== "follow") { MEM.doing[x.key] = 1; save(); render(); }
     }).catch(function (e) { use("error.gmail"); saveBtn.disabled = false; err.textContent = t("draftFail", { e: errText(e, SRV.mail) }); err.hidden = false; });
   } });
   var box = h("div", { class: "compose" }, h("div", { class: "hint", text: m === "follow" ? t("hintFollow") : m === "prepared" ? t("hintPrepared") : t("hintReply") }),
@@ -983,11 +1056,12 @@ function compose(body, x, m, acts) {
       if (pd.notes.length) { notes.replaceChildren.apply(notes, pd.notes.map(function (n) { return h("li", { text: n }); })); notes.hidden = false; }
     }).catch(function () { msg.disabled = false; msg.value = text; err.textContent = t("preparedFail"); err.hidden = false; });
   }
+  if (x.whoEmail) to.value = x.whoEmail;  // the radar's address; the thread's sender replaces it when the thread can be read
   var loaded = x.threadId && ST.canRead ? thread(x.threadId).then(function (all) {  // reply in the thread: last message from someone else
       ctx.msgs = all;
       var msgs = all.slice().reverse(), other = msgs.filter(function (z) { return !mine(z); })[0] || msgs[0];
       if (!other) return;
-      ref.msgId = other.id; if (!to.value) to.value = emailOf(other.sender);
+      ref.msgId = other.id; if (!to.value || to.value === x.whoEmail) to.value = emailOf(other.sender);
       if (other.subject && (m !== "prepared" || !subj.value || subj.value === x.title)) subj.value = /^re:/i.test(other.subject) ? other.subject : "Re: " + other.subject;
     }).catch(function () { err.textContent = t("threadFail"); err.hidden = false; }) : Promise.resolve();
   if (ai) { write.disabled = true; write.textContent = t("writing"); loaded.then(function () { if (!msg.value.trim()) return draft(true); write.disabled = false; write.textContent = t("writeClaude"); }); }
@@ -1014,7 +1088,7 @@ var REPLY_INTENT = {
 };
 function taskFacts(x) {
   return ["Task: " + x.title, x.why ? "Why it matters: " + x.why : "", x.ask ? "What they asked: " + x.ask : "", x.state ? "Where it stands: " + x.state : "",
-    x.who ? "From / about: " + x.who : "", x.due ? "Due: " + x.due : "", x.since ? "Open since: " + x.since : "", "Kind: " + kindLabel(x.kind)].filter(Boolean).join("\n");
+    x.who ? "From / about: " + x.who : "", x.due ? "Due: " + x.due : "", x.since ? "Open since: " + x.since : "", x.kind ? "Kind: " + kindLabel(x.kind) : ""].filter(Boolean).join("\n");
 }
 function replyPrompt(x, m, msgs, extra) {
   var me = CFG.owner.name || "the sender", lang = (LANGS.filter(function (l) { return l[0] === (CFG.owner.language || LANG); })[0] || ["", "English"])[1];
