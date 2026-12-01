@@ -7,6 +7,13 @@ content"). Reference: the Radar-v5 skill (typed items with named fields:
 `Objective:`, `Why it matters:`, `Blocks:`, `Next check:`; facts kept apart
 from interpretation; one living summary per thread).
 
+**Amended 2026-12-01, after the live review:** `effort` is dropped. A guessed
+effort read as a promise ("2 min") and misled more than it helped, so the
+radar no longer writes it, the checker no longer asks for it, and the page
+has no effort chip, effort filter or *Quick wins* segment. Older radars that
+carry the field still pass (unknown fields are ignored). The rest of this
+spec stands; read every mention of `effort` below as removed.
+
 ## Problem
 
 - The radar already decides **why** a task matters (VIP, one of the

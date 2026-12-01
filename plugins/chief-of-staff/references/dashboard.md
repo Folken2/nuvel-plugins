@@ -84,7 +84,7 @@ messages name a task by its title.
 
 **Format 2 (typed tasks).** When the radar's *Cursors* say `- format: 2`, each
 task is a block of named fields (`kind`, `why`, `matters`, `ask`, `who`, `due`,
-`effort`, `blocks`, `state`, `link`, `since`, `moved`; see
+`blocks`, `state`, `link`, `since`, `moved`; see
 `registry-layout.md`). The page shows them as written and does no ranking of
 its own beyond sorting:
 
@@ -93,17 +93,23 @@ its own beyond sorting:
   from the live `config`'s `## Priorities`), VIP, deadlines (plus `notice` and
   `other` tasks due within 7 days), asked you, handoffs. Each shows its first
   rows and *Show more*; everything else folds into one card.
-- **Rows** carry the `why` tag, an `effort` chip and how long the task has been
-  open (amber from 7 days). The sheet shows `ask` as a quote, `matters`,
-  `state`, and the facts *Why*, *Holds up* (`blocks`) and *Effort*.
-- **Segments:** Open, *Quick wins* (`effort: quick`, done one after another),
-  *Going stale* (`moved` 14 days ago or more, no `due`, not in *Needs you now*),
+- **Rows** are the title and one muted line: the `why` tag, `who`, and how
+  long the task has been open (amber from 7 days); in Today's 3, `matters` on
+  a line of its own. The row's action is a quiet button that shows on hover;
+  the row itself opens the task. The sheet shows `ask` as a quote, `matters`,
+  `state`, and the facts *Why* and *Holds up* (`blocks`).
+- **Segments:** Open, *Going stale* (`moved` 14 days ago or more, no `due`, not in *Needs you now*),
   Snoozed, Done. *Going stale* is a review: **Keep** hides the task from the
   review on this device for 14 days and writes nothing; **Not mine** closes the
   chosen tasks in one `close — not mine` batch with one undo; **Delegate** opens
   the Delegate flow.
-- **Search:** `/` focuses it; it matches title, `matters`, `ask`, `who` and
-  `state` across every open task.
+- **Search and filter:** `/` focuses the search; it matches title, `matters`,
+  `ask`, `who` and `state` across every open task. The filter beside it picks
+  one `why` (only the values the open tasks have). Either one shows a flat
+  list of matches.
+- **Mail** has the same search and filter above its list, and a divider to
+  drag (or move with the arrow keys) that sets the list's width, remembered
+  on this device.
 
 A format 1 radar (one line per task) renders as before.
 

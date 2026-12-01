@@ -181,7 +181,8 @@ def test_parser_reads_typed_tasks_and_still_reads_one_line_radars() -> None:
     todo = {x["id"]: x for x in typed["todo"]}
     lumen = todo["T-12"]
     assert (lumen["kind"], lumen["loop"], lumen["rank"], lumen["whyCode"], lumen["priority"]) == ("needs", "owe", 1, "priority-1", 1)
-    assert (lumen["who"], lumen["due"], lumen["since"], lumen["moved"], lumen["effort"]) == ("Joan Serra (Lumen)", "2026-11-17", "2026-11-13", "2026-11-14", "quick")
+    assert (lumen["who"], lumen["due"], lumen["since"], lumen["moved"]) == ("Joan Serra (Lumen)", "2026-11-17", "2026-11-13", "2026-11-14")
+    assert "effort" not in lumen  # dropped from the contract: misleading as a guess
     assert lumen["ask"] == "Can you send the signed renewal today?" and lumen["why"].startswith("Their offer expires")
     assert lumen["threadId"] == format(1880414779648821934, "x") and lumen["title"] == "Sign the renewal with Lumen Logistics"
     assert (todo["T-14"]["loop"], todo["T-14"]["blocks"]) == ("decide", "Barcelona office lease")

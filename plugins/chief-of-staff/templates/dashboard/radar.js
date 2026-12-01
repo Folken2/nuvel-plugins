@@ -77,7 +77,7 @@
   function dateOf(v) { var m = /^(\d{4}-\d{2}-\d{2})\b/.exec(String(v || "").trim()); return m ? m[1] : null; }
   /** A typed task's fields -> the model's extra fields (format 2). */
   function typedFields(f) {
-    var why = String(f.why || "").toLowerCase().trim(), eff = String(f.effort || "").toLowerCase().trim();
+    var why = String(f.why || "").toLowerCase().trim();
     var lk = LINK_RE.exec(f.link || ""), ld = f["looks done"], ldl = ld && LINK_RE.exec(ld), ldd = ld && /\((\d{4}-\d{2}-\d{2})\)/.exec(ld);
     var dl = f.delegated && /^(.*?)\s+—\s+follow up (\d{4}-\d{2}-\d{2})/.exec(f.delegated);
     return {
@@ -87,7 +87,6 @@
       ask: f.ask ? stripMd(f.ask).replace(/^["“'«]|["”'»]$/g, "") : "",
       who: f.who ? stripMd(f.who) : "",
       due: dateOf(f.due), nextCheck: dateOf(f["next check"]), since: dateOf(f.since), moved: dateOf(f.moved),
-      effort: /^(quick|short|deep)$/.test(eff) ? eff : null,
       blocks: f.blocks ? stripMd(f.blocks) : "", state: f.state ? stripMd(f.state) : "",
       link: lk ? lk[1] : null,
       looksDone: ld ? { text: stripMd(ld.replace(LINK_RE, "").replace(/\(\d{4}-\d{2}-\d{2}\)/, "").trim()), date: ldd ? ldd[1] : null, link: ldl ? ldl[1] : null } : null,

@@ -126,7 +126,6 @@ what you found:
   - `matters`: one line, your reading of why it matters to the user.
   - `ask`: what the person asked, in their words, quoted, at most 25 words.
     Facts only; never mixed with `matters`.
-  - `effort`: `quick`, `short` or `deep`.
   - `moved`: the date of the newest activity on the task in its source;
     unchanged when nothing new happened. `since` never changes.
   - `state` for email tasks (where the thread stands, two lines), `blocks`

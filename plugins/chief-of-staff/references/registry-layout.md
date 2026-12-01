@@ -238,7 +238,6 @@ state forward, even when nothing changed.
   - ask: "<the request in the sender's words, max 25 words>"
   - who: <Name> <<address>>
   - due: <YYYY-MM-DD>
-  - effort: quick
   - state: <two lines at most: where the thread stands>
   - link: <https link>
   - since: <YYYY-MM-DD>
@@ -250,7 +249,6 @@ state forward, even when nothing changed.
   - why: other
   - matters: <why it may matter>
   - who: <who>
-  - effort: quick
   - link: <https link>
   - since: <YYYY-MM-DD>
   - moved: <YYYY-MM-DD>
@@ -318,7 +316,7 @@ Rules:
   bullets; readers take a bullet indented deeper than the task line above it
   as that task's field. `## Cursors` says `- format: 2`.
 - **Fields.** Required on every open task: `kind`, `why`, `since`, `moved`;
-  and, except on `watching`, `matters` and `effort`.
+  and, except on `watching`, `matters`.
   - `why` (one code, the first that applies, in the ranking order of
     `sources.md` *What "relevant" means*): `vip`, `priority-<n>` (n = position
     in `config` `## Priorities`, only when `matters` can say how the task
@@ -328,8 +326,6 @@ Rules:
     sender's words, quoted, at most 25 words, never codes, numbers or
     credentials. The two are never mixed: `ask` is fact, `matters` is
     interpretation.
-  - `effort`: `quick` (a click or a one-line answer), `short` (under 30 min),
-    `deep`.
   - `moved`: the date of the newest source activity on the task (a new
     message, a reply, a change); `since`: when it appeared. A task whose
     `moved` is 14+ days old and has no `due` shows as *going stale*.
@@ -342,7 +338,7 @@ Rules:
 - **Format 1** (radars before 0.12): one line per task, fields separated by
   ` — ` as in *Deadlines* and *The user closes tasks* below. The first
   format-2 radar converts every carried task (same ID; `kind` from its
-  section; `why`, `effort` from the line and the thread; `moved` = `since`
+  section; `why` from the line and the thread; `moved` = `since`
   when unknown) and says "Typed task fields added (format 2)" in the journal.
   Readers accept both.
 - `## Owner` holds one bullet: `owner.name` from the newest `config`, copied

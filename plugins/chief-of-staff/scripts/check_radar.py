@@ -56,7 +56,6 @@ MAX_LINES_TYPED = 300  # format 2: a few field lines per task
 MAX_ASK_WORDS = 25
 KINDS = {"Decide": "decide", "I owe": "owe", "Waiting on": "waiting", "Watching": "watching"}
 WHY_RE = re.compile(r"^(vip|priority-[1-9]\d*|deadline|asked-you|security|handoff|notice|other)$")
-EFFORTS = ("quick", "short", "deep")
 DATE_FIELDS = ("due", "next check", "since", "moved", "kept open", "snoozed until")
 MAX_NEEDS = 5
 CLOSE_REASONS = ("done", "not mine", "expired")  # the user's close handoff, or the radar's own `expired`
@@ -130,7 +129,7 @@ def typed(radar: "check_task_ids.Radar", n_priorities: int | None, today: dt.dat
         missing = [k for k in ("kind", "why", "since", "moved") if not f.get(k)]
         if missing:
             errors.append(f"T-{n} in {sec} has no {', '.join(missing)} field (format 2: '  - key: value' under the task line)")
-        kind, why, effort = f.get("kind", "").lower(), f.get("why", "").lower(), f.get("effort", "").lower()
+        kind, why = f.get("kind", "").lower(), f.get("why", "").lower()
         if kind and kind not in KINDS.values():
             errors.append(f"T-{n}: kind {kind!r} is not one of {', '.join(KINDS.values())}")
         elif kind and sec in KINDS and KINDS[sec] != kind:
@@ -142,8 +141,6 @@ def typed(radar: "check_task_ids.Radar", n_priorities: int | None, today: dt.dat
         pm = re.match(r"^priority-(\d+)$", why)
         if pm and n_priorities is not None and int(pm.group(1)) > n_priorities:
             errors.append(f"T-{n}: {why} but config has {n_priorities} priorities")
-        if effort and effort not in EFFORTS:
-            errors.append(f"T-{n}: effort {effort!r} is not quick, short or deep")
         dates = {}
         for key in DATE_FIELDS:
             if key in f:
@@ -161,10 +158,8 @@ def typed(radar: "check_task_ids.Radar", n_priorities: int | None, today: dt.dat
         ask = f.get("ask", "")
         if ask and len(re.findall(r"\S+", ask)) > MAX_ASK_WORDS:
             errors.append(f"T-{n}: `ask` has {len(ask.split())} words (max {MAX_ASK_WORDS}): quote the request, not the email")
-        if kind != "watching":
-            for key in ("matters", "effort"):
-                if not f.get(key):
-                    warnings.append(f"T-{n} has no `{key}` field")
+        if kind != "watching" and not f.get("matters"):
+            warnings.append(f"T-{n} has no `matters` field")
         if kind == "waiting":
             if "next check" not in f:
                 warnings.append(f"T-{n} is waiting with no `next check` date")

@@ -516,15 +516,14 @@ function whyLabel(x) {
 }
 function whyClass(x) { return x.priority ? "w-p" + Math.min(x.priority, 3) : "w-" + (x.whyCode || "other"); }
 function whyTag(x) { var l = whyLabel(x); return l ? h("span", { class: "why " + whyClass(x) }, h("i"), l) : null; }
-function effTag(x) { return x.effort ? h("span", { class: "eff" + (x.effort === "quick" ? " q" : ""), text: t("eff_" + x.effort) }) : null; }
 function ageSig(x) { var n = ageOf(x); return x.typed && n >= 3 ? h("span", { class: "age" + (n >= 7 ? " old" : ""), text: t("openFor", { n: n }) }) : null; }
 function todoRow(x, withAct, opt) {
   opt = opt || {};
   var a = actOf(x), done = status(x) === "done", closedRow = x.closedOn !== undefined;
   var label = a === "decide" ? t("decide") : a === "reply" ? t("reply") : t("openBtn");
   if (x.typed && !closedRow) {
-    // one quiet meta line (why · who · effort · age); the row itself opens the task, so its action stays in the background
-    var subT = h("div", { class: "ss" }), bits = [opt.noWhy ? null : whyTag(x), x.who ? h("span", { text: x.who }) : null, effTag(x), signal(x, false) || ageSig(x)].filter(Boolean);
+    // one quiet meta line (why · who · age); the row itself opens the task, so its action stays in the background
+    var subT = h("div", { class: "ss" }), bits = [opt.noWhy ? null : whyTag(x), x.who ? h("span", { text: x.who }) : null, signal(x, false) || ageSig(x)].filter(Boolean);
     bits.forEach(function (b, i) { if (i) subT.append(" · "); subT.append(b); });
     return h("div", { class: "row typed" + (done ? " done" : ""), role: "button", tabindex: "0", onclick: function () { openSheet(x, "todo"); },
       onkeydown: function (e) { if (e.key === "Enter") openSheet(x, "todo"); } },
@@ -625,13 +624,13 @@ function vTodo() {
   var n = stateNotice(); if (n) v.append(n);
   var e = listEmpty("todo"); if (e) { v.append(e); return v; }
   var sz = snoozedAll(), typed = typedModel(), op = openTodo();
-  var nq = typed ? op.filter(function (x) { return x.effort === "quick"; }).length : 0, ns = typed ? op.filter(isStale).length : 0;
-  var segs = ["open"].concat(nq ? ["quick"] : [], ns ? ["stale"] : [], sz.length ? ["snoozed"] : [], ["done"]);
+  var ns = typed ? op.filter(isStale).length : 0;
+  var segs = ["open"].concat(ns ? ["stale"] : [], sz.length ? ["snoozed"] : [], ["done"]);
   if (segs.indexOf(todoFilter) < 0) todoFilter = "open";
   if (typed) v.querySelector(".v-sub").textContent = t("todoSubTyped");
   var tools = h("div", { class: "vtools" }, h("span", { class: "seg", role: "group" }, segs.map(function (f) {
     return h("button", { type: "button", "aria-pressed": String(todoFilter === f), onclick: function () { todoFilter = f; query = ""; tfilter = ""; render(); },
-      text: f === "open" ? t("open") + " (" + op.length + ")" : f === "quick" ? t("segQuick") + " (" + nq + ")" : f === "stale" ? t("segStale") + " (" + ns + ")" :
+      text: f === "open" ? t("open") + " (" + op.length + ")" : f === "stale" ? t("segStale") + " (" + ns + ")" :
         f === "snoozed" ? t("snoozedTab") + " (" + sz.length + ")" : t("done") }); })));
   if (typed) tools.append(h("input", { class: "tsearch", type: "search", id: "tsearch", placeholder: t("searchPH"), "aria-label": t("searchPH"), value: query,
     oninput: function (e) { query = e.target.value; todoFilter = "open"; render(); refocus("tsearch"); } }),
@@ -644,7 +643,7 @@ function vTodo() {
         h("div", { class: "rt" }, h("span", { class: "sig", text: t("snoozedUntil", { d: dlong(snoozed(x)) }) }))); })));
     return v;
   }
-  if (typedModel() && (todoFilter === "open" || todoFilter === "quick" || todoFilter === "stale")) return vTodoTyped(v);
+  if (typedModel() && (todoFilter === "open" || todoFilter === "stale")) return vTodoTyped(v);
   var list = todoFilter === "open" ? rankTodo(openTodo()) : doneTodo();
   if (!list.length) { v.append(h("div", { class: "empty", text: todoFilter === "open" ? t("allClear") : t("noneDone") })); return v; }
   var days = {};
@@ -655,23 +654,21 @@ function vTodo() {
       h("div", { class: "list" }, days[k].map(function (x) { return todoRow(x, false); }))); });
   return v;
 }
-var query = "", tfilter = "", grpOpen = {}, qSkip = 0, staleChoice = {};
+var query = "", tfilter = "", grpOpen = {}, staleChoice = {};
 /* ---------- search and filter, shared by To-do and Mail ---------- */
 function refocus(id) { var n = document.getElementById(id); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
 function whyKey(x) { return x.priority ? "priority-" + x.priority : x.whyCode || "other"; }
 function matchQ(x, q) { return !q || [x.title, x.who, x.ask, x.why, x.state].join(" ").toLowerCase().indexOf(q) >= 0; }
-function passF(x, f) { if (!f) return true; var i = f.indexOf(":"), k = f.slice(0, i), v = f.slice(i + 1); return k === "why" ? whyKey(x) === v : k === "eff" ? x.effort === v : true; }
-function filterSelect(items, value, onpick) {  // why and effort values present in `items`; null when there is nothing to filter by
-  var whys = {}, effs = {};
-  items.forEach(function (x) { var k = whyKey(x), l = whyLabel(x); if (l && !whys[k]) whys[k] = l; if (x.effort) effs[x.effort] = 1; });
+function passF(x, f) { if (!f) return true; var i = f.indexOf(":"), k = f.slice(0, i), v = f.slice(i + 1); return k === "why" ? whyKey(x) === v : true; }
+function filterSelect(items, value, onpick) {  // the why values present in `items`; null when there is nothing to filter by
+  var whys = {};
+  items.forEach(function (x) { var k = whyKey(x), l = whyLabel(x); if (l && !whys[k]) whys[k] = l; });
   var pri = Object.keys(whys).filter(function (k) { return /^priority-/.test(k); }).sort(function (a, b) { return +a.slice(9) - +b.slice(9); });
   var wk = ["security"].concat(pri, ["vip", "deadline", "asked-you", "handoff", "notice"]).filter(function (k) { return whys[k]; });
-  var ek = ["quick", "short", "deep"].filter(function (k) { return effs[k]; });
-  if (!wk.length && !ek.length) return null;
+  if (!wk.length) return null;
   return h("select", { class: "tfilter" + (value ? " on" : ""), "aria-label": t("filterL"), onchange: function (e) { onpick(e.target.value); } },
     h("option", { value: "", text: t("fAll") }),
-    wk.length ? h("optgroup", { label: t("fWhy") }, wk.map(function (k) { return h("option", { value: "why:" + k, selected: value === "why:" + k, text: whys[k] }); })) : null,
-    ek.length ? h("optgroup", { label: t("fEffort") }, ek.map(function (k) { return h("option", { value: "eff:" + k, selected: value === "eff:" + k, text: t("eff_" + k) }); })) : null);
+    wk.map(function (k) { return h("option", { value: "why:" + k, selected: value === "why:" + k, text: whys[k] }); }));
 }
 function typedModel() { return !!(ST.model && ST.model.format >= 2); }
 function vTodoTyped(v) {
@@ -682,7 +679,6 @@ function vTodoTyped(v) {
       hits.length ? h("div", { class: "list" }, hits.map(function (x) { return todoRow(x, false); })) : h("div", { class: "empty", text: t("allClear") }));
     return v;
   }
-  if (todoFilter === "quick") return vQuick(v, all);
   if (todoFilter === "stale") return vStale(v, all);
   if (!all.length) { v.append(h("div", { class: "empty", text: t("allClear") })); return v; }
   var three = all.filter(function (x) { return x.rank; }).slice(0, 3); if (!three.length) three = all.slice(0, 3);
@@ -714,23 +710,6 @@ function vTodoTyped(v) {
   else if (rest.length) v.append(h("div", { class: "tail", role: "button", tabindex: "0", onclick: function () { grpOpen.rest = true; render(); },
     onkeydown: function (e) { if (e.key === "Enter") { grpOpen.rest = true; render(); } } },
     h("span", { class: "n", text: String(rest.length) }), h("span", { class: "l" }, t("elseT"), h("small", { text: t("elseSub") })), h("span", { class: "chev", text: "›" })));
-  return v;
-}
-function vQuick(v, all) {
-  var quick = all.filter(function (x) { return x.effort === "quick"; });
-  v.append(h("p", { class: "v-sub", text: t("quickSub") }));
-  if (!quick.length) { v.append(h("div", { class: "empty", text: t("noQuick") })); return v; }
-  var i = qSkip % quick.length, x = quick[i], a = actOf(x);
-  v.append(h("div", { class: "runner" }, h("div", { class: "k", text: t("quickT", { i: i + 1, n: quick.length }) }),
-    h("h3", { text: x.title }), h("div", { class: "ss" }, whyTag(x), x.who ? " " + x.who : ""),
-    x.ask ? h("div", { class: "q", text: "“" + x.ask + "”" }) : x.why ? h("div", { class: "q", text: x.why }) : null,
-    h("div", { class: "btns" },
-      a && a !== "open" ? h("button", { class: "act pri", type: "button", onclick: function () { openSheet(x, "todo", a === "reply" ? "reply" : null); }, text: a === "decide" ? t("decide") : t("reply") }) : null,
-      h("button", { class: "act" + (a && a !== "open" ? "" : " pri"), type: "button", onclick: function () { requestClose(x, "done"); }, text: t("doneNext") }),
-      h("button", { class: "act", type: "button", onclick: function () { qSkip = i + 1; render(); }, text: t("skip") }),
-      h("button", { class: "ghost", type: "button", onclick: function () { openSheet(x, "todo"); }, text: t("openBtn") }))));
-  var next = quick.slice(i + 1).concat(quick.slice(0, i)).slice(0, 5);
-  if (next.length) v.append(h("div", { class: "wgrp" }, h("span", { text: t("upNext") }), h("span", { class: "bar" })), h("div", { class: "list" }, next.map(function (y) { return todoRow(y, false); })));
   return v;
 }
 function vStale(v, all) {
@@ -906,7 +885,6 @@ function openSheet(x, set, mode) {
   var f = h("div", { class: "facts" }); function fact(k, v) { f.append(h("div", { class: "k", text: k }), h("div", {}, v)); }
   if (whyLabel(x)) fact(t("f_why"), whyTag(x));
   if (x.blocks) fact(t("f_blocks"), x.blocks);
-  if (x.effort) fact(t("f_effort"), t("eff_" + x.effort));
   if (x.who) fact(set === "dele" ? t("f_asked") : t("f_from"), h("span", { class: "who" }, h("span", { class: "av", text: initials(x.who) }), x.who));
   fact(t("f_due"), x.due ? (function () { var n = dd(today(), x.due); return dlong(x.due) + (n < 0 ? " · " + t("daysOver", { n: -n }) : n === 0 ? " · " + t("todayL") : ""); })() : t("noDeadline"));
   if (x.since) fact(set === "dele" ? t("f_since") : t("f_first"), set === "dele" ? dlong(x.since) + " · " + t("days", { n: waited(x) }) : rel(x.since));

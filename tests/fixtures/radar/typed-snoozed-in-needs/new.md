@@ -20,7 +20,6 @@
       - ask: "Can you send the signed renewal today?"
       - who: Joan Serra (Lumen)
       - due: 2026-11-17
-      - effort: quick
       - state: Joan sent the final contract on Friday; it only needs a signature.
       - link: <https://mail.google.com/mail/?authuser=0#all/thread-f:1880414779648821934>
       - since: 2026-11-13
@@ -31,7 +30,6 @@
       - kind: decide
       - why: priority-2
       - matters: Finance closes on Wednesday; the office opening depends on it.
-      - effort: short
       - blocks: Barcelona office lease
       - link: <https://mail.google.com/mail/?authuser=0#all/thread-f:1879702067483836617>
       - since: 2026-11-16
@@ -46,7 +44,6 @@
       - matters: Good visibility, but it clashes with board prep.
       - who: Retail Summit
       - due: 2026-11-20
-      - effort: quick
       - link: <https://mail.google.com/mail/?authuser=0#all/thread-f:1880720040444616888>
       - since: 2026-11-16
       - moved: 2026-11-16
@@ -66,7 +63,6 @@
       - matters: Elena reviews it before the board on the 24th.
       - who: Elena Costa
       - due: 2026-11-21
-      - effort: deep
       - link: <https://docs.google.com/document/d/example>
       - since: 2026-11-15
       - moved: 2026-11-15
@@ -81,7 +77,6 @@
       - who: Jordi Puig
       - due: 2026-11-15
       - next check: 2026-11-18
-      - effort: quick
       - link: <https://mail.google.com/mail/?authuser=0#all/thread-f:1879654680732086321>
       - since: 2026-10-29
       - moved: 2026-11-10
@@ -92,7 +87,6 @@
       - matters: Copy is the last open piece of the redesign.
       - who: Laia Mas
       - next check: 2026-11-20
-      - effort: quick
       - link: <https://mail.google.com/mail/?authuser=0#all/thread-a:r27895229435>
       - since: 2026-11-13
       - moved: 2026-11-13
