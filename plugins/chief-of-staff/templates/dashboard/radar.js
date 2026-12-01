@@ -23,7 +23,7 @@
   function unescapeMd(s) { return s.replace(/\\([\[\]()*_`#>\\-])/g, "$1"); }
   /** Task IDs are for the registry and the routines, never for the user to read: "(T-20, T-17)", "T-21:" go. */
   function noIds(s) {
-    return String(s || "").replace(/\s*\((?:\s*T-\d+\s*(?:,|and|i|y|&)?)+\s*\)/g, "")
+    return String(s || "").replace(/\s*\(\s*T-\d+(?:\s*(?:,|and|i|y|&)\s*T-\d+)*\s*\)/g, "")
       .replace(/\bT-\d+\b(?:\s*(?:,|and|i|y|&)\s*T-\d+\b)*\s*:?\s*/g, "").replace(/\s{2,}/g, " ").trim();
   }
   function stripMd(s) { return noIds(unescapeMd(s).replace(/\*\*?([^*]+)\*\*?/g, "$1")); }
