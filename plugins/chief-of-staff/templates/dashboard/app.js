@@ -17,7 +17,7 @@ function t(k, v) { var s = STR.S[LANG][k] || STR.S.en[k] || k; if (v) for (var x
 
 /* ---------- per-viewer memory (never shared, never read by Claude) ---------- */
 var KEY = "cos.dash." + CFG.storage.root;
-var MEM = { doing: {}, closing: {}, read: {}, side: false, theme: "auto", answered: {}, dlg: {}, kept: {} };
+var MEM = { doing: {}, closing: {}, read: {}, side: false, theme: "auto", answered: {}, dlg: {}, kept: {}, mailW: 320 };
 try { var m0 = JSON.parse(localStorage.getItem(KEY) || "{}"); for (var k0 in MEM) if (m0[k0] != null) MEM[k0] = m0[k0]; } catch (e) {}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(MEM)); } catch (e) {} }
 
@@ -523,14 +523,15 @@ function todoRow(x, withAct, opt) {
   var a = actOf(x), done = status(x) === "done", closedRow = x.closedOn !== undefined;
   var label = a === "decide" ? t("decide") : a === "reply" ? t("reply") : t("openBtn");
   if (x.typed && !closedRow) {
-    var subT = h("div", { class: "ss" }), bits = [opt.noWhy ? null : whyTag(x), x.who ? h("span", { text: x.who }) : null, opt.matters && x.why ? h("span", { text: x.why }) : null].filter(Boolean);
+    // one quiet meta line (why · who · effort · age); the row itself opens the task, so its action stays in the background
+    var subT = h("div", { class: "ss" }), bits = [opt.noWhy ? null : whyTag(x), x.who ? h("span", { text: x.who }) : null, effTag(x), signal(x, false) || ageSig(x)].filter(Boolean);
     bits.forEach(function (b, i) { if (i) subT.append(" · "); subT.append(b); });
-    return h("div", { class: "row" + (done ? " done" : ""), role: "button", tabindex: "0", onclick: function () { openSheet(x, "todo"); },
+    return h("div", { class: "row typed" + (done ? " done" : ""), role: "button", tabindex: "0", onclick: function () { openSheet(x, "todo"); },
       onkeydown: function (e) { if (e.key === "Enter") openSheet(x, "todo"); } },
       opt.num ? h("span", { class: "num", text: String(opt.num) }) : stc(x, "todo"),
-      h("div", {}, h("div", { class: "tt", text: x.title }), bits.length ? subT : null),
-      h("div", { class: "rt" }, prepared(x) ? h("span", { class: "chip ready", text: t("draftReady") }) : null, effTag(x), signal(x, false) || ageSig(x),
-        withAct && a && !done ? h("button", { class: "act pri", type: "button", onclick: function (e) {
+      h("div", {}, h("div", { class: "tt", text: x.title }), bits.length ? subT : null, opt.matters && x.why ? h("div", { class: "sm", text: x.why }) : null),
+      h("div", { class: "rt" }, prepared(x) ? h("span", { class: "chip ready", text: t("draftReady") }) : null,
+        withAct && a && !done ? h("button", { class: "act ghost", type: "button", onclick: function (e) {
           e.stopPropagation(); if (a === "open") openUrl(x.link); else openSheet(x, "todo", a === "reply" ? "reply" : null); }, text: label }) : null));
   }
   var sub = [closedRow ? null : kindLabel(x.kind), x.who, x.why].filter(Boolean).join(" · ");
@@ -629,11 +630,12 @@ function vTodo() {
   if (segs.indexOf(todoFilter) < 0) todoFilter = "open";
   if (typed) v.querySelector(".v-sub").textContent = t("todoSubTyped");
   var tools = h("div", { class: "vtools" }, h("span", { class: "seg", role: "group" }, segs.map(function (f) {
-    return h("button", { type: "button", "aria-pressed": String(todoFilter === f), onclick: function () { todoFilter = f; query = ""; render(); },
+    return h("button", { type: "button", "aria-pressed": String(todoFilter === f), onclick: function () { todoFilter = f; query = ""; tfilter = ""; render(); },
       text: f === "open" ? t("open") + " (" + op.length + ")" : f === "quick" ? t("segQuick") + " (" + nq + ")" : f === "stale" ? t("segStale") + " (" + ns + ")" :
         f === "snoozed" ? t("snoozedTab") + " (" + sz.length + ")" : t("done") }); })));
   if (typed) tools.append(h("input", { class: "tsearch", type: "search", id: "tsearch", placeholder: t("searchPH"), "aria-label": t("searchPH"), value: query,
-    oninput: function (e) { query = e.target.value; todoFilter = "open"; render(); var n = document.getElementById("tsearch"); if (n) { n.focus(); n.setSelectionRange(query.length, query.length); } } }));
+    oninput: function (e) { query = e.target.value; todoFilter = "open"; render(); refocus("tsearch"); } }),
+    filterSelect(op, tfilter, function (f) { tfilter = f; todoFilter = "open"; render(); }) || "");
   v.append(tools);
   if (todoFilter === "snoozed") {
     v.append(h("div", { class: "list" }, sz.sort(function (a, b) { return snoozed(a) < snoozed(b) ? -1 : 1; }).map(function (x) {
@@ -653,12 +655,29 @@ function vTodo() {
       h("div", { class: "list" }, days[k].map(function (x) { return todoRow(x, false); }))); });
   return v;
 }
-var query = "", grpOpen = {}, qSkip = 0, staleChoice = {};
+var query = "", tfilter = "", grpOpen = {}, qSkip = 0, staleChoice = {};
+/* ---------- search and filter, shared by To-do and Mail ---------- */
+function refocus(id) { var n = document.getElementById(id); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
+function whyKey(x) { return x.priority ? "priority-" + x.priority : x.whyCode || "other"; }
+function matchQ(x, q) { return !q || [x.title, x.who, x.ask, x.why, x.state].join(" ").toLowerCase().indexOf(q) >= 0; }
+function passF(x, f) { if (!f) return true; var i = f.indexOf(":"), k = f.slice(0, i), v = f.slice(i + 1); return k === "why" ? whyKey(x) === v : k === "eff" ? x.effort === v : true; }
+function filterSelect(items, value, onpick) {  // why and effort values present in `items`; null when there is nothing to filter by
+  var whys = {}, effs = {};
+  items.forEach(function (x) { var k = whyKey(x), l = whyLabel(x); if (l && !whys[k]) whys[k] = l; if (x.effort) effs[x.effort] = 1; });
+  var pri = Object.keys(whys).filter(function (k) { return /^priority-/.test(k); }).sort(function (a, b) { return +a.slice(9) - +b.slice(9); });
+  var wk = ["security"].concat(pri, ["vip", "deadline", "asked-you", "handoff", "notice"]).filter(function (k) { return whys[k]; });
+  var ek = ["quick", "short", "deep"].filter(function (k) { return effs[k]; });
+  if (!wk.length && !ek.length) return null;
+  return h("select", { class: "tfilter" + (value ? " on" : ""), "aria-label": t("filterL"), onchange: function (e) { onpick(e.target.value); } },
+    h("option", { value: "", text: t("fAll") }),
+    wk.length ? h("optgroup", { label: t("fWhy") }, wk.map(function (k) { return h("option", { value: "why:" + k, selected: value === "why:" + k, text: whys[k] }); })) : null,
+    ek.length ? h("optgroup", { label: t("fEffort") }, ek.map(function (k) { return h("option", { value: "eff:" + k, selected: value === "eff:" + k, text: t("eff_" + k) }); })) : null);
+}
 function typedModel() { return !!(ST.model && ST.model.format >= 2); }
 function vTodoTyped(v) {
   var all = rankTodo(openTodo()), q = query.trim().toLowerCase();
-  if (q) {
-    var hits = all.filter(function (x) { return [x.title, x.who, x.ask, x.why].join(" ").toLowerCase().indexOf(q) >= 0; });
+  if (q || tfilter) {
+    var hits = all.filter(function (x) { return matchQ(x, q) && passF(x, tfilter); });
     v.append(h("div", { class: "wgrp" }, h("span", { text: t("matches", { n: hits.length }) }), h("span", { class: "bar" })),
       hits.length ? h("div", { class: "list" }, hits.map(function (x) { return todoRow(x, false); })) : h("div", { class: "empty", text: t("allClear") }));
     return v;
@@ -768,7 +787,7 @@ function vFyi() {
 function mailAll() { return rankTodo(openTodo().filter(function (x) { return x.threadId; })); }
 function forToday(x) { return x.kind === "needs" || (x.due && dd(today(), x.due) <= 0); }
 function mailToday() { return mailAll().filter(forToday); }
-var mailSel = null, mailOpenMsg = {};
+var mailSel = null, mailOpenMsg = {}, mailQ = "", mailF = "";
 function vMail() {
   var v = h("div", { class: "view mailv" + (mailSel ? " reading" : "") });
   var head = h("div", { class: "mail-h" }, h("h1", { class: "v-h1", text: t("mail") }), h("p", { class: "v-sub", text: t("mailSub") }));
@@ -776,8 +795,14 @@ function vMail() {
   var n = stateNotice(); if (n) v.append(n);
   var e = listEmpty("todo"); if (e) { v.append(e); return v; }
   if (!ST.canRead) { v.append(h("div", { class: "empty", text: t("mailOff") })); return v; }
-  var all = mailAll(), td = all.filter(forToday), later = all.filter(function (x) { return !forToday(x); });
-  if (!all.length) { v.append(h("div", { class: "empty", text: t("mailEmpty") })); return v; }
+  var src = mailAll(), q = mailQ.trim().toLowerCase();
+  if (!src.length) { v.append(h("div", { class: "empty", text: t("mailEmpty") })); return v; }
+  v.append(h("div", { class: "vtools mtools" },
+    h("input", { class: "tsearch", type: "search", id: "msearch", placeholder: t("mailSearchPH"), "aria-label": t("mailSearchPH"), value: mailQ,
+      oninput: function (e) { mailQ = e.target.value; render(); refocus("msearch"); } }),
+    typedModel() ? filterSelect(src, mailF, function (f) { mailF = f; render(); }) : null));
+  var all = src.filter(function (x) { return matchQ(x, q) && passF(x, mailF); }), td = all.filter(forToday), later = all.filter(function (x) { return !forToday(x); });
+  if (!all.length) { v.append(h("div", { class: "empty", text: t("matches", { n: 0 }) })); return v; }
   var sel = all.filter(function (x) { return x.key === mailSel; })[0] || null;
   if (!sel) mailSel = null;
   var wide = document.getElementById("main").clientWidth > 760;
@@ -794,9 +819,24 @@ function vMail() {
           h("span", { class: "ms", text: x.title }), x.why ? h("span", { class: "mw", text: x.why }) : null)));
     });
   });
-  var grid = h("div", { class: "mgrid" }, list, sel ? reader(sel) : h("div", { class: "mread empty", text: t("mailPick") }));
+  var w = MEM.mailW || 320, handle = h("div", { class: "mresize", role: "separator", tabindex: "0", "aria-orientation": "vertical", "aria-label": t("resizeL"),
+    title: t("resizeL"), "aria-valuemin": "220", "aria-valuemax": "600", "aria-valuenow": String(w) });
+  var grid = h("div", { class: "mgrid", style: "--mlw:" + w + "px" }, list, handle, sel ? reader(sel) : h("div", { class: "mread empty", text: t("mailPick") }));
+  mailResize(grid, handle);
   v.append(grid);
   return v;
+}
+function mailResize(grid, handle) {  // drag (or arrow keys) to set the list's width; remembered on this device; double-click resets
+  function set(w) { w = Math.max(220, Math.min(600, Math.round(w))); MEM.mailW = w; grid.style.setProperty("--mlw", w + "px"); handle.setAttribute("aria-valuenow", String(w)); }
+  handle.addEventListener("pointerdown", function (e) {
+    e.preventDefault(); handle.setPointerCapture(e.pointerId); grid.classList.add("resizing");
+    var x0 = e.clientX, w0 = MEM.mailW || 320;
+    function mv(ev) { set(w0 + ev.clientX - x0); }
+    function up() { handle.removeEventListener("pointermove", mv); handle.removeEventListener("pointerup", up); handle.removeEventListener("pointercancel", up); grid.classList.remove("resizing"); save(); }
+    handle.addEventListener("pointermove", mv); handle.addEventListener("pointerup", up); handle.addEventListener("pointercancel", up);
+  });
+  handle.addEventListener("keydown", function (e) { var d = e.key === "ArrowLeft" ? -20 : e.key === "ArrowRight" ? 20 : 0; if (d) { e.preventDefault(); set((MEM.mailW || 320) + d); save(); } });
+  handle.addEventListener("dblclick", function () { set(320); save(); });
 }
 function reader(x) {
   var pane = h("article", { class: "mread", "aria-label": x.title });

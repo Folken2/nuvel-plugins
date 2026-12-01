@@ -82,7 +82,7 @@ var COS_STRINGS = {
 "to": "To",
 "message": "Message",
 "cancel": "Cancel",
-"saveDraft": "Save as {m} draft",
+"saveDraft": "Save draft",
 "draftSaved": "Draft saved in {m}. Send it from there.",
 "hintBlock": "Adds a busy block to your calendar. No one is invited.",
 "day": "Day",
@@ -294,7 +294,13 @@ var COS_STRINGS = {
 "askL": "What they asked",
 "stateL": "Where it stands",
 "markedBulk": "{n} tasks updated",
-"markedBulk1": "1 task updated"
+"markedBulk1": "1 task updated",
+"fAll": "Everything",
+"fWhy": "Why",
+"fEffort": "Effort",
+"filterL": "Filter",
+"mailSearchPH": "Search mail",
+"resizeL": "Drag to resize the list"
 },
 "ca": {
 "today": "Avui",
@@ -377,7 +383,7 @@ var COS_STRINGS = {
 "to": "Per a",
 "message": "Missatge",
 "cancel": "Cancel·la",
-"saveDraft": "Desa com a esborrany de {m}",
+"saveDraft": "Desa l'esborrany",
 "draftSaved": "Esborrany desat a {m}. Envia'l des d'allà.",
 "hintBlock": "Afegeix un bloc ocupat al teu calendari. No s'hi convida ningú.",
 "day": "Dia",
@@ -589,7 +595,13 @@ var COS_STRINGS = {
 "askL": "Què et demanen",
 "stateL": "Com està",
 "markedBulk": "{n} tasques actualitzades",
-"markedBulk1": "1 tasca actualitzada"
+"markedBulk1": "1 tasca actualitzada",
+"fAll": "Tot",
+"fWhy": "Motiu",
+"fEffort": "Esforç",
+"filterL": "Filtre",
+"mailSearchPH": "Cerca correus",
+"resizeL": "Arrossega per canviar l'amplada de la llista"
 },
 "es": {
 "today": "Hoy",
@@ -672,7 +684,7 @@ var COS_STRINGS = {
 "to": "Para",
 "message": "Mensaje",
 "cancel": "Cancelar",
-"saveDraft": "Guardar como borrador de {m}",
+"saveDraft": "Guardar borrador",
 "draftSaved": "Borrador guardado en {m}. Envíalo desde allí.",
 "hintBlock": "Añade un bloque ocupado a tu calendario. No se invita a nadie.",
 "day": "Día",
@@ -884,7 +896,13 @@ var COS_STRINGS = {
 "askL": "Qué te piden",
 "stateL": "Cómo está",
 "markedBulk": "{n} tareas actualizadas",
-"markedBulk1": "1 tarea actualizada"
+"markedBulk1": "1 tarea actualizada",
+"fAll": "Todo",
+"fWhy": "Motivo",
+"fEffort": "Esfuerzo",
+"filterL": "Filtro",
+"mailSearchPH": "Buscar correos",
+"resizeL": "Arrastra para cambiar el ancho de la lista"
 }
 },
 "DRAFT": {

@@ -309,8 +309,8 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 
 /* Mail: the flagged emails as an inbox (list + reading pane); one column at phone width. */
 .view.mailv{max-width:1180px;padding-bottom:60px}
-.mgrid{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:0;border-top:1px solid var(--line);min-height:60vh}
-.mlist{border-right:1px solid var(--line);padding-right:8px}
+.mgrid{display:grid;grid-template-columns:var(--mlw,320px) 9px minmax(0,1fr);gap:0;border-top:1px solid var(--line);min-height:60vh}
+.mlist{padding-right:4px;min-width:0}
 .mlist .grp{padding-top:14px}
 .mrow{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;width:100%;text-align:left;border:0;background:transparent;padding:10px 8px;border-radius:8px;cursor:pointer;align-items:start}
 .mrow:hover{background:var(--hover)}
@@ -346,6 +346,8 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 .matt{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 14px 52px}
 @container app (max-width:760px){
   .mgrid{grid-template-columns:minmax(0,1fr)}
+  .mresize{display:none}
+  .mailv.reading .mtools{display:none}
   .mlist{border-right:0;padding-right:0}
   .mailv.reading .mlist,.mailv.reading .mail-h{display:none}
   .mailv:not(.reading) .mread{display:none}
@@ -413,3 +415,22 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 .ask blockquote{margin:0;border-left:3px solid var(--line);padding:2px 0 2px 12px;line-height:1.5;color:var(--fg)}
 .ask p{margin:0;line-height:1.5}
 @container app (max-width:720px){.row .eff{display:none}.tsearch{min-width:0;flex-basis:100%}}
+
+/* calmer rows: one muted meta line, a quiet action that shows on hover */
+.row.typed .ss .eff{border:0;padding:0;height:auto;font-size:inherit;display:inline;color:inherit}
+.row.typed .ss .eff.q{color:var(--green)}
+.row.typed .ss .age,.row.typed .ss .sig{font-size:inherit}
+.row.typed .ss .why{font-weight:500}
+.row .sm{font-size:13.5px;color:var(--muted);line-height:1.4;margin-top:4px}
+.act.ghost{background:transparent;border-color:transparent;color:var(--muted);font-weight:500}
+.act.ghost:hover{background:var(--bg);border-color:var(--line);color:var(--fg)}
+@media (hover:hover){.row .act.ghost{opacity:0;transition:opacity .12s}.row:hover .act.ghost,.row:focus-within .act.ghost{opacity:1}}
+/* search + filter (To-do and Mail) */
+.tfilter{font:13.5px/1.4 var(--sans);color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 8px;max-width:200px}
+.tfilter.on{color:var(--fg);border-color:var(--fg)}
+.mtools{margin:0 0 10px}
+/* Mail: drag the divider to resize the list */
+.mresize{cursor:col-resize;position:relative;touch-action:none;outline:0}
+.mresize::before{content:"";position:absolute;top:0;bottom:0;left:4px;width:1px;background:var(--line);transition:background .12s}
+.mresize:hover::before,.mresize:focus-visible::before,.mgrid.resizing .mresize::before{left:3px;width:3px;background:var(--faint)}
+.mgrid.resizing{user-select:none;cursor:col-resize}
