@@ -70,7 +70,7 @@ days, then 14, then everything):
 | To-do | *Needs you now* (`needs`), *Decide* (`decide`), *I owe* (`owe`); one row per task ID — a task in *Needs you now* and *I owe* is one row; *Done* = closed in the last 7 days. On a format 2 radar (see below) the tab is importance-first instead |
 | Delegated | *Waiting on*; "overdue or waiting a week" when `due` passed or *since* ≥ 7 days |
 | Nice to know | *Watching* and *Moving*, grouped by `[project]` tag |
-| Calendar | today's events from Google Calendar (declined and all-day left out); free gaps ≥ 45 min in `owner.working_hours`, labelled with the brief's *Free blocks*. Meetings the radar's `## Today` gives context for (`10:00 Title — context`, matched by start time) are listed above the grid with that context and drawn solid in it |
+| Calendar | today's events from Google Calendar (declined and all-day left out); free gaps ≥ 45 min in `owner.working_hours`, labelled with the brief's *Free blocks*. Meetings the radar's `## Today` gives context for (`10:00 Title — context`, matched by start time) are listed above the grid with that context and marked with an accent bar in it |
 | Focus | `**Focus today:**` of today's brief, when there is one |
 | *Draft ready* | the newest `prepared T-<n>` document in `runs/` for an open task |
 | *Looks done?* | a task with a `looks done:` field (format 1: its line ends with `— looks done: …`): the evidence, its link, and the user's two choices |

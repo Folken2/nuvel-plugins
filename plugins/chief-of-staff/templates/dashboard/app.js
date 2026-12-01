@@ -520,8 +520,7 @@ function whyLabel(x) {
   if (x.priority) { var name = (ST.priorities || [])[x.priority - 1]; return name ? t("w_priority", { n: x.priority, name: name }) : t("w_priorityN", { n: x.priority }); }
   return t({ security: "w_security", vip: "w_vip", deadline: "w_deadline", "asked-you": "w_asked", handoff: "w_handoff", notice: "w_notice" }[c] || "w_notice");
 }
-function whyClass(x) { return x.priority ? "w-p" + Math.min(x.priority, 3) : "w-" + (x.whyCode || "other"); }
-function whyTag(x) { var l = whyLabel(x); return l ? h("span", { class: "why " + whyClass(x) }, h("i"), l) : null; }
+function whyTag(x) { var l = whyLabel(x); return l ? h("span", { class: "why", text: l }) : null; }
 function ageSig(x) { var n = ageOf(x); return x.typed && n >= 3 ? h("span", { class: "age" + (n >= 7 ? " old" : ""), text: t("openFor", { n: n }) }) : null; }
 function todoRow(x, withAct, opt) {
   opt = opt || {};
@@ -715,7 +714,7 @@ function vTodoTyped(v) {
     if (!items.length) return;
     items.forEach(function (x) { used[x.key] = 1; });
     var open = grpOpen[g[0]], label = g[1] || whyLabel(items[0]);
-    v.append(h("div", { class: "wgrp" }, h("span", { class: "why " + whyClass(items[0]) }, h("i"), label), h("span", { class: "n", text: String(items.length) }), h("span", { class: "bar" })),
+    v.append(h("div", { class: "wgrp" }, h("span", { text: label }), h("span", { class: "n", text: String(items.length) }), h("span", { class: "bar" })),
       h("div", { class: "list" }, (open ? items : items.slice(0, 3)).map(function (x) { return todoRow(x, false, { noWhy: true }); }),
         items.length > 3 ? h("div", { class: "more-row" }, h("button", { type: "button", onclick: function () { grpOpen[g[0]] = !open; render(); },
           text: open ? t("showLess") : t("showMore", { n: items.length - 3 }) })) : null));
@@ -844,9 +843,9 @@ function passMail(x) {
 }
 function mailFacets(items) {
   if (!items.length && !mailS && !mailF && !mailP) return null;
-  function chip(label, n, on, pick, dot) {
+  function chip(label, n, on, pick) {
     return h("button", { type: "button", class: "fchip" + (on ? " on" : ""), "aria-pressed": String(on), onclick: function () { pick(); render(); } },
-      dot || null, h("span", { text: label }), h("span", { class: "c", text: String(n) }));
+      h("span", { text: label }), h("span", { class: "c", text: String(n) }));
   }
   var box = h("div", { class: "fchips", role: "group", "aria-label": t("filterL") }), groups = [];
   groups.push(MAIL_STATUS.map(function (s) { var n = items.filter(s[2]).length;
@@ -855,7 +854,7 @@ function mailFacets(items) {
     var whys = {}; items.forEach(function (x) { var k = whyKey(x); if (whyLabel(x)) (whys[k] = whys[k] || { x: x, n: 0 }).n++; });
     groups.push(Object.keys(whys).sort(function (a, b) { return whyRank(whys[a].x) - whyRank(whys[b].x); }).map(function (k) {
       var on = mailF === "why:" + k;
-      return chip(whyLabel(whys[k].x), whys[k].n, on, function () { mailF = on ? "" : "why:" + k; }, h("span", { class: "why " + whyClass(whys[k].x) }, h("i"))); }));
+      return chip(whyLabel(whys[k].x), whys[k].n, on, function () { mailF = on ? "" : "why:" + k; }); }));
   }
   var ppl = {}; items.forEach(function (x) { if (x.who) ppl[x.who] = (ppl[x.who] || 0) + 1; });
   groups.push(Object.keys(ppl).sort(function (a, b) { return ppl[b] - ppl[a] || (a < b ? -1 : 1); }).slice(0, 6).map(function (p) {

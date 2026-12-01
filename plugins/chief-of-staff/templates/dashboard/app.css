@@ -116,13 +116,12 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 .ev .em{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev.meet{background:var(--accent-soft);border-color:rgba(35,131,226,.28)}
 .ev.meet.past{opacity:.5}
-.ev.meet.key{background:var(--accent);border-color:var(--accent);z-index:1}
-.ev.meet.key .et,.ev.meet.key .em{color:var(--on-accent)}
+.ev.meet.key{border-left:3px solid var(--accent);z-index:1}
 /* meetings the radar gave context for, listed above the grid */
 .kmeet{display:flex;flex-direction:column;border-top:1px solid var(--line);margin-bottom:14px}
 .km{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:start;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;padding:9px 4px;cursor:pointer}
 .km:hover{background:var(--hover)}
-.km .kt{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent);padding-top:1px}
+.km .kt{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted);padding-top:1px}
 .km .kb{display:flex;flex-direction:column;min-width:0;gap:1px}
 .km b{font-weight:600;font-size:14px;overflow-wrap:anywhere}
 .km .kb span{font-size:13px;color:var(--muted);line-height:1.4}
@@ -375,19 +374,11 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 .tsearch{flex:1;min-width:180px;font:14px/1.4 var(--sans);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 10px}
 .blk-h .s{font-size:13px;color:var(--muted)}
 .three{margin-top:14px}
-.why{display:inline-flex;align-items:center;gap:5px;font-weight:550;color:var(--muted)}
-.why i{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none;background:var(--faint)}
-.w-p1{color:var(--accent)}.w-p1 i{background:var(--accent)}
-.w-p2{color:var(--green)}.w-p2 i{background:var(--green)}
-.w-p3{color:#8b6cd9}.w-p3 i{background:#8b6cd9}
-.w-vip{color:var(--amber)}.w-vip i{background:var(--amber)}
-.w-deadline,.w-security{color:var(--red)}.w-deadline i,.w-security i{background:var(--red)}
 .age{font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--faint)}
 .age.old{color:var(--amber);font-weight:550}
 .wgrp{display:flex;align-items:center;gap:8px;padding:22px 6px 7px;font-size:13px;font-weight:650}
 .wgrp .n{color:var(--faint);font-weight:500}
 .wgrp .bar{flex:1;height:1px;background:var(--line)}
-.wgrp .why i{width:8px;height:8px}
 .more-row{padding:7px 6px;border-bottom:1px solid var(--line)}
 .more-row button{border:0;background:transparent;color:var(--muted);font-size:13px;cursor:pointer;padding:2px 6px;border-radius:5px}
 .more-row button:hover{background:var(--hover);color:var(--fg)}
@@ -414,7 +405,6 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 
 /* calmer rows: one muted meta line, a quiet action that shows on hover */
 .row.typed .ss .age,.row.typed .ss .sig{font-size:inherit}
-.row.typed .ss .why{font-weight:500}
 .row .sm{font-size:13.5px;color:var(--muted);line-height:1.4;margin-top:4px}
 .act.ghost{background:transparent;border-color:transparent;color:var(--muted);font-weight:500}
 .act.ghost:hover{background:var(--bg);border-color:var(--line);color:var(--fg)}
