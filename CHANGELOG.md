@@ -2,6 +2,27 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.13.3 - 2026-12-09
+
+### Changed
+
+- **Radar authority table.** The radar skill now states in one table what it
+  does on its own and what it only proposes for the user's yes.
+- **Health checks every run.** Each run names, in the journal and the report,
+  any source that is unset, any connector that failed or is disconnected, and
+  any source that returned nothing for longer than its usual gap during working
+  hours. The dashboard shows it too, until a run is clean.
+- **Silence and a trace.** A scheduled run with nothing new and no new health
+  problem sends no notification. Every run still saves its radar document, so a
+  gap in `runs/` means a failed run.
+
+### Fixed
+
+- `storage.md` and `registry-layout.md` claimed plain `.md` uploads to Google
+  Drive come back empty. Tested 2026-12-09: `download_file_content` returns the
+  exact bytes, `read_file_content` returns text with Markdown escaped and list
+  indentation cut, and search finds the content. Google Docs stay the default.
+
 ## chief-of-staff 0.13.2 - 2026-12-09
 
 ### Added

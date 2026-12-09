@@ -151,6 +151,12 @@
     return "h" + (h >>> 0).toString(36);
   }
 
+  /** The journal's `Errors:` bullet -> what is wrong with the sources, "" when all is fine. */
+  function healthOf(journal) {
+    return journal.map(function (b) { var m = /^errors:\s*(.*)$/i.exec(stripMd(b)); return m ? m[1].trim() : ""; })
+      .filter(function (e) { return e && !/^(none|cap|ning[uú]n[oa]?)[.!]?$/i.test(e); }).join(" · ");
+  }
+
   /** Newest radar text -> the board's model. */
   function parseRadar(text) {
     var bl = blocks(text), s = sections(text);
@@ -231,7 +237,7 @@
     var today = (s["Today"] || []).filter(function (b) { return !isNote(b); }).map(stripMd);
     var owner = (s["Owner"] || [])[0] || "";
     var head = /^#?\s*Radar · (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/m.exec(String(text || ""));
-    return { format: typed ? 2 : 1, owner: stripMd(owner), todo: todo, dele: dele, closed: closed, info: info, today: today,
+    return { format: typed ? 2 : 1, owner: stripMd(owner), todo: todo, dele: dele, closed: closed, info: info, today: today, errors: healthOf(s["Journal"] || []),
       at: head ? head[1] + "T" + head[2] : null };
   }
 

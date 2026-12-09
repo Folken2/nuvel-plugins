@@ -24,9 +24,13 @@ At setup:
    trash. Pick the document type from the result:
    - **Google Drive connector:** create Google Docs by uploading Markdown with
      conversion on (`contentMimeType: text/markdown`, no
-     `disableConversionToGoogleType`). Plain `.md` uploads come back empty from
-     `read_file_content` and as base64 from `download_file_content`. Docs
-     render Markdown headings, lists, links and tables, but mangle YAML
+     `disableConversionToGoogleType`). Plain `.md` is a working alternative (tested
+     2026-12-09: upload with `contentMimeType: text/markdown` and
+     `disableConversionToGoogleType: true`). `download_file_content` returns
+     the exact bytes; `read_file_content` returns readable text but escapes
+     Markdown (`\#`, `\-`, `\_`) and cuts list indentation from 2 spaces to 1,
+     so read exact text with `download_file_content`. `fullText` search finds
+     the content. Docs render Markdown headings, lists, links and tables, but mangle YAML
      frontmatter — so documents never use frontmatter.
    - **OneDrive / SharePoint (Microsoft 365 connector):** see the next
      section.

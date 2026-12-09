@@ -186,6 +186,21 @@ def node(script: str) -> str:
 
 
 @pytest.mark.skipif(not NODE, reason="node not installed")
+@pytest.mark.parametrize("line, shown", [
+    ("- Errors: none.", ""),
+    ("- Errors: cap.", ""),
+    ("  - **Errors:** calendar: auth expired; Slack: not set", "calendar: auth expired; Slack: not set"),
+    ("- Window: email since 09:00", ""),
+])
+def test_parser_reads_source_health(line: str, shown: str) -> None:
+    text = f"# Radar · 2026-11-17 11:00 · scheduled · claude — ok\n\n## Journal\n{line}\n\n## Trace\n- errors: sweep failed\n"
+    out = json.loads(node(
+        'const R=require("./plugins/chief-of-staff/templates/dashboard/radar.js");'
+        f'console.log(JSON.stringify(R.parseRadar({json.dumps(text)})));'))
+    assert out["errors"] == shown
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
 def test_parser_reads_the_radar_contract() -> None:
     out = json.loads(node(
         'const R=require("./plugins/chief-of-staff/templates/dashboard/radar.js");'

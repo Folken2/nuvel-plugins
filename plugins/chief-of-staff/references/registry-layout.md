@@ -118,7 +118,7 @@ still finds them. `config/`, `handoff/`, `lessons/` and `recipes/` stay flat.
 
 | Storage | Document type | Why |
 |---|---|---|
-| Google Drive connector | **Google Doc** (upload Markdown with conversion on) | The connector reads Docs as text; plain `.md` files come back empty or as base64. |
+| Google Drive connector | **Google Doc** (upload Markdown with conversion on) | The connector reads Docs as text. Plain `.md` also works, but `read_file_content` escapes Markdown (`storage.md`). |
 | OneDrive / SharePoint connector | `.md` if the connector reads it back as text, else `.docx` — check with one write + read at setup | Same reason. |
 | Synced or local folder | `.md` | Plain files. |
 
