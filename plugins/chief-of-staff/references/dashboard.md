@@ -215,7 +215,8 @@ never asks for a permission, never shows anything, and a failed send is dropped.
 Each section shows its own failure, by error code: Drive unreadable (reconnect,
 add, allow for this page, organization policy, try again), calendar unavailable,
 drafts not allowed (Gmail tool missing or blocked: *Open in Gmail* instead),
-first day (no radar yet), stale radar, opened outside Claude (no connector
+first day (no radar yet), stale radar, a source the newest radar's journal names
+in `Errors:` (shown until a run says `none`), opened outside Claude (no connector
 access), storage the page can't read.
 
 ## Updating

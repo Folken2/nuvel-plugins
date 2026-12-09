@@ -20,7 +20,7 @@ All notable changes to the plugins in this repo. Versions are per plugin.
 - **Health checks every run.** Each run names, in the journal and the report,
   any source that is unset, any connector that failed or is disconnected, and
   any source that returned nothing for longer than its usual gap during working
-  hours.
+  hours. The dashboard shows it too, until a run is clean.
 - **Silence and a trace.** A scheduled run with nothing new and no new health
   problem sends no notification. Every run still saves its radar document, so a
   gap in `runs/` means a failed run.

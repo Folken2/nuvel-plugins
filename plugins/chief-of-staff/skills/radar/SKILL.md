@@ -123,7 +123,8 @@ the others:
    the config, each connector that failed or is disconnected, and each source
    that returned nothing for longer than its usual gap while
    `owner.working_hours` say it should not be quiet: a dead source looks exactly
-   like a quiet inbox. All fine → `Errors: none.`
+   like a quiet inbox. One line, the label and
+   `none` in English (the dashboard shows it). All fine → `Errors: none.`
 
 Rank with *What "relevant" means* in `sources.md`: VIP / handoff → priority →
 asks the user something or has a date → reply in a waited-on thread → noise.

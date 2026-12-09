@@ -601,6 +601,7 @@ function stateNotice() {
   if (ep.length && mcp) return notice("calm", t("pendingT"), ep.length === 1 && titleOf(ep[0]) ? t("pendingP", { title: titleOf(ep[0]) }) : t("pendingPn", { n: ep.length }));
   if (ST.paused) return notice("calm", t("pausedT"), t("pausedP"));
   if (stale()) return notice("amber", t("staleT", { w: dlong(radarDate()) }), t("staleP"), h("button", { class: "act nb", type: "button", onclick: function () { toast(t("staleFix")); }, text: t("fix") }));
+  if (ST.model && ST.model.errors) return notice("amber", t("healthT"), ST.model.errors);  // the radar notifies once; this stays until a run is clean
   return null;
 }
 function skRows(n) { var out = []; for (var i = 0; i < n; i++) out.push(h("div", { class: "skrow" }, h("span", { class: "c" }), h("span", { class: "l" }, h("span", { class: "skel", style: "width:" + (62 + i * 9 % 30) + "%" }), h("span", { class: "skel", style: "width:" + (34 + i * 13 % 30) + "%;height:10px" })), h("span", { class: "skel" }))); return h("div", { class: "list" }, out); }
