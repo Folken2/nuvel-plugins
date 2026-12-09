@@ -129,7 +129,7 @@ codex plugin add chief-of-staff@nuvel
 | prep | Prep for an upcoming meeting: who, history, open loops, agenda. |
 | weekly-review | The week vs. priorities, loops, decisions pending, next week's plan. |
 | recall | From any conversation: answer from the registry, or leave instructions for the routines. |
-| dashboard | Builds your to-do dashboard from the plugin's template (always the same page) and publishes it; setup runs it. Google for now. |
+| dashboard | Builds your to-do dashboard from the plugin's template (always the same page) and publishes it; setup runs it. Google Drive or OneDrive. |
 | prepare | Drafts replies for up to 3 open tasks after each radar, as registry documents for you to review. Never sends. |
 | learn | Lessons from your corrections and private recipes for repeated tasks; anonymous signals and recipe sharing (structure only by default) run in the weekly review. |
 

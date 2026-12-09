@@ -50,11 +50,23 @@ sources name Gmail, the `sample` capability (Claude writes the *Delegate* email)
 Gmail and Google Calendar are left out when the config's sources aren't
 Gmail / Google Calendar; their features then don't show.
 
-**Microsoft 365: not yet.** The page needs exact tool names, and the Microsoft
-connector's aren't confirmed. `build_dashboard.py` stops with exit code 3 for
-OneDrive / SharePoint storage; the `dashboard` skill tells the user in one
-sentence and setup carries on without it. To add it, fill in `MICROSOFT` in the
-script and the matching calls in `app.js`.
+**Microsoft 365 storage** (`storage.kind` names OneDrive, SharePoint or
+Microsoft) replaces the `Google Drive` row with one connector:
+
+| connector | tools | why |
+|---|---|---|
+| `Microsoft 365` | `read_resource`, `sharepoint_upload_file` | list folders and read the radar, brief, lessons and config; write close handoffs |
+| `Microsoft 365` | `outlook_calendar_search`, `outlook_create_event` | only when the calendar source is Outlook: today's meetings; add a busy block (no attendees) |
+
+Tested on a live account (2026-12-09). Search lags behind new uploads, so the
+page never searches: it lists `runs/` (day folders newest first, `now/`, month
+folders, flat documents) with `read_resource`, one content item per child, and
+reads every item of a result, never only `payload` (which holds the first).
+Names drop their `.md` / `.docx` extension and give each document its time.
+A handoff name already taken fails with `CONFLICT` and moves to the next
+minute. `storage.folders` may hold bare item ids (the user's own OneDrive) or
+`file:///<driveId>/<itemId>` URIs (any drive). Outlook email features (drafts,
+*Delegate*) aren't built yet: with an Outlook email source they don't show.
 
 Local or synced folders can't be read from a web page: no dashboard (exit 1).
 
@@ -204,7 +216,7 @@ Each section shows its own failure, by error code: Drive unreadable (reconnect,
 add, allow for this page, organization policy, try again), calendar unavailable,
 drafts not allowed (Gmail tool missing or blocked: *Open in Gmail* instead),
 first day (no radar yet), stale radar, opened outside Claude (no connector
-access), Microsoft 365 storage.
+access), storage the page can't read.
 
 ## Updating
 

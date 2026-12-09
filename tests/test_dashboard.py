@@ -75,9 +75,37 @@ def test_page_holds_only_the_template_and_settings(tmp_path: Path) -> None:
         assert (TEMPLATE / part).read_text().strip("\n") in html, part
 
 
-def test_microsoft_is_refused_with_exit_3(tmp_path: Path) -> None:
-    code, out, page, _ = build(FIX / "config-microsoft.md", tmp_path)
-    assert code == 3 and "result: unsupported" in out and not page.exists()
+MS_CAPS = {"mcp": {"servers": [{"server": "Microsoft 365", "tools": [
+    "read_resource", "sharepoint_upload_file", "outlook_calendar_search", "outlook_create_event"]}]}}
+
+
+def test_microsoft_builds_with_one_connector(tmp_path: Path) -> None:
+    """OneDrive storage and an Outlook calendar: one Microsoft 365 connector, item ids (with '!') accepted as folders."""
+    code, out, page, caps = build(FIX / "config-microsoft.md", tmp_path)
+    assert code == 0 and "result: ok" in out, out
+    assert json.loads(caps.read_text()) == MS_CAPS
+    s = settings_of(page.read_text())
+    assert s["storage"]["kind"] == "onedrive" and s["storage"]["runs"].endswith("!s2222222222222222222222222222bbbb")
+    assert s["storage"]["handoff"].startswith("file:///") and s["storage"]["lessons"] and s["storage"]["config"]
+    assert (s["email"], s["calendar"]) == ("other", "outlook")
+
+
+def test_microsoft_storage_with_a_google_calendar(tmp_path: Path) -> None:
+    cfg = tmp_path / "config.md"
+    cfg.write_text((FIX / "config-microsoft.md").read_text()
+                   .replace("- calendar: Outlook calendar (Microsoft 365 connector)", "- calendar: Google Calendar connector"))
+    code, _, _, caps = build(cfg, tmp_path)
+    assert code == 0
+    assert json.loads(caps.read_text())["mcp"]["servers"] == [
+        {"server": "Microsoft 365", "tools": ["read_resource", "sharepoint_upload_file"]},
+        {"server": "Google Calendar", "tools": ["list_events", "create_event"]}]
+
+
+def test_microsoft_page_reads_every_content_item() -> None:
+    """A folder listing or calendar search is one content item per entry; payload holds only the first."""
+    app = (TEMPLATE / "app.js").read_text()
+    assert "server === SRV.ms ? texts(r)" in app and "r.content" in app
+    assert "/CONFLICT/" in app  # an existing handoff name moves to the next minute
 
 
 def test_incomplete_config_lists_each_problem(tmp_path: Path) -> None:
@@ -103,8 +131,8 @@ def test_sources_decide_the_connectors(tmp_path: Path) -> None:
 
 def test_page_calls_only_declared_tools() -> None:
     app = (TEMPLATE / "app.js").read_text()
-    servers = {"drive": "Google Drive", "mail": "Gmail", "cal": "Google Calendar", "nuvel": "Nuvel"}
-    declared = {(s["server"], t) for s in EXPECTED_CAPS["mcp"]["servers"] for t in s["tools"]} | {("Nuvel", "record"), ("Nuvel", "record_ui_event")}
+    servers = {"drive": "Google Drive", "mail": "Gmail", "cal": "Google Calendar", "ms": "Microsoft 365", "nuvel": "Nuvel"}
+    declared = {(s["server"], t) for caps in (EXPECTED_CAPS, MS_CAPS) for s in caps["mcp"]["servers"] for t in s["tools"]} | {("Nuvel", "record"), ("Nuvel", "record_ui_event")}
     called = {(servers[k], t) for k, t in re.findall(r'(?:call|callTool)\(SRV\.(\w+), "(\w+)"', app)}
     assert called == declared, called ^ declared
     # every connector call names its server and tool literally: nothing computed, nothing else reachable

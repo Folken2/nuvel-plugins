@@ -2,6 +2,23 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.13.2 - 2026-12-09
+
+### Added
+
+- **The dashboard works with OneDrive.** A registry on OneDrive or SharePoint
+  now gets the same to-do page through the Microsoft 365 connector: it lists
+  the registry's folders (search lags behind new files), reads the radar,
+  brief, lessons and config, and writes close and snooze handoffs. With an
+  Outlook calendar source it shows today's meetings and adds busy blocks with
+  nobody invited. Tested on a live account. Reply drafts and *Delegate* stay
+  Gmail-only for now.
+
+### Changed
+
+- `build_dashboard.py` no longer exits 3 for Microsoft 365 storage, and accepts
+  OneDrive item ids (and `file:///` URIs) as folder ids.
+
 ## chief-of-staff 0.13.1 - 2026-12-09
 
 ### Fixed

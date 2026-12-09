@@ -11,8 +11,8 @@ those live through the viewer's own connectors. Same config in, same page out.
 
 Prints `version: ...`, `capabilities: {...}` (pass it unchanged to the Artifact
 publish) and `result: ok`. Exit codes: 0 ok, 1 the config is missing something
-(each problem printed as `error: ...`), 2 bad usage, 3 storage not supported by
-the dashboard yet (Microsoft 365). Standard library only; Python 3.8+.
+(each problem printed as `error: ...`), 2 bad usage. Storage on Google Drive or
+on OneDrive / SharePoint through the Microsoft 365 connector. Standard library only; Python 3.8+.
 Contract: references/dashboard.md.
 """
 
@@ -28,7 +28,7 @@ PLUGIN = Path(__file__).resolve().parents[1]
 TEMPLATE = PLUGIN / "templates" / "dashboard"
 LANGUAGES = ("en", "ca", "es")  # UI strings; any other owner.language shows English UI
 
-# Exact upstream tool names the page calls. Microsoft 365: fill in once the names are known.
+# Exact upstream tool names the page calls.
 GOOGLE = {
     "drive": ("Google Drive", ["search_files", "read_file_content", "create_file"]),
     # get_thread: the Mail view and Claude's context; search_threads: people the user writes to;
@@ -36,7 +36,17 @@ GOOGLE = {
     "mail": ("Gmail", ["get_thread", "create_draft", "search_threads", "forward", "send_message"]),
     "calendar": ("Google Calendar", ["list_events", "create_event"]),
 }
-MICROSOFT = None
+# One connector for files and calendar. Tested live 2026-12-09: read_resource lists a folder
+# (one text item per child) and reads a file's text; sharepoint_upload_file creates a file and
+# refuses an existing name (CONFLICT); outlook_create_event without attendees invites nobody.
+MICROSOFT_SERVER = "Microsoft 365"
+MICROSOFT = {
+    "drive": ["read_resource", "sharepoint_upload_file"],
+    "calendar": ["outlook_calendar_search", "outlook_create_event"],
+}
+MICROSOFT_KIND_RE = re.compile(r"onedrive|sharepoint|microsoft", re.IGNORECASE)
+# A OneDrive / SharePoint item id ("5DC4339670B7A5D!s8b3c…"), optionally as its file:/// resource URI.
+MS_ITEM_RE = re.compile(r"^(?:file:///[A-Za-z0-9!_.-]+/)?[A-Za-z0-9!_.-]{6,}$")
 # Usage counts (event names and numbers only, references/telemetry.md), when telemetry is on:
 # `record`, or `record_ui_event` on an older nuvel server.
 NUVEL = ("Nuvel", ["record", "record_ui_event"])
@@ -90,6 +100,8 @@ def radar_cron(line: str) -> str:
 def settings_from(text: str) -> tuple[dict, list[str]]:
     keys, sources, routines = parse_config(text)
     errors: list[str] = []
+    microsoft = bool(MICROSOFT_KIND_RE.search(keys.get("storage.kind", "")))
+    folder_re = MS_ITEM_RE if microsoft else FOLDER_ID_RE
     folders = dict(
         part.strip().split("=", 1) for part in keys.get("storage.folders", "").split(",") if "=" in part
     )
@@ -99,7 +111,7 @@ def settings_from(text: str) -> tuple[dict, list[str]]:
     for name in ("runs", "handoff"):
         if not folders.get(name):
             errors.append(f"storage.folders has no {name}=<folder id>")
-        elif not FOLDER_ID_RE.match(folders[name]):
+        elif not folder_re.match(folders[name]):
             errors.append(f"storage.folders {name} is not a folder id: {folders[name]!r}")
     if keys.get("paused", "false").lower() == "true":
         errors.append("the chief of staff is paused (paused: true): resume it before building the dashboard")
@@ -122,19 +134,24 @@ def settings_from(text: str) -> tuple[dict, list[str]]:
             "root": keys.get("storage.root", ""),
             "runs": folders.get("runs", ""),
             "handoff": folders.get("handoff", ""),
-            "lessons": folders.get("lessons", "") if FOLDER_ID_RE.match(folders.get("lessons", "")) else "",
-            "config": folders.get("config", "") if FOLDER_ID_RE.match(folders.get("config", "")) else "",
+            "lessons": folders.get("lessons", "") if folder_re.match(folders.get("lessons", "")) else "",
+            "config": folders.get("config", "") if folder_re.match(folders.get("config", "")) else "",
         },
         "schedule": {"radar": radar_cron(routines.get("radar", ""))},
         "email": "gmail" if "gmail" in email else ("other" if email else "none"),
-        "calendar": "google" if "google" in calendar else ("other" if calendar else "none"),
+        "calendar": "google" if "google" in calendar else (
+            "outlook" if microsoft and re.search(r"outlook|microsoft", calendar) else ("other" if calendar else "none")),
         "telemetry": {"install_id": install_id},
     }
     return settings, errors
 
 
 def capabilities(settings: dict) -> dict:
-    servers = [GOOGLE["drive"]]
+    if MICROSOFT_KIND_RE.search(settings["storage"]["kind"]):
+        tools = MICROSOFT["drive"] + (MICROSOFT["calendar"] if settings["calendar"] == "outlook" else [])
+        servers = [(MICROSOFT_SERVER, tools)]
+    else:
+        servers = [GOOGLE["drive"]]
     if settings["email"] == "gmail":
         servers.append(GOOGLE["mail"])
     if settings["calendar"] == "google":
@@ -182,11 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     settings, errors = settings_from(text)
     kind = settings["storage"]["kind"]
-    if kind and kind != "google-drive":
-        if re.search(r"onedrive|sharepoint|microsoft", kind) and MICROSOFT is None:
-            print(f"unsupported: storage.kind {kind} — the dashboard supports Google Drive only for now")
-            print("result: unsupported")
-            return 3
+    if kind and kind != "google-drive" and not MICROSOFT_KIND_RE.search(kind):
         errors.append(f"storage.kind {kind!r} has no dashboard (local folders can't be read from a page)")
     if errors:
         for line in errors:
