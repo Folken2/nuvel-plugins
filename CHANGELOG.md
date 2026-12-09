@@ -2,6 +2,18 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.13.1 - 2026-12-09
+
+### Fixed
+
+- **Scheduled radars no longer stop at an approval prompt.** The radar moved
+  the previous radar out of `runs/now/` after each run, and a move needs an
+  approval nobody is there to give in a scheduled run, so the run failed.
+  Radars now go in their day folder like every other run document, and
+  nothing in the registry is ever moved. The current radar is the newest
+  one, wherever it sits; radars already in `runs/now/` are still found.
+  Setup no longer creates `runs/now/`.
+
 ## chief-of-staff 0.13.0 - 2026-12-01
 
 ### Changed
