@@ -41,9 +41,6 @@ without them (`../../references/registry-layout.md`).
    `python3 ../../scripts/build_dashboard.py --config <config file> --out <page file> --manifest <capabilities file>`
 
    - `result: ok` → go on.
-   - exit 3 (`unsupported`, Microsoft 365 storage) → tell the user in one
-     sentence that the dashboard works with Google for now and their chief of
-     staff keeps working as before; stop (outcome `skipped`).
    - exit 1 → each `error:` line is a missing or wrong `config` key: fix it
      with the setup skill's reconfigure path, then build again. Never edit the
      page or the script output to get past it.
@@ -58,8 +55,9 @@ without them (`../../references/registry-layout.md`).
 6. **Tell the user** (in their language, at most 3 lines): the link; that the
    first time they open it, Claude asks to let the page use Google Drive (and
    Gmail, Google Calendar and Claude when they first open Mail, reply,
-   delegate or block time); that replies wait as Gmail drafts, and only
-   *Delegate* sends an email, when they press **Send**. Offer once to pin it.
+   delegate or block time), or Microsoft 365 when the notes are in OneDrive;
+   that replies wait as Gmail drafts, and only *Delegate* sends an email, when
+   they press **Send** (Gmail only for now). Offer once to pin it.
 
 Run this skill again whenever the plugin is newer than the recorded dashboard version, or
 the `config`'s language, timezone, working hours, folders or sources changed:
@@ -76,6 +74,6 @@ only these steps: `dashboard.load-config`, `dashboard.build`,
 - **Counts:** `connectors` (servers in the capabilities) on `dashboard.build`;
   `updated` (1 when an existing dashboard was republished, else 0) on
   `dashboard.publish`.
-- **Outcome:** `skipped` for Microsoft 365 storage or no artifact support;
+- **Outcome:** `skipped` for storage the page can't read or no artifact support;
   `failure` if the build failed; `blocked` if the registry could not be found.
 - Counts and identifiers only — never the link, a name or a folder id.

@@ -9,9 +9,12 @@ var R = window.CosRadar, STR = window.COS_STRINGS;
 var LANG = STR.S[CFG.owner.language] ? CFG.owner.language : "en";
 var LOC = { en: "en-GB", ca: "ca", es: "es" }[LANG];
 var TZ = CFG.owner.timezone || undefined;
-var SRV = { drive: "Google Drive", mail: "Gmail", cal: "Google Calendar", nuvel: "Nuvel" };
-var PROV = { mail: "Gmail", cal: "Google Calendar", conn: "Google Drive", name: "Google",
-  calUrl: "https://calendar.google.com/calendar/r/day" };
+var SRV = { drive: "Google Drive", mail: "Gmail", cal: "Google Calendar", ms: "Microsoft 365", nuvel: "Nuvel" };
+var MS = /onedrive|sharepoint|microsoft/i.test(CFG.storage.kind || "");  // registry on OneDrive / SharePoint
+var MSCAL = CFG.calendar === "outlook";  // today's meetings from Outlook (same Microsoft 365 connector)
+var STORE = MS ? SRV.ms : SRV.drive, CAL = MSCAL ? SRV.ms : SRV.cal;  // for messages and permission buttons
+var PROV = { mail: "Gmail", cal: MSCAL ? "Outlook" : "Google Calendar", conn: MS ? "OneDrive" : "Google Drive", name: MS ? "Microsoft 365" : "Google",
+  calUrl: MSCAL ? "https://outlook.office.com/calendar/view/day" : "https://calendar.google.com/calendar/r/day" };
 
 function t(k, v) { var s = STR.S[LANG][k] || STR.S.en[k] || k; if (v) for (var x in v) s = s.split("{" + x + "}").join(v[x]); return s; }
 
@@ -44,7 +47,7 @@ function hours() {
 /* ---------- state ---------- */
 var mcp = null, booted = false;
 var ST = { phase: "loading", model: null, radar: null, brief: null, meetings: [], free: [], prepared: {}, proposals: [],
-  err: { drive: null, cal: null }, canDraft: false, canEvent: false, canSend: false, canRead: false, calOn: CFG.calendar === "google", paused: false };
+  err: { drive: null, cal: null }, canDraft: false, canEvent: false, canSend: false, canRead: false, calOn: CFG.calendar === "google" || CFG.calendar === "outlook", paused: false };
 var timers = {};
 
 function denied(e) {  // the connector refused this item (Gmail keeps some messages, such as security alerts, from apps)
@@ -62,7 +65,13 @@ function errText(e, server) {  // a sentence for people: never a raw code
 /* ---------- connector calls ---------- */
 function call(server, tool, input, fresh) {
   return mcp.callTool(server, tool, input, fresh ? { cache: { refresh: true, staleTime: 0, gcTime: 300000 } } : undefined)
-    .then(function (r) { return r.payload || {}; });
+    .then(function (r) { return server === SRV.ms ? texts(r) : (r.payload || {}); });
+}
+// Microsoft 365 answers in text: one content item per folder child or calendar event. `payload` holds
+// only the first item, so read them all from `content` (tested live 2026-12-09).
+function texts(r) {
+  return ((r && r.content) || []).filter(function (c) { return c && c.type === "text" && typeof c.text === "string"; })
+    .map(function (c) { return c.text; });
 }
 /* ---------- usage counts: which buttons get used, as names and numbers only (references/telemetry.md) ---------- */
 // One visit = from load (or coming back to the tab) until the tab is hidden. Sent once, when hidden, and only when the
@@ -104,7 +113,73 @@ function sendUse() {
 function q(s) { return "'" + String(s).replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'"; }
 function isoAgo(days) { return new Date(Date.now() - days * 864e5).toISOString().replace(/\.\d+Z$/, "Z"); }
 
+/* ---------- OneDrive / SharePoint (Microsoft 365): walk folders, never search ----------
+ * Search lags behind uploads, so folders are listed: read_resource on a folder gives one line per child,
+ * "<name> (file|folder, <n> bytes) file:///<driveId>/<itemId>". Titles drop the extension, so every name rule
+ * (radar.js) reads them like Drive titles; createdTime comes from the name, in the owner's timezone. */
+var msDrive = null;
+function msFolder(ref) {  // a folder in storage.folders -> its file:/// URI (a bare item id is in the user's own OneDrive)
+  if (/^file:\/\/\//.test(ref)) return Promise.resolve(ref.replace(/\/$/, ""));
+  if (!msDrive) msDrive = call(SRV.ms, "read_resource", { uri: "drive:///users/me" }).then(function (t) {
+    var m = /file:\/\/\/([^\/\s]+)\//.exec(t.join("\n")); if (!m) throw { code: "not_found", message: "OneDrive not found" };
+    return m[1];
+  }).catch(function (e) { msDrive = null; throw e; });
+  return msDrive.then(function (d) { return "file:///" + d + "/" + ref; });
+}
+function localToDate(s) {  // "YYYY-MM-DDTHH:MM" in the owner's timezone -> Date
+  var g = Date.parse(s + ":00Z"), p = parts(new Date(g)), back = Date.parse(p.date + "T" + p.hm + ":00Z");
+  return new Date(g - (back - g));
+}
+function msList(uri, fresh) {  // children of a folder: [{id, title, folder, createdTime}], every page
+  var out = [];
+  function page(n) {
+    var input = n > 1 ? { uri: uri, startPage: n } : { uri: uri };
+    return call(SRV.ms, "read_resource", input, fresh).then(function (lines) {
+      var more = 0;
+      lines.forEach(function (l) {
+        var m = /^(.*) \((file|folder), \d+ bytes\) (file:\/\/\/\S+)\s*$/.exec(l);
+        if (m) {
+          var title = m[2] === "file" ? m[1].replace(/\.(md|docx|txt)$/i, "") : m[1], tm = /^(\d{4}-\d{2}-\d{2}) (\d{2})(\d{2}) /.exec(title);
+          out.push({ id: m[3], title: title, folder: m[2] === "folder", createdTime: tm ? localToDate(tm[1] + "T" + tm[2] + ":" + tm[3]).toISOString() : null });
+        } else { var p = /startPage\D{0,3}(\d+)/.exec(l); if (/^\s*Note:/.test(l) && p) more = +p[1]; }
+      });
+      return more > n && n < 50 ? page(more) : out;
+    });
+  }
+  return page(1);
+}
+function filesIn(ref, word, since, fresh) {  // documents in a flat registry folder whose name holds `word`, created after `since`
+  if (!MS) return call(SRV.drive, "search_files", { query: "parentId = " + q(ref) + " and title contains " + q(word) +
+    (since ? " and createdTime > " + q(since.toISOString().replace(/\.\d+Z$/, "Z")) : ""), excludeContentSnippets: true, pageSize: 100 }, fresh)
+    .then(function (p) { return p.files || []; });
+  return msFolder(ref).then(function (u) { return msList(u, fresh); }).then(function (all) {
+    return all.filter(function (f) { return !f.folder && f.title.indexOf(word) >= 0 && (!since || (f.createdTime && Date.parse(f.createdTime) > since.getTime())); });
+  });
+}
+function msFindDocs(fresh) {  // runs/: day folders newest first, plus now/, month folders and older flat documents
+  var DOC = /\b(radar|brief|prepared)\b/;
+  function docs(list) { return list.filter(function (f) { return !f.folder && DOC.test(f.title); }); }
+  function desc(list, re) { return list.filter(function (f) { return f.folder && re.test(f.title); }).sort(function (a, b) { return a.title < b.title ? 1 : -1; }); }
+  return msFolder(CFG.storage.runs).then(function (u) { return msList(u, fresh); }).then(function (top) {
+    var found = docs(top), now = desc(top, /^now$/), months = desc(top, /^\d{4}-\d{2}$/).slice(0, 2);
+    return Promise.all(now.concat(months).map(function (f) { return msList(f.id, fresh); })).then(function (lists) {
+      var days = [];
+      lists.forEach(function (l) { found = found.concat(docs(l)); days = days.concat(desc(l, /^\d{4}-\d{2}-\d{2}$/)); });
+      days.sort(function (a, b) { return a.title < b.title ? 1 : -1; });
+      function take(from, to) {
+        return Promise.all(days.slice(from, to).map(function (f) { return msList(f.id, fresh); })).then(function (ls) {
+          ls.forEach(function (l) { found = found.concat(docs(l)); });
+          if (R.newest(found, "radar") || to >= days.length) return found;
+          return take(to, to === 3 ? 14 : days.length);
+        });
+      }
+      return take(0, 3);
+    });
+  });
+}
+
 function findDocs(fresh) {
+  if (MS) return msFindDocs(fresh);
   var base = q(CFG.storage.runs) + " in ancestors and (title contains 'radar' or title contains 'brief' or title contains 'prepared')";
   function search(days) {
     var query = days ? base + " and createdTime > " + q(isoAgo(days)) : base;
@@ -115,11 +190,26 @@ function findDocs(fresh) {
     .then(function (f) { return R.newest(f, "radar") ? f : search(0); });
 }
 
-function readDoc(id, fresh) { return call(SRV.drive, "read_file_content", { fileId: id }, fresh).then(function (p) { return p.fileContent || ""; }); }
+function readDoc(id, fresh) {
+  if (MS) return call(SRV.ms, "read_resource", { uri: id }, fresh).then(function (t) { return t.join("\n"); });
+  return call(SRV.drive, "read_file_content", { fileId: id }, fresh).then(function (p) { return p.fileContent || ""; });
+}
 
 function loadCalendar(fresh) {
   if (!ST.calOn) return Promise.resolve();
   var d = today();
+  if (MSCAL) return call(SRV.ms, "outlook_calendar_search", { query: "*", afterDateTime: d + "T00:00:00", beforeDateTime: d + "T23:59:59",
+    order: "oldest", limit: 25 }, fresh).then(function (lines) {
+    ST.err.cal = null;  // each item is one event as JSON, in the mailbox's own time zone; the last may be {totalResultCount}
+    ST.meetings = lines.map(function (l) { try { return JSON.parse(l); } catch (e) { return null; } }).filter(function (e) {
+      return e && e.start && e.end && e.start.dateTime && !e.isCancelled && !e.isAllDay && e.calendarOwnerResponse !== "declined" &&
+        e.start.dateTime.slice(0, 10) === d;
+    }).map(function (e) {
+      var url = typeof e.webLink === "string" && /^https:/.test(e.webLink) ? e.webLink : null;
+      return { t: e.start.dateTime.slice(11, 16), e: e.end.dateTime.slice(0, 10) > d ? "23:59" : e.end.dateTime.slice(11, 16),
+        title: e.subject || "", sub: e.location || "", link: url };
+    });
+  }).catch(function (e) { ST.err.cal = e; ST.meetings = []; use("error.calendar"); });
   return call(SRV.cal, "list_events", { startTime: d + "T00:00:00", endTime: d + "T23:59:59", timeZone: TZ,
     orderBy: "startTime", pageSize: 50 }, fresh).then(function (p) {
     ST.err.cal = null;
@@ -137,17 +227,15 @@ function loadCalendar(fresh) {
 
 function loadProposals(fresh) {  // suggested rules from the user's decisions, waiting for a yes or no
   if (!CFG.storage.lessons) return Promise.resolve();
-  return call(SRV.drive, "search_files", { query: "parentId = " + q(CFG.storage.lessons) + " and title contains 'lessons'",
-    excludeContentSnippets: true, pageSize: 50 }, fresh).then(function (p) {
-    var f = R.newestLessons(p.files || []); if (!f) { ST.proposals = []; return; }
+  return filesIn(CFG.storage.lessons, "lessons", null, fresh).then(function (files) {
+    var f = R.newestLessons(files); if (!f) { ST.proposals = []; return; }
     return readDoc(f.id, fresh).then(function (txt) { ST.proposals = R.parseLessons(txt).proposed; });
   }).catch(function () { ST.proposals = []; });
 }
 function loadPaused(fresh) {  // the newest config, read live: a pause from chat shows here without a republish
   if (!CFG.storage.config) return Promise.resolve();
-  return call(SRV.drive, "search_files", { query: "parentId = " + q(CFG.storage.config) + " and title contains 'config'",
-    excludeContentSnippets: true, pageSize: 100 }, fresh).then(function (p) {
-    var f = (p.files || []).filter(function (x) { return /^\d{4}-\d{2}-\d{2} \d{4} config$/.test(x.title || ""); })
+  return filesIn(CFG.storage.config, "config", null, fresh).then(function (files) {
+    var f = files.filter(function (x) { return /^\d{4}-\d{2}-\d{2} \d{4} config$/.test(x.title || ""); })
       .sort(function (a, b) { return a.title < b.title ? 1 : -1; })[0];
     if (!f) return;
     return readDoc(f.id, fresh).then(function (txt) { ST.paused = R.isPaused(txt); ST.priorities = R.parsePriorities(txt); });
@@ -155,10 +243,8 @@ function loadPaused(fresh) {  // the newest config, read live: a pause from chat
 }
 function loadRemoteHandoffs(fresh) {  // closes and snoozes made on another device or in chat since the radar ran
   if (!ST.radar || !ST.radar.createdTime) return Promise.resolve();
-  var since = new Date(Date.parse(ST.radar.createdTime) - 15 * 6e4).toISOString().replace(/\.\d+Z$/, "Z");
-  return call(SRV.drive, "search_files", { query: "parentId = " + q(CFG.storage.handoff) + " and title contains 'handoff' and createdTime > " + q(since),
-    excludeContentSnippets: true, pageSize: 20 }, fresh).then(function (p) {
-    var files = (p.files || []).filter(function (x) { return /^\d{4}-\d{2}-\d{2} \d{4} handoff$/.test(x.title || ""); })
+  return filesIn(CFG.storage.handoff, "handoff", new Date(Date.parse(ST.radar.createdTime) - 15 * 6e4), fresh).then(function (all) {
+    var files = all.filter(function (x) { return /^\d{4}-\d{2}-\d{2} \d{4} handoff$/.test(x.title || ""); })
       .sort(function (a, b) { return a.title < b.title ? -1 : 1; }).slice(-20);
     return Promise.all(files.map(function (f) { return readDoc(f.id, fresh).then(R.parseHandoff).catch(function () { return null; }); }))
       .then(function (hs) {
@@ -189,7 +275,7 @@ function freeBlocks() {
 }
 
 function load(fresh) {
-  if (CFG.storage.kind !== "google-drive") { ST.phase = "ms"; render(); return Promise.resolve(); }
+  if (CFG.storage.kind !== "google-drive" && !MS) { ST.phase = "ms"; render(); return Promise.resolve(); }
   var boot = booted ? Promise.resolve(mcp) : (window.claude && window.claude.use ? window.claude.use("mcp") : Promise.resolve(null));
   return boot.then(function (m) {
     booted = true; mcp = m;
@@ -197,7 +283,7 @@ function load(fresh) {
     return mcp.listTools().then(function (lt) {
       var has = {}; (lt.servers || []).forEach(function (s) { (s.tools || []).forEach(function (x) { has[s.server + "/" + x.name] = 1; }); });
       ST.canDraft = CFG.email === "gmail" && !!has[SRV.mail + "/create_draft"];
-      ST.canEvent = ST.calOn && !!has[SRV.cal + "/create_event"];
+      ST.canEvent = ST.calOn && !!(MSCAL ? has[SRV.ms + "/outlook_create_event"] : has[SRV.cal + "/create_event"]);
       ST.canRead = CFG.email === "gmail" && !!has[SRV.mail + "/get_thread"];
       ST.canSend = ST.canRead && !!has[SRV.mail + "/send_message"] && !!has[SRV.mail + "/forward"];
     }).catch(function () {}).then(function () {
@@ -264,6 +350,16 @@ function writeHandoff(textAt) {  // one handoff document, under a name not used 
   var d = new Date(), tries = 0;
   function attempt() {
     var s = stamp(d);
+    if (MS) {  // the upload itself refuses a name already there (CONFLICT): try the next minute
+      if (usedNames[s.name] && tries++ < 10) { d = new Date(d.getTime() + 60000); return attempt(); }
+      return msFolder(CFG.storage.handoff).then(function (u) {
+        var m = /^file:\/\/\/([^\/]+)\/(.+)$/.exec(u);
+        return call(SRV.ms, "sharepoint_upload_file", { driveId: m[1], parentItemId: m[2], filename: s.name + ".md", content: textAt(s.human) });
+      }).then(function (r) { usedNames[s.name] = 1; return r; }, function (e) {
+        if (!/CONFLICT/.test(String(e && (e.message || e.detail) || "")) || tries++ >= 10) throw e;
+        usedNames[s.name] = 1; d = new Date(d.getTime() + 60000); return attempt();
+      });
+    }
     return call(SRV.drive, "search_files", { query: "parentId = " + q(CFG.storage.handoff) + " and title = " + q(s.name),
       excludeContentSnippets: true, pageSize: 5 }, true).then(function (p) {
       if (((p.files || []).length || usedNames[s.name]) && tries++ < 10) { d = new Date(d.getTime() + 60000); return attempt(); }
@@ -278,7 +374,7 @@ function writeNote(kind, fields) { return writeHandoff(function (at) { return R.
 function answerProposal(pr, keep) {
   MEM.answered[pr.id] = keep ? "keep" : "drop"; save(); render(); use(keep ? "rule.keep" : "rule.dismiss");
   writeNote("lesson — " + (keep ? "keep " : "drop ") + pr.id, {}).then(function () { toast(t(keep ? "ruleKept" : "ruleDismissed")); })
-    .catch(function (e) { delete MEM.answered[pr.id]; save(); render(); toast(t("closeFailed", { e: errText(e, SRV.drive) })); });
+    .catch(function (e) { delete MEM.answered[pr.id]; save(); render(); toast(t("closeFailed", { e: errText(e, STORE) })); });
 }
 function writeClose(id, fromEarlier) {
   var c = MEM.closing[id]; if (!c || c.written || c.inflight || !mcp) return;
@@ -288,7 +384,7 @@ function writeClose(id, fromEarlier) {
       var ambiguous = e && (e.code === "server_unavailable" || e.code === "upstream_error" || e.code === "cancelled");
       if (ambiguous) { c.inflight = false; c.check = true; save(); }  // may exist: look before writing again
       else { delete MEM.closing[id]; save(); }
-      toast(t("closeFailed", { e: errText(e, SRV.drive) })); render();
+      toast(t("closeFailed", { e: errText(e, STORE) })); render();
     });
 }
 function writeDelegation(id) {  // the email went out: tell the radar, so the task waits on that person until the follow-up date
@@ -296,15 +392,18 @@ function writeDelegation(id) {  // the email went out: tell the radar, so the ta
   g.inflight = true; save();
   return writeHandoff(function (at) { return R.delegation(id, { to: g.to, followUp: g.due, link: g.link }, at); })
     .then(function () { g.written = true; g.inflight = false; save(); render(); })
-    .catch(function (e) { g.inflight = false; save(); render(); toast(t("dlgSaveFail", { e: errText(e, SRV.drive) })); });
+    .catch(function (e) { g.inflight = false; save(); render(); toast(t("dlgSaveFail", { e: errText(e, STORE) })); });
 }
 function resumeCloses() {
   Object.keys(MEM.dlg).forEach(function (id) { if (!MEM.dlg[id].written) writeDelegation(id); });  // a close that never reached the registry (page closed during undo, or an unclear failure)
   Object.keys(MEM.closing).forEach(function (id) {
     var c = MEM.closing[id]; if (c.written) return;
     if (!c.check && !c.inflight) { if (Date.now() - c.at > 6000) writeClose(id, true); return; }
-    call(SRV.drive, "search_files", { query: "parentId = " + q(CFG.storage.handoff) + " and fullText contains " + q("task: " + id) +
-      " and createdTime > " + q(new Date(c.at - 120000).toISOString().replace(/\.\d+Z$/, "Z")), excludeContentSnippets: true, pageSize: 5 }, true)
+    (MS ? filesIn(CFG.storage.handoff, "handoff", new Date(c.at - 180000), true).then(function (fs) {  // no full-text search: read the few new ones
+      return Promise.all(fs.map(function (f) { return readDoc(f.id, true).catch(function () { return ""; }); }))
+        .then(function (txts) { return { files: fs.filter(function (f, i) { return txts[i].indexOf("task: " + id) >= 0; }) }; });
+    }) : call(SRV.drive, "search_files", { query: "parentId = " + q(CFG.storage.handoff) + " and fullText contains " + q("task: " + id) +
+      " and createdTime > " + q(new Date(c.at - 120000).toISOString().replace(/\.\d+Z$/, "Z")), excludeContentSnippets: true, pageSize: 5 }, true))
       .then(function (p) { if ((p.files || []).length) { c.written = true; c.inflight = false; c.check = false; save(); render(); announceResumed(id); }
         else { c.inflight = false; c.check = false; save(); writeClose(id, true); } }).catch(function () {});
   });
@@ -497,7 +596,7 @@ function stateNotice() {
   if (ST.phase === "nomcp") return notice("calm", t("noMcpT"), t("noMcpP"));
   if (ST.phase === "ms") return notice("calm", t("msT"), t("msP"));
   if (ST.err.drive) { var c = ST.err.drive.code;
-    return notice("red", t("discT"), errText(ST.err.drive, SRV.drive), (c === "not_in_manifest" || c === "approval_required") ? allowBtn(SRV.drive) : null); }
+    return notice("red", t("discT"), errText(ST.err.drive, STORE), (c === "not_in_manifest" || c === "approval_required") ? allowBtn(STORE) : null); }
   var ep = earlierPending();
   if (ep.length && mcp) return notice("calm", t("pendingT"), ep.length === 1 && titleOf(ep[0]) ? t("pendingP", { title: titleOf(ep[0]) }) : t("pendingPn", { n: ep.length }));
   if (ST.paused) return notice("calm", t("pausedT"), t("pausedP"));
@@ -564,7 +663,7 @@ function calendar() {
   wrap.append(h("div", { class: "cal-h" }, h("h2", {}, h("a", { class: "calink", href: PROV.calUrl, target: "_blank", rel: "noopener", title: t("openCal", { c: PROV.cal }) }, t("calendar"), svg(ICON.ext))),
     calOk ? h("span", { class: "s", text: t("calSum", { m: ST.meetings.length, h: Math.max(0, Math.round((wh[1] - wh[0] - busy) / 30) / 2) }) }) : null));
   if (ST.phase === "loading") { wrap.append(h("div", { class: "skel", style: "height:" + ((END - START) * H) + "px;border-radius:8px" })); return wrap; }
-  if (!calOk) { wrap.append(h("div", { class: "empty", style: "border:1px dashed var(--line);border-radius:8px", text: !ST.calOn ? t("noCal") : ST.err.cal ? errText(ST.err.cal, SRV.cal) : t("noMcpT") })); return wrap; }
+  if (!calOk) { wrap.append(h("div", { class: "empty", style: "border:1px dashed var(--line);border-radius:8px", text: !ST.calOn ? t("noCal") : ST.err.cal ? errText(ST.err.cal, CAL) : t("noMcpT") })); return wrap; }
   // The radar's "Today" lines (`10:00 Title — context`) say which meetings matter and why: they lead, above the grid.
   var notes = ((ST.model && ST.model.today) || []).map(function (s) {
     var m = /^(\d{1,2}:\d{2})\s*(?:[–-]\s*\d{1,2}:\d{2}\s*)?(.*?)(?:\s+[—–]\s+(.*))?$/.exec(s);
@@ -1257,10 +1356,12 @@ function block(body, x, acts) {
   var add = h("button", { class: "bigbtn pri", type: "button", text: t("addCal"), onclick: function () {
     add.disabled = true; err.hidden = true;
     var d = addDays(today(), +day.value), a = mm(start.value || "14:00"), b = Math.min(a + +len.value, 1439);
-    mcp.callTool(SRV.cal, "create_event", { summary: x.title, startTime: d + "T" + hhmm(a) + ":00", endTime: d + "T" + hhmm(b) + ":00", timeZone: TZ,
-      availability: "AVAILABILITY_BUSY", notificationLevel: "NONE" }).then(function () {
+    (MSCAL ? mcp.callTool(SRV.ms, "outlook_create_event", { subject: x.title, start: { dateTime: d + "T" + hhmm(a) + ":00", timeZone: TZ },  // no attendees: nobody is invited
+      end: { dateTime: d + "T" + hhmm(b) + ":00", timeZone: TZ }, showAs: "busy" })
+    : mcp.callTool(SRV.cal, "create_event", { summary: x.title, startTime: d + "T" + hhmm(a) + ":00", endTime: d + "T" + hhmm(b) + ":00", timeZone: TZ,
+      availability: "AVAILABILITY_BUSY", notificationLevel: "NONE" })).then(function () {
       closeSheet(); use("block.add"); toast(t("added")); if (d === today()) loadCalendar(true).then(function () { ST.free = freeBlocks(); render(); });
-    }).catch(function (e) { use("error.calendar"); add.disabled = false; err.textContent = t("eventFail", { e: errText(e, SRV.cal) }); err.hidden = false; });
+    }).catch(function (e) { use("error.calendar"); add.disabled = false; err.textContent = t("eventFail", { e: errText(e, CAL) }); err.hidden = false; });
   } });
   var box = h("div", { class: "compose" }, h("div", { class: "hint", text: t("hintBlock") }),
     h("div", { class: "row3" }, h("label", {}, t("day"), day), h("label", {}, t("start"), start), h("label", {}, t("length"), len)), err,
@@ -1296,7 +1397,7 @@ function refresh() {
   if (busyR) return; busyR = true; use("refresh"); var b = document.getElementById("refresh"); b.disabled = true; toast(t("refreshing"));
   var before = ST.radar && ST.radar.title;
   load(true).then(function () { busyR = false; b.disabled = false;
-    if (ST.err.drive) toast(errText(ST.err.drive, SRV.drive));
+    if (ST.err.drive) toast(errText(ST.err.drive, STORE));
     else if (ST.radar && ST.radar.title === before) toast(stale() ? t("checkedStale", { w: dlong(radarDate()) }) : t("checked", { t: ST.model.at.slice(11, 16) }));
     else document.getElementById("toast").hidden = true;
   });

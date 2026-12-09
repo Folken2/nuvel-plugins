@@ -219,8 +219,7 @@ question: say it in one line, then share the link.
 
 > Te he preparado un panel con tus pendientes, tu día y lo que esperas de otros. La primera vez te pedirá permiso para leer tu carpeta de Drive.
 
-If the dashboard skill stops (Microsoft 365 storage, or no artifacts in this
-session), say its one sentence and carry on: setup is complete without it.
+If the dashboard skill stops (no artifacts in this session), say its one sentence and carry on: setup is complete without it.
 
 ## 8. Wrap-up
 
