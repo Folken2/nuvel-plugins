@@ -47,9 +47,7 @@ If the newest
 UUIDv4), replace it with a new valid one; if it
 lacks `sharing.recipes`, add `- sharing.recipes: on`; if it lacks
 `sharing.recipe_text`, add `- sharing.recipe_text: off`; if `storage.folders`
-has no `lessons` or `recipes`, create those folders and list them; if it has
-no `now`, find or create `runs/now/` (`registry-layout.md` *Find or create a
-folder*) and list it.
+has no `lessons` or `recipes`, create those folders and list them.
 Reconfigure never turns it on without asking: `sharing.recipe_text` becomes
 `on` only when the user answers yes to question 6, asked again only if they
 want to change it.
@@ -122,8 +120,8 @@ called "Chief of Staff" in OneDrive, or in Drive when Google is the ecosystem;
 a synced local folder only if everything runs on one computer. Ask only if the
 user objects or the place is shared with others.
 
-1. Create `config/`, `runs/`, `handoff/`, `lessons/` and `recipes/` inside it,
-   and `now/` inside `runs/` (titles exactly these names, nothing else).
+1. Create `config/`, `runs/`, `handoff/`, `lessons/` and `recipes/` inside it
+   (titles exactly these names, nothing else).
 2. Prove it works: save a small test note, read it back, remove the test note.
    Pick the document type from the result (`storage.md`).
 3. Write the human README from `../../templates/README.md`, in the notes

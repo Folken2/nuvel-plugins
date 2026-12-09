@@ -62,9 +62,8 @@ Known connector limits to plan around:
 - No in-place edits: never "update" a document; write a new one.
 - Search ordering is not guaranteed: always pick "newest" by the name
   (`YYYY-MM-DD HHMM …`), restricted with a `createdTime` window.
-- `parentId` filters match direct children only, and `runs/` has `now/`,
-  month and day folders: list `runs/now/` for the current radar, search the
-  rest of `runs/` with `'<runs id>' in ancestors` on Drive, and list folder by
+- `parentId` filters match direct children only, and `runs/` has month and
+  day folders: search `runs/` with `'<runs id>' in ancestors` on Drive, and list folder by
   folder on OneDrive (`registry-layout.md` *Finding "the newest"*).
 
 ## 2. Synced folder (when everything runs on one computer)

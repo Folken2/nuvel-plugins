@@ -39,13 +39,12 @@ Chief of Staff/
 ├── config/
 │   └── 2026-10-20 1935 config            # newest = configuration in force
 ├── runs/                                 # see *Where run documents go*
-│   ├── now/
-│   │   └── 2026-11-02 1007 radar         # the current radar, and only it
 │   ├── 2026-11/                          # one folder per month,
 │   │   └── 2026-11-02/                   # one folder per day inside it
 │   │       ├── 2026-11-02 0730 brief
-│   │       ├── 2026-11-02 0807 radar     # moved here when the 10:07 radar replaced it
+│   │       ├── 2026-11-02 0807 radar
 │   │       ├── 2026-11-02 0810 prepared T-42
+│   │       ├── 2026-11-02 1007 radar     # the greatest radar name = the current radar
 │   │       └── 2026-11-02 1100 prep acme-qbr
 │   └── 2026-10/                          # older registries: documents directly in the month folder
 │       └── 2026-10-20 1940 radar
@@ -76,23 +75,22 @@ replace or write a second file with the same name.
 
 ### Where run documents go
 
-Wherever a skill says "create `runs/<name>`", the document goes:
-
-- **a `radar`** in `runs/now/` (*The current radar*, below);
-- **every other kind** in its day folder, `runs/<YYYY-MM>/<YYYY-MM-DD>/<name>`,
-  both dates taken from the document's own name.
+Wherever a skill says "create `runs/<name>`", the document goes in its day
+folder, `runs/<YYYY-MM>/<YYYY-MM-DD>/<name>`, both dates taken from the
+document's own name. A `radar` too: the current radar is the newest one
+(*Finding "the newest"*), wherever it sits.
 
 **Unless** the newest `config` has a `dashboard` whose `dashboard.version` is
 older than 0.8.0: that page only reads documents directly in `runs/`, so
-`radar`, `brief` and `prepared` documents go flat in `runs/` (no `now/`, no
-day folder) until the `dashboard` skill republishes it and records a newer
+`radar`, `brief` and `prepared` documents go flat in `runs/` (no day
+folder) until the `dashboard` skill republishes it and records a newer
 version. No `dashboard` line → the folders above. Every other kind always
 goes in its day folder.
 
 #### Find or create a folder
 
-Month folders live in `runs/`, day folders in their month folder, `now` in
-`runs/`. For each one:
+Month folders live in `runs/`, day folders in their month folder. For each
+one:
 
 1. **Look** among the direct children of the parent for a folder whose title
    is exactly the name (Drive: `parentId = '<parent id>' and title contains
@@ -101,7 +99,7 @@ Month folders live in `runs/`, day folders in their month folder, `now` in
    path). Several exact matches (two runs raced) → use the oldest
    (`createdTime`, else the first listed) and leave the others.
 2. **None → create it**, inside the parent, with the bare name as the title:
-   `2026-11`, `2026-11-02`, `now`. Never quotes, never the query text (Drive:
+   `2026-11`, `2026-11-02`. Never quotes, never the query text (Drive:
    `create_file` with `title: 2026-11`, `contentMimeType:
    application/vnd.google-apps.folder`, `parentId: <parent id>`).
 3. **Check the returned title.** Not exactly the name (a stray quote or
@@ -109,30 +107,12 @@ Month folders live in `runs/`, day folders in their month folder, `now` in
    a run may trash) and create it again, once. Still wrong → write the
    document in the parent folder instead and note it in the journal.
 
-Then create the document in the folder. Never move older documents, except
-a radar out of `now/` (below). Registries made before 0.13 keep their
-documents directly in month folders, and before 0.8 directly in `runs/`;
-every read below still finds them. `config/`, `handoff/`, `lessons/` and
-`recipes/` stay flat.
-
-#### The current radar: `runs/now/`
-
-`runs/now/` holds the current radar and nothing else, so any reader finds the
-current state with one listing.
-
-1. The radar creates its new document in `runs/now/` (found or created as
-   above).
-2. Then it moves every other `radar` in `now/` into that radar's own day
-   folder (found or created as above; Drive: `update_file` with the radar's
-   `fileId` and the day folder as `parentId`; OneDrive: the connector's move,
-   if it has one; local: move the file).
-3. A move that fails or isn't offered is left alone, noted in the journal.
-   Readers take the greatest name in `now/`, so the answer stays right; the
-   next radar tries again.
-
-Create first, move second: `now/` is never empty between the two. Moving
-changes where a radar sits, never its text: the only write besides creating
-a document or folder.
+Then create the document in the folder. **Never move, rename or edit a
+document**, a radar included: a move is a write the scheduled runs can't make
+without an approval prompt, and nobody is there to answer it. Registries made
+before 0.13 keep their documents directly in month folders, before 0.8
+directly in `runs/`, and 0.13 kept radars in `runs/now/`; every read below
+still finds them. `config/`, `handoff/`, `lessons/` and `recipes/` stay flat.
 
 ### Formats by storage
 
@@ -159,9 +139,10 @@ Every skill locates it the same way, stopping at the first hit:
 3. **Ask the user** — only in an interactive session. In an unattended run,
    stop and report that the registry could not be found; never create one.
 
-Then resolve the subfolder IDs (`config`, `runs`, `now`, `handoff`, `lessons`,
+Then resolve the subfolder IDs (`config`, `runs`, `handoff`, `lessons`,
 `recipes`) — they are listed in the newest `config` under `storage.folders`.
-A config written before 0.13 has no `now`: find `runs/now/` by name.
+A `now` id there (0.13 registries) is only a place where older radars sit; the
+search below covers it.
 
 **Tested on a real tenant (2026-11)**: on Microsoft 365 use whatever the connector
 offers by function ("OneDrive search by name", "list folder children"); no
@@ -170,31 +151,21 @@ most dependable path.
 
 ## Finding "the newest"
 
-**The current radar, for every reader except the radar itself:** list
-`runs/now/` (Drive: `parentId = '<now id>' and title contains 'radar'`; the
-`now` ID is in `storage.folders`, else find the folder as above, without
-creating it) and take the greatest name. One small result instead of every
-radar of the last days. No `now/`, or no usable radar in it → search all of
-`runs/` as below.
-
-**The radar** finds the previous radar with the full search below, never
-`now/` alone: it builds on that document, so it must not miss one written
-elsewhere (by an older plugin version, or when `now/` couldn't be made). Its
-own new radar then goes back in `now/`, so a reader that took an older radar
-from `now/` is right again after the next run.
-
-**Anything else, or as the fallback:** list the folder restricted to a
+**Every reader, the radar included:** list the folder restricted to a
 recent window and take the greatest name, e.g.
 on Drive: `'<runs id>' in ancestors and title contains 'radar' and createdTime > '<now − 3 days, RFC 3339>'`.
-For `runs/` always use `'<runs id>' in ancestors` (it covers `now/`, every
-month and day folder, and older flat documents), never `parentId`; the other
-folders are flat, so `parentId` is fine there. A document created a moment
+For `runs/` always use `'<runs id>' in ancestors` (it covers every month
+and day folder, `now/` in 0.13 registries, and older flat documents), never
+`parentId`; the other folders are flat, so `parentId` is fine there. A document created a moment
 ago is found at once (tested 2026-11). On OneDrive / SharePoint and in local
 folders, **list the children** of the target folder; for `runs/`, list the
-greatest day folder of the greatest month folder, then the month folder
-itself, then the month before, then the documents directly in `runs/` (older
-registries), stopping at the first that has the kind. Keep the names that
-contain the kind (`radar`), and take the greatest name. Sort by name yourself; never by the order returned, by
+day folders newest first (the greatest day folder of the greatest month
+folder, then the day before, into the month before when needed), then the
+month folder itself, then the documents directly in `runs/` (older
+registries), stopping at the first that has the kind. For a `radar`, also
+list `runs/now/` if it exists (0.13 registries kept the current radar there)
+and compare it with what the day folders gave. Keep the names that contain
+the kind (`radar`), and take the greatest name. Sort by name yourself; never by the order returned, by
 modified time, or by a search ranking. On Microsoft 365, page until the list
 is exhausted when a window is not available.
 If nothing comes back, widen the window (14 days, then no limit). Never rely on
@@ -221,7 +192,7 @@ greatest name, and so on. Never use a stub's text as the current picture.
 - owner.working_hours: 09:00-19:00 Mon-Fri
 - storage.kind: google-drive
 - storage.root: <folder id or path>
-- storage.folders: config=<id>, runs=<id>, now=<id>, handoff=<id>, lessons=<id>, recipes=<id>
+- storage.folders: config=<id>, runs=<id>, handoff=<id>, lessons=<id>, recipes=<id>
 - quiet_hours: 20:00-08:00
 - notify: needs-you-now
 - telemetry: on
@@ -624,7 +595,7 @@ radar → the radar marks the handoff `done: task not found`.
 
 ## Searching history
 
-History is all of `runs/`, `now/` and the month and day folders included. To answer "what happened
+History is all of `runs/`, the month and day folders (and `now/` in 0.13 registries) included. To answer "what happened
 with X", search the runs folder's full text (Drive: `'<runs id>' in ancestors
 and fullText contains 'Acme'`; OneDrive / local: the connector's search or a
 recursive search under `runs/`)
