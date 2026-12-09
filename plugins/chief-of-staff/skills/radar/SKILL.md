@@ -158,7 +158,7 @@ what you found:
 - **Owner:** one bullet with `owner.name` from the config (the run contract's
   *Owner* rule).
 - **Journal:** window, counts per source, one bullet per relevant item tagged
-  `[project]` with its link, handoffs applied, `Errors:` (step 2.5). Nothing relevant →
+  `[project]` with its link, handoffs applied, `Errors:` (section 2, step 5). Nothing relevant →
   `Res nou que et necessiti.` (in `owner.language`).
 - **Decide:** unsolicited inbound that needs a yes/no from the user —
   cold proposals, partnership or marketplace offers, invitations, intros. One
