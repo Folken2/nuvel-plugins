@@ -4,6 +4,15 @@ All notable changes to the plugins in this repo. Versions are per plugin.
 
 ## chief-of-staff 0.13.3 - 2026-12-09
 
+### Added
+
+- **Deterministic email intake.** `scripts/normalize_mail.py` takes what the
+  email connector returned (Gmail or Outlook shape) and removes duplicates,
+  calendar invites and bulk mail, strips quoted history and groups threads, so
+  the radar only judges relevance. Bulk mail keeps every sender and subject so
+  a priority match is still seen; a VIP sender is never dropped. Where code
+  can't run, the radar does the same steps by hand.
+
 ### Changed
 
 - **Radar authority table.** The radar skill now states in one table what it
