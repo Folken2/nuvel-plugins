@@ -164,3 +164,23 @@ def test_bad_input_exits_1(tmp_path):
         assert out.returncode == 1 and out.stderr.startswith("error: ") and out.stdout == ""
     missing = subprocess.run([sys.executable, str(SCRIPT), "--in", str(tmp_path / "nope.json")], capture_output=True, text=True)
     assert missing.returncode == 1 and missing.stderr.startswith("error: ")
+
+
+def test_bulk_drops_keep_every_subject_for_priority_matching(tmp_path):
+    msgs = [gmail(id=f"n{i}", threadId=f"n{i}", rfc822MessageId=f"<n{i}@example.com>", **{"from": f"news{i}@example.com"},
+                  subject=f"Issue {i}", labels=["CATEGORY_PROMOTIONS"]) for i in range(12)]
+    out, data = run(tmp_path, msgs)
+    assert out.returncode == 0, out.stderr
+    bulk = next(e for e in data["dropped"] if e["reason"] == "bulk_label")
+    assert bulk["count"] == 12 and len(bulk["items"]) == 12  # every subject kept, not 5 examples
+    assert {x["subject"] for x in bulk["items"]} == {f"Issue {i}" for i in range(12)}
+
+
+def test_display_name_cannot_pose_as_a_vip(tmp_path):
+    spoof = gmail(id="s1", **{"from": '"boss@vip.example" <promo@ads.example>'}, labels=["CATEGORY_PROMOTIONS"])
+    out, data = run(tmp_path, [spoof], "--vip", "vip.example")
+    assert reasons(data) == {"bulk_label": 1}  # not treated as the VIP
+    assert data["dropped"][0]["items"][0]["sender"] == "promo@ads.example"
+    real = gmail(id="r1", **{"from": "Boss <boss@vip.example>"}, labels=["CATEGORY_PROMOTIONS"])
+    out, data = run(tmp_path, [real], "--vip", "vip.example")
+    assert data["threads"] and data["threads"][0]["messages"][0]["sender"] == "boss@vip.example"

@@ -97,7 +97,8 @@ the others:
    - If you can run code, write the messages the search returned to a JSON
      file and run `python3 ../../scripts/normalize_mail.py --in <file> --vip <VIP addresses or domains>`.
      It removes duplicates, calendar invites and bulk mail, strips quoted
-     history and groups threads: judge relevance from its output. Can't run
+     history and groups threads: judge relevance from its output, and
+     check the subjects under `dropped` against the priorities. Can't run
      code: do the same by hand.
    - Triage on sender, subject, snippet and category alone. Gmail: skip
      `category:promotions`, `category:social`; Outlook: read *Focused*; only skim

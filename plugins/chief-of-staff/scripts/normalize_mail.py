@@ -15,7 +15,9 @@ invites and responses, bulk mail marked by a Gmail promotions/social/updates
 label, a List-Unsubscribe header or Outlook's `other` classification, and
 no-reply senders only with --drop-noreply); strip quoted history from each
 message; group by thread; cap each message's text. Mail from a --vip sender
-(comma separated addresses or domains) is never dropped. Nothing is fetched.
+(comma separated addresses or domains) is never dropped. Bulk drops keep every
+item's sender and subject (up to 300) so a priority match is still seen; other
+reasons keep 5 examples. Nothing is fetched.
 
 Stdout: one JSON document, {"threads": [...newest first...], "dropped":
 [{"reason", "count", "items"}], "totals": {...}} (or the file given to --out).
@@ -37,6 +39,10 @@ from pathlib import Path
 
 MAX_CHARS = 1500
 EXAMPLES = 5  # dropped items listed per reason, so a wrong drop can be spotted
+# Bulk mail is skimmed, not discarded (sources.md: skip it unless it matches a
+# priority), so every bulk item keeps its sender and subject, up to SKIM_MAX.
+BULK = {"bulk_label", "list_unsubscribe", "outlook_other"}
+SKIM_MAX = 300
 
 ADDR_RE = re.compile(r"[\w.+'%-]+@[\w-]+(?:\.[\w-]+)+")
 PREFIX_RE = re.compile(r"^\s*((re|fw|fwd|rv|sv|vs|aw|wg|tr|enc|r)\s*(\[\d+\])?\s*:\s*)+", re.I)
@@ -87,7 +93,16 @@ def _addr(value) -> str:
             if value.get(key):
                 return _addr(value[key])
         return ""
-    found = ADDR_RE.search(str(value or ""))
+    return _one_addr(str(value or ""))
+
+
+def _one_addr(text: str) -> str:
+    """The real address of one mailbox. With 'Name <a@x>' only the angle-bracketed
+    part counts, so an address written in the display name can't pose as the sender."""
+    if "<" in text:
+        addr = email.utils.parseaddr(text)[1]
+        return addr.lower() if ADDR_RE.fullmatch(addr or "") else ""
+    found = ADDR_RE.search(text)
     return found.group(0).lower() if found else ""
 
 
@@ -98,8 +113,10 @@ def _addrs(value) -> list:
     out = []
     for item in items:
         if isinstance(item, str):
-            found = ADDR_RE.findall(item)
-            out.extend(a.lower() for a in found)
+            if "<" in item:
+                out.extend(a.lower() for _, a in email.utils.getaddresses([item]) if ADDR_RE.fullmatch(a or ""))
+            else:
+                out.extend(a.lower() for a in ADDR_RE.findall(item))
         else:
             a = _addr(item)
             if a:
@@ -283,7 +300,7 @@ def normalize(data, vips=(), drop_noreply=False, max_chars=MAX_CHARS) -> dict:
     def drop(reason, m):
         entry = dropped.setdefault(reason, {"reason": reason, "count": 0, "items": []})
         entry["count"] += 1
-        if len(entry["items"]) < EXAMPLES:
+        if len(entry["items"]) < (SKIM_MAX if reason in BULK else EXAMPLES):
             entry["items"].append({"id": m["id"] or m["message_id"], "sender": m["sender"], "subject": m["subject"][:120]})
 
     seen, threads = set(), {}
