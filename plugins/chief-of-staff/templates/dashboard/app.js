@@ -1581,11 +1581,9 @@ function msDraft(d, other) {  // a draft in the message's conversation (`other`)
   var body = textHtml(d.body);
   if (!d.replyToMessageId) return call(SRV.ms, "outlook_create_draft", Object.assign({ to: d.to, subject: d.subject, body: body, bodyType: "html" }, d.cc ? { cc: d.cc } : {})).then(msDone);
   return call(SRV.ms, "outlook_create_reply_draft", { messageId: d.replyToMessageId, body: body, bodyType: "html" }).then(msDone).then(function (p) {
-    var fix = {};  // Outlook fills in the recipient and subject: change only what the viewer changed
-    if (mine(other) || d.to[0].toLowerCase() !== other.sender.toLowerCase()) fix.to = d.to;
+    // Outlook addresses the draft itself, to the email's Reply-To, which the viewer never saw: always set who they approved
+    var fix = { to: d.to, cc: d.cc || [] };
     if (baseSubject(d.subject) !== baseSubject(other.subject)) fix.subject = d.subject;
-    if (d.cc) fix.cc = d.cc;
-    if (!Object.keys(fix).length) return p;
     if (!p.id) throw { code: "upstream_error", message: "the draft has no id" };
     return call(SRV.ms, "outlook_update_draft", Object.assign({ messageId: p.id }, fix)).then(function () { return p; }, function (e) {
       return call(SRV.ms, "outlook_delete_draft", { messageId: p.id }).catch(function () {}).then(function () { throw e; });  // none left to the wrong person

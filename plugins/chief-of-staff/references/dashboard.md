@@ -57,7 +57,7 @@ connector:
 | connector | tools | why |
 |---|---|---|
 | `Microsoft 365` | `read_resource`, `sharepoint_upload_file` | when `storage.kind` names OneDrive, SharePoint or Microsoft, in place of `Google Drive`: list folders and read the radar, brief, lessons and config; write close handoffs |
-| `Microsoft 365` | `read_resource`, `outlook_email_search`, `outlook_create_reply_draft`, `outlook_create_draft`, `outlook_update_draft`, `outlook_delete_draft`, `outlook_forward_mail`, `outlook_send_mail`, `outlook_send_draft`, `outlook_modify_labels` | only when the email source is Outlook: read threads, search the mailbox, suggest people; save a draft (and change its recipient or subject when the user did, or remove it if that fails); send the reply or *Delegate* email the user presses **Send** on; archive |
+| `Microsoft 365` | `read_resource`, `outlook_email_search`, `outlook_create_reply_draft`, `outlook_create_draft`, `outlook_update_draft`, `outlook_delete_draft`, `outlook_forward_mail`, `outlook_send_mail`, `outlook_send_draft`, `outlook_modify_labels` | only when the email source is Outlook: read threads, search the mailbox, suggest people; save a draft (always set to the recipients the user saw, since Outlook would use the email's Reply-To; removed if that fails); send the reply or *Delegate* email the user presses **Send** on; archive |
 | `Microsoft 365` | `outlook_calendar_search`, `outlook_create_event` | only when the calendar source is Outlook: today's meetings; add a busy block (no attendees) |
 
 Tested on a live account (2026-12-09). Search lags behind new uploads, so the

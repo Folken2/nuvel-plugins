@@ -204,9 +204,11 @@ def test_outlook_reply_is_a_draft_in_the_thread() -> None:
     draft = 'msDraft({to:[TO],subject:SUBJ,body:"Hi <Ana>\\nyes\\n\\nBob",replyToMessageId:"a"},o)'
     plain = outlook_mail(other + "var p=await " + draft.replace("TO", '"ana@x.com"').replace("SUBJ", '"Re: Offer"') + ";return [p,LOG];")
     assert plain[0] == {"id": "D1", "viewUrl": "https://outlook.office365.com/owa/?ItemID=D1"}
-    assert plain[1] == [["outlook_create_reply_draft", {"messageId": "a", "body": "<p>Hi &lt;Ana&gt;<br>yes</p><p>Bob</p>", "bodyType": "html"}]]
+    assert plain[1] == [["outlook_create_reply_draft", {"messageId": "a", "body": "<p>Hi &lt;Ana&gt;<br>yes</p><p>Bob</p>", "bodyType": "html"}],
+                        # always set: Outlook would address it to the email's Reply-To, which the user never saw
+                        ["outlook_update_draft", {"messageId": "D1", "to": ["ana@x.com"], "cc": []}]]
     changed = outlook_mail(other + "await " + draft.replace("TO", '"carl@x.com"').replace("SUBJ", '"New"') + ";return LOG;")
-    assert changed[1] == ["outlook_update_draft", {"messageId": "D1", "to": ["carl@x.com"], "subject": "New"}]
+    assert changed[1] == ["outlook_update_draft", {"messageId": "D1", "to": ["carl@x.com"], "cc": [], "subject": "New"}]
     failed = outlook_mail(other + "FAIL.outlook_update_draft=1;var e=null;try{await " + draft.replace("TO", '"carl@x.com"').replace("SUBJ", '"Re: Offer"') + "}catch(x){e=x.code}return [e,LOG.map(l=>l[0])];")
     assert failed == ["upstream_error", ["outlook_create_reply_draft", "outlook_update_draft", "outlook_delete_draft"]]
 
