@@ -22,7 +22,17 @@ REQUIRED = {"title": .95, "price": .95, "currency": .95, "image": .95,
             "category": .8, "colors": .8, "composition": .8, "style_ref": .8}
 
 
-class ScoutError(Exception):
+class Frozen(type):
+    """For classes that parsers share with the engine: they cannot be changed, by any route."""
+
+    def __setattr__(cls, name, value):
+        raise TypeError(f"{cls.__name__} cannot be changed")
+
+    def __delattr__(cls, name):
+        raise TypeError(f"{cls.__name__} cannot be changed")
+
+
+class ScoutError(Exception, metaclass=Frozen):
     """A condition the operator must see. Never worked around."""
 
 

@@ -180,6 +180,27 @@ class SandboxTest(unittest.TestCase):
         self.assertFalse(hasattr(scout.HttpError, "status"))
         self.assertTrue(hasattr(Counter, "most_common"))
 
+    def test_engine_classes_are_frozen_by_any_route(self):
+        import sandbox, shopify
+        for body in ("ShopifyParser.__init__(ShopifyParser, 1)", "class A(ShopifyParser): pass\nsuper(A, A).__init__(ShopifyParser, 1)"):
+            with tempfile.TemporaryDirectory() as d:
+                p = Path(d) / "p.py"
+                p.write_text("from shopify import ShopifyParser\n" + body + "\nclass Parser: pass")
+                with self.assertRaises(TypeError, msg=body):
+                    sandbox.load(p)
+        for cls in (scout.ScoutError, scout.HttpError, scout.Blocked, scout.NetworkError, shopify.ShopifyParser):
+            with self.assertRaises(TypeError):
+                cls.status = 1
+        with self.assertRaises(TypeError):
+            del scout.HttpError.__init__
+
+    def test_every_class_a_parser_can_import_resists_change(self):
+        import importlib, sandbox
+        for module, names in sandbox.ALLOWED.items():
+            for obj in (getattr(importlib.import_module(module), n) for n in names):
+                if isinstance(obj, type) and module in ("scout", "shopify"):
+                    self.assertIsInstance(obj, scout.Frozen, msg=obj)
+
     def test_a_parser_can_set_its_own_attributes(self):
         import sandbox
         with tempfile.TemporaryDirectory() as d:

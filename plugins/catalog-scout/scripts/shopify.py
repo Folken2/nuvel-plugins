@@ -4,10 +4,10 @@ from __future__ import annotations
 import html, json, re
 from urllib.parse import urljoin, urlsplit
 
-from scout import ScoutError, visible_lines
+from scout import Frozen, ScoutError, visible_lines
 
 
-class ShopifyParser:
+class ShopifyParser(metaclass=Frozen):
     MAX_PAGES = 500
 
     def __init__(self, fetch):
