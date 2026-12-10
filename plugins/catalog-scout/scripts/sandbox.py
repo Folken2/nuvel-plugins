@@ -6,6 +6,7 @@ text and call `fetch`; anything else is refused before it runs. This does not st
 from __future__ import annotations
 
 import ast, builtins, importlib
+from types import SimpleNamespace
 
 # Names, never whole modules: `re` alone would expose `re.enum.sys.modules`.
 ALLOWED = {
@@ -60,6 +61,8 @@ def check(source, name):
             a = node.attr
             if (a.startswith("__") and a != "__init__") or a.startswith(FRAME_ATTRS) or a in ("format", "format_map", "mro"):
                 bad(node, f".{a} is not allowed" + ("; use an f-string" if a.startswith("format") else ""))
+            if not isinstance(node.ctx, ast.Load) and (a.startswith("__") or not (isinstance(node.value, ast.Name) and node.value.id == "self")):
+                bad(node, f"setting .{a} is not allowed; only attributes of self can be set")
             if isinstance(node.value, ast.Name) and node.value.id in modules:
                 bases.add(id(node.value))
                 if a not in ALLOWED.get(modules[node.value.id], ()):
@@ -81,7 +84,8 @@ def _import(name, globals=None, locals=None, fromlist=(), level=0):
     mod = importlib.import_module(name)
     if fromlist and not set(fromlist) <= ALLOWED[name]:
         raise ImportError(f"from {name} import {fromlist} is not allowed")
-    return mod
+    # A copy: what a parser receives is never the module the engine itself uses.
+    return SimpleNamespace(**{n: getattr(mod, n) for n in ALLOWED[name]})
 
 
 def load(path):

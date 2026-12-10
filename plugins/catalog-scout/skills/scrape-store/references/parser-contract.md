@@ -2,7 +2,7 @@
 
 A parser is one file, `scout-data/parsers/<site>.py`, with a class `Parser(fetch)`. Use only `self.fetch.get(url)`, which returns text, or `self.fetch.resolve(url)`, which returns `(text, final_url)`.
 
-The engine refuses a parser that tries anything else. Allowed imports, at the top of the file: `re`, `json`, `html`, `math`, names from `urllib.parse`, `collections`, `datetime` and `itertools`, plus `from shopify import ShopifyParser` and `from scout import visible_lines, fibres, ScoutError, HttpError`. No `open`, `getattr`, `.format()` (use f-strings), `match` statements or double-underscore attributes other than `__init__`. A refusal names the line; rewrite that line rather than looking for a way around it.
+The engine refuses a parser that tries anything else. Allowed imports, at the top of the file: `re`, `json`, `html`, `math`, names from `urllib.parse`, `collections`, `datetime` and `itertools`, plus `from shopify import ShopifyParser` and `from scout import visible_lines, fibres, ScoutError, HttpError`. No `open`, `getattr`, `.format()` (use f-strings), `match` statements, assignments to attributes of anything but `self`, or double-underscore attributes other than `__init__`. A refusal names the line; rewrite that line rather than looking for a way around it.
 
 | Method | Returns |
 |---|---|

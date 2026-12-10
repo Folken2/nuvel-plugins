@@ -150,10 +150,33 @@ class SandboxTest(unittest.TestCase):
             "import re\nre.enum.sys.modules['os']", "import re\nx = re", "from re import enum", "import json as j\nj.codecs.open('x')",
             "class A:\n    import re\nA.re.enum", "().__class__.__base__.__subclasses__()", "'{0.__class__}'.format(1)", "str.format_map",
             "def g(): yield\ng().gi_frame.f_back", "__builtins__", "open('x')", "eval('1')", "getattr(1, 'x')", "__import__('os')",
-            "type(1).mro()", "def f(self):\n    import os", "def f(x): return x.fetch.get.__closure__"):
+            "type(1).mro()", "def f(self):\n    import os", "def f(x): return x.fetch.get.__closure__",
+            "import re\nre.match = lambda *a: None", "import re\ndel re.match", "import re\nfor re.match in [1]: pass",
+            "import re\nre.match += 1", "from scout import HttpError\nHttpError.status = 1",
+            "from scout import HttpError\ndef f(self): self.__init__ = 1"):
             self.refused(code + "\nclass Parser: pass")
         if sys.version_info >= (3, 10):
             self.refused("match 1:\n    case int(real=x): pass\nclass Parser: pass")
+
+    def test_a_parser_never_holds_the_engines_modules(self):
+        import re, sandbox
+        self.assertIsNot(sandbox._import("re"), re)
+        self.assertFalse(hasattr(sandbox._import("re"), "enum"))
+
+    def test_photos_the_page_will_not_decode(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("needs Pillow")
+        import page
+        with tempfile.TemporaryDirectory() as d:
+            for name, size, fmt, ok in (("a", (9, 9), "JPEG", True), ("b", (9, 9), "TIFF", False), ("c", (9000, 5000), "PNG", False), ("d", (20000, 20000), "PNG", False)):
+                Image.new("1" if fmt == "PNG" else "RGB", size).save(Path(d) / name, fmt)
+                if ok:
+                    page._open(Path(d) / name).close()
+                else:
+                    with self.assertRaises(OSError, msg=name):
+                        page._open(Path(d) / name)
 
     def test_parser_cannot_reach_or_alter_the_fetcher(self):
         import sandbox

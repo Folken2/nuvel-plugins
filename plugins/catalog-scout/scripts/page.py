@@ -12,6 +12,20 @@ from urllib.parse import urlsplit
 import scout
 
 COLS, ROWS, W, H = 5, 6, 360, 480
+PHOTO_FORMATS, MAX_PIXELS = ("JPEG", "PNG", "WEBP", "GIF"), 40_000_000
+
+
+def _open(path):
+    """Opens a downloaded photo. Stores control these files, so rare formats and huge images are refused."""
+    from PIL import Image
+    try:
+        im = Image.open(path, formats=PHOTO_FORMATS)
+    except Image.DecompressionBombError as e:
+        raise OSError(str(e))
+    if im.width * im.height > MAX_PIXELS:
+        im.close()
+        raise OSError(f"photo too large: {im.width}x{im.height}")
+    return im
 
 
 def _photo(fetch, url, page_url, cache, width=480):
@@ -111,7 +125,7 @@ def build(db, workdir, own, rival, mapping, findings, brand, lang, log=print):
                 sheet.save(out / f"sheet-{index}.webp", quality=74)
             sheet, index = Image.new("RGB", (COLS * W, ROWS * H), "#f4f4f3"), index + 1
         try:
-            with Image.open(p["photo"]) as im:
+            with _open(p["photo"]) as im:
                 rgba = im.convert("RGBA")
                 flat = Image.new("RGB", rgba.size, "#f4f4f3")
                 flat.paste(rgba, mask=rgba.getchannel("A"))
@@ -126,7 +140,7 @@ def build(db, workdir, own, rival, mapping, findings, brand, lang, log=print):
             src = b.pop("src", None)
             if src:
                 try:
-                    with Image.open(src) as im:
+                    with _open(src) as im:
                         im = im.convert("RGB")
                         im.thumbnail((1000, 1000))
                         b["img"] = f"banner-{s}-{n}.webp"
