@@ -9,7 +9,7 @@
   "use strict";
 
   var SECTIONS = ["Owner", "Journal", "Needs you now", "Decide", "Today", "Open loops", "I owe",
-    "Waiting on", "Closed", "Moving", "Watching", "Handoff", "Cursors", "Trace",
+    "Waiting on", "Closed", "Moving", "Watching", "Handoff", "Cursors", "Trace",  // Trace: radars made before 0.16
     "Your day", "Due or overdue", "Free blocks"];  // the last three are brief sections
   var TASK_RE = /^T-([1-9]\d*)\s+—\s+(.*)$/;
   var LINK_RE = /<?(https?:\/\/[^\s<>]+)>?/;

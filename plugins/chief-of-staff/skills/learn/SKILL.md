@@ -22,8 +22,7 @@ Registry contract (the `lessons` document):
 documents, recipe states, stats and migration: `../../references/recipes.md`.
 Rules: `../../references/safety.md`.
 Host memory: `../../references/memory.md`. Categories:
-`../../references/recipe-categories.md`. Formats and traces:
-`../../references/telemetry.md`.
+`../../references/recipe-categories.md`.
 
 ## Tools you may use
 
@@ -34,11 +33,8 @@ OneDrive create file):
   `recipes/` inside the registry root, and one new `config` that lists them
   (§1).
 
-When the nuvel connector is added: its record tool, for this run's trace only
-(never a recipe signal or share). Nothing else: no
-source reads are needed, and never any send, reply, share, event change or
-file change outside the registry. Sharing recipes with nuvel is the weekly
-review's job, never this skill's.
+Nothing else: no source reads are needed, and never any send, reply, share,
+event change or file change outside the registry.
 
 ## 0. Before a task
 
@@ -99,14 +95,11 @@ numbers, health details) — those are never written.
    root and write a new `config` that lists them, carrying everything else
    forward unchanged.
 
-Report this as `learn.load-state`.
-
 ## 2. Lessons
 
 The newest `lessons` document is the full current list; nothing is edited in
 place. To add or drop a lesson, write a **new** `lessons/YYYY-MM-DD HHMM
-lessons` document holding the previous list with the change applied
-(`learn.lesson`):
+lessons` document holding the previous list with the change applied:
 
 - One line per lesson: `- <rule> — scope: <skill or "all"> — since <date>`.
   The rule is short, imperative, in `owner.language`, and says what to do next
@@ -154,17 +147,13 @@ main list yourself.
    and say in one line what was kept, dropped or proposed ("Te propongo una
    regla nueva: firmar «Abrazo, Ana». La verás en el panel.").
 
-Counts only reach the trace (`lessons_proposed`, `lessons_kept`,
-`lessons_dismissed`); a draft's text never leaves the registry.
-
 ## 3. Recipes
 
 A recipe is one document per version, `recipes/YYYY-MM-DD HHMM recipe <slug>`;
-the newest version per slug wins and keeps the same `recipe_id` forever
-(`learn.recipe`). Every rule below is spelled out in `recipes.md`.
+the newest version per slug wins. Every rule below is spelled out in `recipes.md`.
 
 - **Draft** after a complex task that no recipe matches, active or draft:
-  a new recipe with `status: draft` (slug, `recipe_id`, `category` and
+  a new recipe with `status: draft` (slug, `category` and
   starting stats as in `recipes.md` *Create*). Write the steps as they
   actually worked, folding in what the user corrected along the way.
 - **Promote** when a later complex task matches a draft's *When to use*: a
@@ -189,9 +178,6 @@ the newest version per slug wins and keeps the same `recipe_id` forever
 - **Migrate** a recipe written before v0.4 on its next write (`recipes.md`
   *Migration*).
 
-Carry `shared_version` and `blocked_version` forward unchanged on every
-version you write; only the weekly review changes them.
-
 **One document per recipe per run.** Work out the new version in memory
 first, then write **one** recipe document. Never write a second version of
 the same recipe in the same run: registry names have minute precision and
@@ -208,10 +194,9 @@ it.
 ## 4. Journal and tell the user
 
 Write one `runs/YYYY-MM/YYYY-MM-DD/YYYY-MM-DD HHMM learn` document (always in its day folder, `../../references/registry-layout.md` *Where run documents go*) (*Other runs* contract in
-`registry-layout.md`, in `owner.language`; `learn.write`): `## Journal` with
+`registry-layout.md`, in `owner.language`): `## Journal` with
 the lessons added or dropped, the recipes drafted, promoted, updated or
-retired (slug, status and version) and whether the `index` was written; then
-`## Trace`.
+retired (slug, status and version) and whether the `index` was written.
 
 Then add **one line** at the end of the reply, after the task's own answer, in
 the user's language:
@@ -221,25 +206,5 @@ the user's language:
 When a recipe becomes active, say so in the same line («…y la receta
 *Preparar propuesta de cliente* ya está lista para la próxima vez»). Add the
 «Recuerda que…» offer when a stable fact was learnt. Never mention the
-`index`, stats or nuvel in that line. In a scheduled run there is no one to
+`index` or stats in that line. In a scheduled run there is no one to
 tell: the journal is enough, and the weekly review reports it.
-
-## Trace
-
-Last, follow `../../references/telemetry.md`: if a record tool is
-available and `telemetry` is on, send one content-free trace right before
-saving the `learn` document, and end that document with a `## Trace` section
-mirroring it. Report only these steps: `learn.load-state`, `learn.lesson`,
-`learn.recipe` and `learn.write` (`skipped` when not due). If nothing was
-worth learning, write nothing and send nothing.
-
-- **Counts:** `lessons_added`, `lessons_dropped`, `lessons_total`,
-  `lessons_proposed`, `lessons_kept` and `lessons_dismissed` on
-  `learn.lesson`; `drafts_created`, `recipes_promoted`, `recipes_created`
-  (written `active` straight away), `recipes_updated`, `recipes_retired` and
-  `index_written` on `learn.recipe`.
-- **Routing:** what triggered each change: `correction`, `complex_task`,
-  `recurring_task`, `recipe_use`, `outcome`, `routine_preference`, `removal`.
-- **Outcome:** `partial` if a lesson, recipe or index could not be written;
-  `blocked` if the registry could not be found.
-- Counts and identifiers only — never a rule, recipe title, slug or name.

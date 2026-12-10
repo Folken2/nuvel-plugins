@@ -34,10 +34,10 @@ MD_ESCAPE_RE = check_task_ids.MD_ESCAPE_RE
 HEADER_RE = re.compile(
     r"^#\s*Radar · (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) · (scheduled|interactive) · [^—]+? — (ok|partial|error)\s*$"
 )
-# In this order. Owner is optional (no name in config); Trace is always last.
+# In this order. Owner is optional (no name in config); Trace only in radars made before 0.16.
 SECTIONS = ["Owner", "Journal", "Needs you now", "Decide", "Today", "Open loops", "I owe", "Waiting on",
             "Closed", "Moving", "Watching", "Handoff", "Cursors", "Trace"]
-OPTIONAL = {"Owner"}
+OPTIONAL = {"Owner", "Trace"}
 HEADING_RE = re.compile(r"^\s*(#{2,3})\s*([A-Za-z][A-Za-z ]*?)\s*(\(.*\))?\s*$")
 BULLET_RE = re.compile(r"^\s*[-*•]\s+(.*)$")
 DUE_RE = re.compile(r"\bdue\b\s*(\S*)")
@@ -185,7 +185,7 @@ def check(previous: str | None, new: str, config: str | None = None) -> tuple[li
         except ValueError:
             errors.append(f"header date/time is not real: {m.group(1)} {m.group(2)}")
 
-    # Sections: present, in order, Trace last
+    # Sections: present, in order
     order, body = sections(text)
     missing = [s for s in SECTIONS if s not in order and s not in OPTIONAL]
     if missing:
@@ -197,8 +197,6 @@ def check(previous: str | None, new: str, config: str | None = None) -> tuple[li
         errors.append("sections out of order: " + " > ".join(dedup))
     if len(actual) != len(dedup):
         errors.append("a section heading appears twice")
-    if order and order[-1] != "Trace":
-        errors.append("## Trace must be the last section")
 
     # Needs you now: at most 5
     needs = items(body.get("Needs you now", []))
@@ -256,11 +254,6 @@ def check(previous: str | None, new: str, config: str | None = None) -> tuple[li
         warnings.append(f"the radar is {len(lines)} lines (keep it under ~{limit}: summarise, drop stale items)")
     for link in re.findall(r"<?(http://[^\s>]+)", text):
         warnings.append(f"plain http link: {link[:60]}")
-
-    # Trace
-    trace = body.get("Trace", [])
-    if not any(t.startswith(("outcome:", "not sent")) for t in trace):
-        errors.append("## Trace must say 'outcome: …' or 'not sent: <reason>'")
 
     # Human in the loop: the radar never closes a task on evidence, only the user does
     prev_tasks = check_task_ids.parse(previous, "previous").tasks if previous is not None else {}

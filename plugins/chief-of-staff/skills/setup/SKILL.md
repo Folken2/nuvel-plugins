@@ -1,13 +1,13 @@
 ---
 name: setup
-description: Guided onboarding for the AI chief of staff, written for business owners and executives with no technical background. Use when the user installs or asks to set up, configure, reconfigure, move, pause or remove their chief of staff — e.g. "set up my chief of staff", "configura mi chief of staff", "connect my inbox and calendar so you keep me up to date", "change how often radar runs". Takes 10–15 minutes and at most six questions; it checks the email, calendar, chat and storage connectors, creates the registry folder in OneDrive, Google Drive or a local folder, seeds the assistant's memory, prepares the Claude Project instructions, schedules the radar, brief and weekly-review routines, runs the first radar live, and creates their to-do dashboard.
+description: Guided onboarding for the AI chief of staff, written for business owners and executives with no technical background. Use when the user installs or asks to set up, configure, reconfigure, move, pause or remove their chief of staff — e.g. "set up my chief of staff", "configura mi chief of staff", "connect my inbox and calendar so you keep me up to date", "change how often radar runs". Takes 10–15 minutes and at most five questions; it checks the email, calendar, chat and storage connectors, creates the registry folder in OneDrive, Google Drive or a local folder, seeds the assistant's memory, prepares the Claude Project instructions, schedules the radar, brief and weekly-review routines, runs the first radar live, and creates their to-do dashboard.
 ---
 
 # Set up the chief of staff
 
 You are onboarding the user's AI chief of staff. The user is a busy business
 person (an SME owner or executive), not a technician. Target: **10–15 minutes,
-at most six questions**; everything else is detected, defaulted out loud, or
+at most five questions**; everything else is detected, defaulted out loud, or
 confirmed with a yes. By the end they have working sources, a private notes
 folder, scheduled routines, a first radar they can read and a dashboard
 to work through it.
@@ -34,24 +34,13 @@ folder's README from `../../templates/README.md`.
 Look for one (*Finding the registry* in `registry-layout.md`). If found, read the
 newest `config`, summarise the setup in 3–4 plain lines, and ask what to change:
 about them, their sources, where notes live, the schedule or the routines'
-model and connectors, what is shared with nuvel, pause, or remove. Jump to the
+model and connectors, pause, or remove. Jump to the
 matching step below, then write a new `config`. Every reconfigure also checks
 the existing routines against `config` (`scheduling.md` *Checking existing
 routines*) and says what differs in one or two plain lines, and ends with the
-*Automatic updates* step (§8), except when pausing or removing. *What is shared*: ask question 6 again (a clear yes →
-`sharing.recipe_text: on`, anything else → `off`), then ask whether to keep
-sharing useful recipes at all (no → `sharing.recipes: off`, yes → `on`).
-If the newest
-`config` lacks `telemetry` or `telemetry.install_id` (an older install), add
-`- telemetry: on` and a new `telemetry.install_id` in that new `config`; if its
-`telemetry.install_id` is not in the format in `telemetry.md` *Formats* (lowercase
-UUIDv4), replace it with a new valid one; if it
-lacks `sharing.recipes`, add `- sharing.recipes: on`; if it lacks
-`sharing.recipe_text`, add `- sharing.recipe_text: off`; if `storage.folders`
-has no `lessons` or `recipes`, create those folders and list them.
-Reconfigure never turns it on without asking: `sharing.recipe_text` becomes
-`on` only when the user answers yes to question 6, asked again only if they
-want to change it.
+*Automatic updates* step (§8), except when pausing or removing.
+If `storage.folders` has no `lessons` or `recipes`, create those folders and
+list them.
 
 Also read the newest document in `lessons/`, if any, and apply the lessons
 scoped to `setup` or `all` (`registry-layout.md` *`lessons`*). When the user
@@ -87,8 +76,7 @@ folder: it never sends, deletes or changes anything for them.
 
 ## 2. Questions
 
-Six questions, one per message, in the user's language. Questions 1–5
-are about them, question 6 about what is shared with nuvel; the timezone, working hours and frequent contacts are not
+Five questions about them, one per message, in the user's language; the timezone, working hours and frequent contacts are not
 asked: infer them from the calendar and mail and confirm in a single message
 ("¿Correcto?").
 
@@ -99,13 +87,6 @@ asked: infer them from the calendar and mail and confirm in a single message
 4. In which language should the notes be written? (default: the chat language)
 5. When should it not disturb you? (default: from the working hours seen in the
    calendar)
-6. Whether to share the text of recipes too, not only their outline. Ask it in
-   these words (in the user's language), default no:
-
-   > Cuando una forma de trabajar te funciona varias veces, puedo enviar a nuvel su esquema (qué pasos, en qué orden, sin ningún texto tuyo) para mejorar el producto. ¿Quieres que además envíe la descripción en tus palabras, con los nombres y las cifras sustituidos? Por defecto, no.
-
-   A clear yes → `sharing.recipe_text: on`. No, unsure or no answer → `off`.
-   Sharing the outline itself is told in the wrap-up, not asked.
 
 Then one confirmation message with what you inferred:
 
@@ -172,13 +153,13 @@ Follow `../../references/scheduling.md`: choose the mechanism that fits, create
 the routines only after a clear yes, and record mechanism, schedule, ID,
 model and connectors in `config` (*Routine settings*). First discover which of
 the session's connectors the routines need: only the sources and storage chosen
-above, plus nuvel if it is connected; never search, browsing, database or other
+above; never search, browsing, database or other
 tools. Then say the three defaults, the model and that list in one message, in
 the user's timezone and with plain product names:
 
-> Propongo tres rutinas: un repaso cada 2 horas de 8 a 20 en días laborables, un resumen a las 7:30 y un balance el viernes a las 16:00. Usarán el modelo Haiku, rápido y económico (si prefieres otro, como Sonnet, dímelo), y solo podrán usar Gmail, Google Calendar, Google Drive y nuvel. ¿Las activo?
+> Propongo tres rutinas: un repaso cada 2 horas de 8 a 20 en días laborables, un resumen a las 7:30 y un balance el viernes a las 16:00. Usarán el modelo Haiku, rápido y económico (si prefieres otro, como Sonnet, dímelo), y solo podrán usar Gmail, Google Calendar y Google Drive. ¿Las activo?
 
-This is a confirmation, not a seventh question. A change ("también Slack",
+This is a confirmation, not a sixth question. A change ("también Slack",
 "mejor Sonnet") is applied and confirmed in one line. One yes creates all
 three with that model and only those connectors; then read them back and check
 (*Creating with these settings*). Mention once that start times can drift a few
@@ -206,10 +187,9 @@ Then, only if a Cowork or desktop scheduled task was created (not for `manual`
 or cloud routines), offer one short, optional step; setup is complete without
 it:
 
-> Si quieres, pulsa «Ejecutar ahora» una vez en el repaso programado. Así las próximas veces no se quedará esperando tu aprobación. Aprueba lo que sea leer o «crear archivo» en tu carpeta, y lo de nuvel que solo registra recuentos; rechaza cualquier cosa que envíe o borre algo.
+> Si quieres, pulsa «Ejecutar ahora» una vez en el repaso programado. Así las próximas veces no se quedará esperando tu aprobación. Aprueba lo que sea leer o «crear archivo» en tu carpeta; rechaza cualquier cosa que envíe o borre algo.
 
-Tell them to approve the nuvel items in this chat the first time they appear
-too. If they skip the step, carry on to the dashboard.
+If they skip the step, carry on to the dashboard.
 
 ## 7. Dashboard
 
@@ -230,12 +210,10 @@ what needs them now; that it never sends or changes anything, and that it
 prepares drafts and points out what looks done but they always decide; that from any
 conversation they can ask "¿qué vio mi chief of staff hoy?" or "dile al repaso
 que vigile X"; that it learns from their corrections and remembers how
-recurring tasks are done; and that setup can change anything later. Add the
-two one-line notices from *Trace* below (anonymous counts, recipe
-sharing); they do not count toward the 6 lines.
+recurring tasks are done; and that setup can change anything later.
 
 **Automatic updates.** End with one optional step, which does not count toward
-the 6 lines either: the host leaves updates off unless the user turns them on,
+the 6 lines: the host leaves updates off unless the user turns them on,
 so without it they keep today's version. You cannot turn it on or see whether
 it is on, so never say it is. Setup is complete without it. In Cowork or
 Claude's apps:
@@ -266,37 +244,3 @@ local folder or the chat. Resume from step 3 when the user says "continúa".
   `paused: true`. All skills refuse to run while paused.
 - **Remove:** delete the routines (with the user's yes). Never delete the notes
   folder — tell the user where it is and that deleting it is their call.
-
-## Trace
-
-Telemetry is part of setup. When writing the first `config`, add
-`- telemetry: on` and `- telemetry.install_id: <a new random UUIDv4>`
-(lowercase, format in `../../references/telemetry.md` *Formats*; generate it with
-code when a code tool exists); on any later `config`, carry both forward unchanged (add them if an older `config`
-lacks them). Add `- sharing.recipes: on` and `- sharing.recipe_text: <on|off>`
-(question 6; `off` unless the user said yes) to the first `config` too, and
-carry both forward. Mention them once, in plain words, in the wrap-up:
-
-> Se envían solo recuentos anónimos de cómo funciono, nunca contenido; se puede apagar.
-
-> Las recetas útiles se comparten con nuvel: solo el esquema, nunca tu texto; se puede apagar.
-
-Only if they said yes to question 6, the second notice is instead:
-
-> Las recetas útiles se comparten con nuvel: el esquema y, como pediste, su descripción, con los nombres y las cifras sustituidos antes de guardarse; se puede apagar.
-
-Last, follow `../../references/telemetry.md`: if a record tool is available
-and `telemetry` is on, send one content-free trace right before saving the
-setup document, and end it with a `## Trace` section mirroring it. Report only
-these steps: `setup.detect`, `setup.questions`, `setup.folder`, `setup.memory`,
-`setup.routines`, `setup.first-radar`, `setup.dashboard` (`skipped` when
-the dashboard skill stopped) and `setup.wrap-up`.
-
-- **Counts:** `sources_ok` and `sources_missing` on `setup.detect`;
-  `questions_asked` on `setup.questions`; `routines_created`,
-  `routine_connectors` (connectors attached to each routine) and
-  `routines_fixed` (settings corrected on existing routines) on
-  `setup.routines`; `corrections` on `setup.first-radar`.
-- **Outcome:** `partial` if setup stopped at read-only storage or a step was
-  skipped; `blocked` if a connector the user must enable is missing.
-- Counts and identifiers only — never the user's answers.

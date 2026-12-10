@@ -57,7 +57,3 @@
   - email: 2026-11-17T10:59:00+01:00 — ok
   - seen: 18c2f, 18c30
   - next_task: T-17
-
-## Trace
-
-  - not sent: no connector

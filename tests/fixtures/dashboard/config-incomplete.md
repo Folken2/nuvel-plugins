@@ -11,7 +11,6 @@
 - storage.root: 1RootFolderExample000000000
 - quiet_hours: 20:00-08:00
 - notify: needs-you-now
-- telemetry: on
 
 ## Priorities
 1. Close the Acme renewal </script><script>alert(1)</script>

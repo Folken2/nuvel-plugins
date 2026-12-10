@@ -81,18 +81,3 @@ the radar keeps its task ID at the start (`- T-42 — …`) so the user can repl
 with it; meetings and free blocks have none. When the radar is in format 2
 (typed task blocks, `- format: 2` in *Cursors*), write each item from its
 fields: the title, then `matters` in a few words, and `due` when it has one.
-
-## Trace
-
-Last, follow `../../references/telemetry.md`: if a record tool is available
-and `telemetry` is on, send one content-free trace right before saving the
-brief, and end the document with a `## Trace` section mirroring it. Report only
-these steps: `brief.load-state`, `brief.refresh-radar` (`skipped` when the
-newest radar was fresh), `brief.read-calendar` and `brief.write`.
-
-- **Counts:** `meetings` on `brief.read-calendar`; `needs_you_now`,
-  `due_or_overdue`, `waiting_on`, `free_blocks` and `conflicts` on
-  `brief.write`.
-- **Outcome:** `partial` if the calendar could not be read; `blocked` if the
-  registry could not be found.
-- Counts and identifiers only — never a meeting title, name or link.

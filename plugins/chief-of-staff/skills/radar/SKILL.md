@@ -243,8 +243,7 @@ copied code or number) and run it again, at most twice. Still failing → save
 anyway, with `Radar check: failed — <errors>` in the journal, and the run is
 `partial`. A `warning:` means look again (a new task with the same link as
 an old one: merge it if it is the same task; a very long line: summarise
-it). Then write `Radar check: ok` in the journal and use its `tasks_new` and
-`tasks_closed` for the trace. Can't run code → skip the check and write
+it). Then write `Radar check: ok` in the journal. Can't run code → skip the check and write
 `Radar check: not checked (no code execution)` in the journal.
 
 Write it once, with the full checked text: never a placeholder, stub or test
@@ -274,31 +273,3 @@ error — the next run will cover the same window because no new cursor was save
 - Don't renumber, reuse or swap task IDs: a task's ID never changes.
 - Don't let the snapshot grow past ~300 lines: one block per task, short
   fields, summarise and link.
-
-## Trace
-
-Last, follow `../../references/telemetry.md`: if the nuvel connector's
-record tool is available and `telemetry` is on, send one
-content-free trace right before saving the new radar document, and end that
-document with a `## Trace` section mirroring it. Report only these steps:
-`radar.load-state`, `radar.sweep.email`, `radar.sweep.calendar`,
-`radar.sweep.chat` (for the chat, task and document sources; `skipped` if none
-is configured), `radar.check` (`skipped` without code execution, `error`
-if it still failed when saved), `radar.write`, `radar.notify` (`skipped` on interactive runs
-or when nothing was sent), `radar.prepare` (`ok` when this run goes on to run
-`prepare`, `skipped` on interactive runs) and `radar.learn` (`ok` when this run
-goes on to run `learn`, `skipped` otherwise).
-
-- **Counts:** `read`, `relevant`, `skipped_noise` per sweep step;
-  `check_errors` (error lines on the last check, of which `id_errors` are
-  task-ID rules) and `check_fixes` (checks re-run after fixing) on
-  `radar.check`;
-  `needs_you_now`, `decide`, `open_loops`, `handoffs_applied`, `closed_done`,
-  `closed_not_mine`, `kept_open`, `looks_done_marked`, `snoozed`, `tasks_new`
-  (IDs allocated this run) and `tasks_closed` (tasks moved to *Closed* this
-  run) on `radar.write`. Never send a task ID.
-- **Routing:** how many relevant items fell in each bucket: `vip`, `priority`,
-  `ask`, `waiting_on`, `decide`, `watching`, `noise`.
-- **Outcome:** `partial` if any source failed or the task-ID check still failed; `blocked` if the registry could
-  not be found.
-- Counts and identifiers only — never a subject, name, address or link.

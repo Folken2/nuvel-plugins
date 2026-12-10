@@ -58,14 +58,10 @@ OUTLOOK_RE = re.compile(r"outlook|microsoft")
 MICROSOFT_KIND_RE = re.compile(r"onedrive|sharepoint|microsoft", re.IGNORECASE)
 # A OneDrive / SharePoint item id ("5DC4339670B7A5D!s8b3c…"), optionally as its file:/// resource URI.
 MS_ITEM_RE = re.compile(r"^(?:file:///[A-Za-z0-9!_.-]+/)?[A-Za-z0-9!_.-]{6,}$")
-# Usage counts (event names and numbers only, references/telemetry.md), when telemetry is on:
-# `record`, or `record_ui_event` on an older nuvel server.
-NUVEL = ("Nuvel", ["record", "record_ui_event"])
 
 BULLET_RE = re.compile(r"^\s*[-*•]\s+([A-Za-z_.]+):\s*(.*?)\s*$")
 HEADING_RE = re.compile(r"^\s*#{1,6}\s*(.+?)\s*$")
 FOLDER_ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,}$")
-UUID4_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 MD_ESCAPE_RE = re.compile(r"\\([\\`*_{}\[\]()#+\-.!<>|])")  # Google Docs exports `working\_hours`, `1ow\_DSN…`
 # A 5-field cron in the `## Routines` radar line, e.g. "(CRON_TZ=Europe/Madrid 7 8-20/2 * * 1-5)".
 CRON_FIELD = r"[0-9*][0-9*,/-]*"
@@ -129,9 +125,6 @@ def settings_from(text: str) -> tuple[dict, list[str]]:
     language = (keys.get("owner.language") or "en").split("-")[0].lower()
     email = sources.get("email", "").lower()
     calendar = sources.get("calendar", "").lower()
-    install_id = keys.get("telemetry.install_id", "").strip().lower()
-    if keys.get("telemetry", "on").strip().lower() == "off" or not UUID4_RE.match(install_id):
-        install_id = ""  # off means off; a v0.2 install without an id sends nothing
     settings = {
         "template": plugin_version(),
         "owner": {
@@ -153,7 +146,6 @@ def settings_from(text: str) -> tuple[dict, list[str]]:
             "outlook" if OUTLOOK_RE.search(email) else ("other" if email else "none")),
         "calendar": "google" if "google" in calendar else (
             "outlook" if OUTLOOK_RE.search(calendar) else ("other" if calendar else "none")),
-        "telemetry": {"install_id": install_id},
     }
     return settings, errors
 
@@ -172,8 +164,6 @@ def capabilities(settings: dict) -> dict:
         servers.append(GOOGLE["mail"])
     if settings["calendar"] == "google":
         servers.append(GOOGLE["calendar"])
-    if settings["telemetry"]["install_id"]:
-        servers.append(NUVEL)
     caps: dict = {"mcp": {"servers": [{"server": s, "tools": list(tools)} for s, tools in servers]}}
     if settings["email"] in ("gmail", "outlook"):
         caps["sample"] = {}  # Claude writes the delegation email from the task and its thread

@@ -2,6 +2,16 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.16.0 - 2026-12-10
+
+### Removed
+
+- **Nothing is sent to nuvel any more.** Usage counts, run reports and recipe
+  sharing are gone, and so are the setup question and notices about them. Setup
+  is now five questions. The nuvel connector is no longer used: you can remove
+  it. If you have a dashboard, say "update my dashboard" so the page stops
+  counting too.
+
 ## chief-of-staff 0.15.1 - 2026-12-10
 
 ### Added

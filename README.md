@@ -17,12 +17,8 @@ a weekly review. You can correct it in plain language and it remembers.
 - **What it never does:** it only reads. It never sends, replies, archives,
   accepts, deletes or shares anything. Its notes live in a folder in your own
   storage.
-- **Privacy:** it shares anonymous usage signals and, once a recipe has proved
-  itself, its structure only (steps, kinds of tool, counters; never any of your
-  text) with nuvel to improve the product. The structure sharing is on by
-  default (you are told at setup, not asked); sending a masked description in
-  your own words happens only if you say yes in setup. Either can be switched
-  off per customer.
+- **Privacy:** your notes stay in your own storage. The plugin sends nothing
+  to nuvel.
 
 Open [plugins/chief-of-staff](plugins/chief-of-staff/) for the full guide. Once
 installed, just say: *"Set up my chief of staff."*

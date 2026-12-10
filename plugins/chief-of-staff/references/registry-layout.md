@@ -195,10 +195,6 @@ greatest name, and so on. Never use a stub's text as the current picture.
 - storage.folders: config=<id>, runs=<id>, handoff=<id>, lessons=<id>, recipes=<id>
 - quiet_hours: 20:00-08:00
 - notify: needs-you-now
-- telemetry: on
-- telemetry.install_id: <uuid4, generated once by setup, never changed>
-- sharing.recipes: on
-- sharing.recipe_text: off
 - dashboard: <artifact link>          (once the dashboard exists)
 - dashboard.version: <plugin version that built it>
 
@@ -214,7 +210,7 @@ greatest name, and so on. Never use a stub's text as the current picture.
 
 ## Routines
 - routines.model: claude-haiku-5-5
-- routines.connectors: <plain names, e.g. Gmail, Google Calendar, Google Drive, Nuvel>
+- routines.connectors: <plain names, e.g. Gmail, Google Calendar, Google Drive>
 - radar: <mechanism> — <schedule> — <id or "manual">
 
 ## How I work
@@ -222,12 +218,7 @@ greatest name, and so on. Never use a stub's text as the current picture.
 ```
 
 `dashboard` and `dashboard.version` are written by the `dashboard` skill
-(`dashboard.md`); every later `config` copies them. `telemetry` is `on` or `off` (default `on`); `telemetry.install_id` is a random
-UUIDv4 that setup generates once and every later `config` copies unchanged
-(`telemetry.md`). `sharing.recipes` (missing = `on`) lets the weekly review
-share the **structure** of good recipes with nuvel; `sharing.recipe_text`
-(missing = `off`, `on` only after a yes to setup's question 6) also shares
-their text, masked on nuvel's server (`recipe-sharing.md` *Switches*).
+(`dashboard.md`); every later `config` copies them.
 Registries made before v0.3 have no `lessons`/`recipes` in `storage.folders`;
 `learn` creates both folders once and writes a new `config` listing them.
 
@@ -320,11 +311,6 @@ state forward, even when nothing changed.
 - seen: <opaque source ids logged in the last ~3 runs, comma-separated>
 - next_task: T-<n>
 - format: 2
-
-## Trace
-- outcome: success · steps: radar.load-state ok, radar.sweep.email ok (read 14, relevant 3) …
-- routing: priority 2, ask 1
-- errors: none
 ```
 
 Rules:
@@ -379,9 +365,8 @@ Rules:
   *Decide*, *I owe*, *Waiting on*, *Watching* and *Closed* starts with its
   `T-<n> — ` (in format 2 a task's field bullets follow it); *Today*, *Moving* and *Journal* items have none (the journal may
   mention IDs: "T-42 new", "T-17 closed").
-- `## Trace` is the last section of every run document: exactly what was sent through
-  the record tool (ids, counts, outcome) or one line saying why nothing was
-  sent (`telemetry.md`). It never contains content.
+- Documents made before 0.16 may end with a `## Trace` section: ignore it and
+  don't copy it.
 - Section headings stay in English (other skills and runs parse them); the
   bullets are in `owner.language`.
 - `Cursors`: a failed source keeps its previous cursor (copied from the
@@ -437,7 +422,6 @@ run, so the user, the main agent and any other reader can point at it
   carried items in section order (*Needs you now*, *Decide*, *I owe*,
   *Waiting on*, *Watching*, *Closed*) from `T-1`, the same task once, and say
   so in the journal ("Task IDs assigned: T-1…T-12").
-- IDs are local counters: never sent in telemetry (`telemetry.md`).
 - **Checked by a script** where code can run: `scripts/check_task_ids.py` in
   the plugin compares the new radar with the previous one before it is saved
   (radar skill, *Check the radar*, which runs these rules inside `scripts/check_radar.py`). The same sample radars in the repo's
@@ -454,10 +438,6 @@ run, so the user, the main agent and any other reader can point at it
 - Notes: <anything missing or odd>
 
 <the brief / prep / review itself>
-
-## Trace
-- outcome: success · steps: brief.load-state ok, brief.write ok (meetings 4) …
-- errors: none
 ```
 
 They don't carry state; the newest `radar` stays the current picture. Any
@@ -536,9 +516,6 @@ Ana
 
 ## Notes
 - Placeholder: the date you commit to.
-
-## Trace
-- not sent: telemetry off
 ```
 
 `kind` is `reply` for now. Placeholders are in square brackets. Headings stay
