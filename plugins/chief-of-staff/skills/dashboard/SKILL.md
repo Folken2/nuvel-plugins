@@ -56,7 +56,7 @@ without them (`../../references/registry-layout.md`).
    first time they open it, Claude asks to let the page use Google Drive (and
    Gmail, Google Calendar and Claude when they first open Mail, reply,
    delegate or block time), or Microsoft 365 for whichever of notes, mail and
-   calendar are there; that replies wait as drafts in their mailbox, and only
+   calendar are there; that Mail is their inbox, where they can archive; that replies wait as drafts in their mailbox, and only
    *Delegate* sends an email, when they press **Send**. Offer once to pin it.
 
 Run this skill again whenever the plugin is newer than the recorded dashboard version, or

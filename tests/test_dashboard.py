@@ -20,7 +20,8 @@ NODE = shutil.which("node")
 
 EXPECTED_CAPS = {"mcp": {"servers": [
     {"server": "Google Drive", "tools": ["search_files", "read_file_content", "create_file"]},
-    {"server": "Gmail", "tools": ["get_thread", "create_draft", "search_threads", "forward", "send_message"]},
+    {"server": "Gmail", "tools": ["get_thread", "create_draft", "search_threads", "forward", "send_message",
+                                  "unlabel_thread", "label_thread"]},
     {"server": "Google Calendar", "tools": ["list_events", "create_event"]},
 ]}, "sample": {}}
 
@@ -77,7 +78,8 @@ def test_page_holds_only_the_template_and_settings(tmp_path: Path) -> None:
 
 MS_CAPS = {"mcp": {"servers": [{"server": "Microsoft 365", "tools": [
     "read_resource", "sharepoint_upload_file", "outlook_email_search", "outlook_create_reply_draft", "outlook_create_draft",
-    "outlook_update_draft", "outlook_delete_draft", "outlook_forward_mail", "outlook_send_mail", "outlook_calendar_search",
+    "outlook_update_draft", "outlook_delete_draft", "outlook_forward_mail", "outlook_send_mail", "outlook_modify_labels",
+    "outlook_calendar_search",
     "outlook_create_event"]}]}, "sample": {}}
 
 
@@ -237,6 +239,79 @@ def test_outlook_delegate_finds_the_email_it_sent() -> None:
     assert outlook_mail(setup + "PAGES=[others,others.concat(hit)];" + look) == ["https://o/hit", 2]  # reaches Sent Items late
     assert outlook_mail(setup + 'PAGES=["fail",[hit]];' + look) == ["https://o/hit", 2]
     assert outlook_mail(setup + 'PAGES=["fail"];' + look) == [None, 3]  # never an error: the email already went out
+
+
+def mail_inbox(script: str, gmail: bool) -> list:
+    """Run the page's inbox functions against a stand-in connector."""
+    app = (TEMPLATE / "app.js").read_text()
+    part = app[app.index("var INBOX = {"):app.index("function inboxFoot(")]
+    ms = app[app.index("function msItems("):app.index("function msQuery(")]
+    names = app[app.index("var ENT = {"):app.index("function mailSearch(")]
+    dates = app[app.index("function addDays("):app.index("function fmt(")]
+    return json.loads(node(
+        f'var MSMAIL={json.dumps(not gmail)},SRV={{mail:"Gmail",ms:"Microsoft 365"}},ST={{canRead:true}},LOG=[],cur="today";'
+        'function today(){return "2026-12-10"} function parts(d){return {date:d.toISOString().slice(0,10),hm:d.toISOString().slice(11,16)}}'
+        'function rel(s){return s} function t(k){return k} function nameOf(m,a){return a} function mine(m){return (m.labelIds||[]).indexOf("SENT")>=0}'
+        'var TASKS=[];function openTodo(){return TASKS} function refocus(){} function render(){}'
+        + dates + names + ms + part + ';(async()=>{' + script + '})().then(r=>console.log(JSON.stringify(r)),e=>{console.error(e);process.exit(1)});'))
+
+
+# 60 threads over 6 days, handed out in no order and at most 50 a search, as Gmail's connector does
+GMAIL_STUB = (
+    'var ALL=[];for(var i=0;i<60;i++){var d=new Date(Date.parse("2026-12-10T09:00:00Z")-((i*37)%60)*864e4);ALL.push({id:"t"+i,d:d});}'
+    'var BAD={};globalThis.call=function(s,tool,i){LOG.push([tool,i]);'
+    'if(tool==="search_threads"){var m=/after:(\\S+) before:(\\S+)/.exec(i.query),a=m[1].replace(/\\//g,"-"),b=m[2].replace(/\\//g,"-");'
+    'return Promise.resolve({threads:ALL.filter(x=>{var k=x.d.toISOString().slice(0,10);return k>=a&&k<b}).slice(0,50).map(x=>({id:x.id}))});}'
+    'if(BAD[i.threadId])return Promise.reject({code:"upstream_error"});'
+    'var x=ALL.find(y=>y.id===i.threadId);return Promise.resolve({messages:[{id:"m",sender:"ana@x.com",subject:"S &amp; "+x.id,snippet:"it&#39;s",internalDate:String(+x.d),labelIds:["INBOX","UNREAD"]},'
+    '{id:"m2",sender:"me@x.com",subject:"S",internalDate:String(+x.d+1),labelIds:["SENT"]}]});};')
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_gmail_inbox_is_complete_and_newest_first() -> None:
+    got = mail_inbox(GMAIL_STUB + 'wantInbox();while(INBOX.busy)await new Promise(r=>setTimeout(r,5));'
+                     'return [INBOX.items.length,INBOX.items.every((x,i,a)=>!i||a[i-1].at>=x.at),INBOX.items[0],INBOX.cut,LOG.filter(l=>l[0]==="search_threads").map(l=>l[1].view)];', gmail=True)
+    assert got[0] == 60 and got[1] is True and got[3] is False  # over the 50 limit: the range was split
+    assert got[2]["who"] == "ana@x.com" and got[2]["title"].startswith("S & t") and got[2]["why"] == "it's" and got[2]["unread"] is True
+    assert set(got[4]) == {"THREAD_VIEW_IDS_ONLY"}  # its fuller views leave threads out
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_gmail_inbox_keeps_what_it_cannot_read_and_says_when_all_fails() -> None:
+    got = mail_inbox(GMAIL_STUB + 'BAD.t3=1;wantInbox();while(INBOX.busy)await new Promise(r=>setTimeout(r,5));'
+                     'return [INBOX.items.length,INBOX.items.filter(x=>x.threadId==="t3")[0].title,INBOX.error];', gmail=True)
+    assert got == [60, "mailLoadFail", None]
+    got = mail_inbox(GMAIL_STUB + 'ALL.forEach(x=>BAD[x.id]=1);wantInbox();while(INBOX.busy)await new Promise(r=>setTimeout(r,5));return [INBOX.items.length,INBOX.error.code];', gmail=True)
+    assert got == [0, "upstream_error"]
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_outlook_inbox_pages_and_marks_tasks() -> None:
+    got = mail_inbox('globalThis.call=function(s,tool,i){LOG.push(i);var out=[];for(var k=i.offset;k<Math.min(30,i.offset+i.limit);k++)out.push(JSON.stringify({id:"m"+k,subject:"Same subject",sender:"a@x.com",isRead:k>0,receivedDateTime:new Date(Date.parse("2026-12-10T09:00:00Z")-k*36e5).toISOString()}));return Promise.resolve(out.concat(\'{"totalResultCount":30}\'));};'
+                     'TASKS=[{threadId:"m1",title:"T"}];var done=async()=>{while(INBOX.busy)await new Promise(r=>setTimeout(r,5))};wantInbox();await done();var a=[INBOX.items.length,INBOX.end];wantInbox(true);await done();HIDDEN.m2=1;var it=inboxItems();'
+                     'return [a,INBOX.items.length,INBOX.end,it.length,it[0].unread,it[1].unread,!!it[1].task,LOG[0]];', gmail=False)
+    assert got == [[25, False], 30, True, 29, True, False, True, {"folderName": "Inbox", "order": "newest", "limit": 25, "offset": 0}]
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_a_reply_keeps_everyone_but_the_viewer() -> None:
+    app = (TEMPLATE / "app.js").read_text()
+    part = app[app.index("function emailOf("):app.index("function compose(")] + app[app.index("function sameBox("):app.index("/* ---------- Claude writes into")]
+    out = json.loads(node(
+        'function mine(m){return (m.labelIds||[]).indexOf("SENT")>=0}' + part +
+        'var m={sender:"ana@x.com",toRecipients:["albertf@gmail.com","bob@x.com"],ccRecipients:["Carl <carl@x.com>","bob@x.com","ana@x.com"],viewUrl:"https://mail.google.com/mail/?authuser=albert.f@gmail.com#all/x"};'
+        'console.log(JSON.stringify([othersOn(m,[m],"ana@x.com"),othersOn(Object.assign({},m,{viewUrl:"",own:["albert.f@gmail.com"]}),[],"ana@x.com").length]));'))
+    assert out[0] == ["bob@x.com", "carl@x.com"]
+    assert out[1] == 3  # nothing says which address is the viewer's: nobody is dropped
+
+
+def test_mailbox_writes_are_only_archive_and_read_state() -> None:
+    app = (TEMPLATE / "app.js").read_text()
+    labels = re.findall(r'"(unlabel_thread|label_thread)", \{ threadId: x\.threadId, labelIds: \["(\w+)"\] \}', app)
+    assert sorted(labels) == [("label_thread", "UNREAD"), ("unlabel_thread", "INBOX"), ("unlabel_thread", "UNREAD")]
+    assert len(re.findall(r'"(?:un)?label_thread", \{', app)) == 3
+    assert app.count('"outlook_modify_labels", {') == 1 and 'moveToFolderId: "archive"' in app
+    assert not re.search(r'callTool\(.*trash|"\w*(?:trash|delete_message)\w*"', app)
 
 
 @pytest.mark.skipif(not NODE, reason="node not installed")

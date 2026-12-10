@@ -436,3 +436,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 .fclear{border:0;background:transparent;color:var(--muted);font:13px/1.4 var(--sans);cursor:pointer;padding:4px 6px;border-radius:6px}
 .fclear:hover{background:var(--hover);color:var(--fg)}
 .mhint{font-size:13px;color:var(--faint);padding:8px 8px 12px}
+
+/* Inbox rows */
+.mrow.unread .mt b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px}
+.mrow.unread .ms{font-weight:600}

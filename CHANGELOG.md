@@ -2,6 +2,23 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.15.0 - 2026-12-10
+
+### Added
+
+- **The dashboard's Mail is now the whole inbox**, on Gmail and Outlook:
+  *Inbox*, *Unread* and *Flagged* (what the radar picked). Read and reply to
+  any email, **archive** it with undo, and move around with `j`, `k`, `e` and
+  `r`. Opening an email marks it read on Gmail; Outlook's connector can't.
+  Updating the dashboard asks once more for permission, for archiving.
+
+### Fixed
+
+- **Replies keep everyone on the email.** The others are filled in as *Cc*, to
+  remove or keep. Before, a reply went only to the sender.
+- **Rewriting keeps your edits.** Claude now improves the message as it stands
+  instead of starting over.
+
 ## chief-of-staff 0.14.1 - 2026-12-10
 
 ### Fixed
