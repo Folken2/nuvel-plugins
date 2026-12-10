@@ -68,6 +68,12 @@ def check(source, name):
                 if a not in ALLOWED.get(modules[node.value.id], ()):
                     bad(node, f"{modules[node.value.id]}.{a} is not allowed")
     for node in ast.walk(tree):
+        # Every way to bind a name besides ast.Name: def, class, argument, import, except, global.
+        names = [getattr(node, f, None) for f in ("name", "asname", "arg")] if not isinstance(node, ast.ImportFrom) else []
+        names += node.names if isinstance(node, (ast.Global, ast.Nonlocal)) else []
+        for n in names:
+            if isinstance(n, str) and n.startswith("__") and n != "__init__":
+                bad(node, f"the name {n} is not allowed")
         if isinstance(node, ast.Name):
             if node.id.startswith("__"):
                 bad(node, f"{node.id} is not allowed")
@@ -88,9 +94,25 @@ def _import(name, globals=None, locals=None, fromlist=(), level=0):
     return SimpleNamespace(**{n: getattr(mod, n) for n in ALLOWED[name]})
 
 
+class _GuardStores(ast.NodeTransformer):
+    """Turns `self.x = 1` into `__own__(self).x = 1`: the name self can be bound to anything, so ask the object."""
+
+    def visit_Attribute(self, node):
+        self.generic_visit(node)
+        if not isinstance(node.ctx, ast.Load):
+            node.value = ast.copy_location(ast.Call(ast.Name("__own__", ast.Load()), [node.value], []), node.value)
+        return node
+
+
+def _own(obj):
+    if type(obj).__module__ != "site_parser":
+        raise TypeError("a parser can set attributes only on its own objects")
+    return obj
+
+
 def load(path):
-    tree = check(path.read_text(encoding="utf-8"), path.name)
-    env = {"__builtins__": {**BUILTINS, "__import__": _import}, "__name__": "site_parser"}
+    tree = ast.fix_missing_locations(_GuardStores().visit(check(path.read_text(encoding="utf-8"), path.name)))
+    env = {"__builtins__": {**BUILTINS, "__import__": _import, "__own__": _own}, "__name__": "site_parser"}
     exec(compile(tree, str(path), "exec"), env)
     return env["Parser"]
 

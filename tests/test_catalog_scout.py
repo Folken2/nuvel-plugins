@@ -158,6 +158,35 @@ class SandboxTest(unittest.TestCase):
         if sys.version_info >= (3, 10):
             self.refused("match 1:\n    case int(real=x): pass\nclass Parser: pass")
 
+    def test_self_cannot_stand_for_an_engine_class(self):
+        import sandbox
+        from collections import Counter
+        bodies = (
+            "self = HttpError\nself.status = 1",
+            "def f(self): self.status = 1\nf(HttpError)",
+            "class A:\n    def f(self): self.status = 1\nA.f(HttpError)",
+            "class A:\n    def __init__(self): self.status = 1\nA.__init__(Counter)",
+            "def f(self): self.status = 1\nf(HttpError(1, 'u'))",
+            "self = HttpError\nfor self.status in [1]: pass",
+            "def f(self):\n    del self.most_common\nf(Counter)",
+            "def __own__(x): return x", "from scout import HttpError as __own__", "def f(__own__): pass",
+            "class __own__: pass", "def f():\n    global __own__", "try: pass\nexcept ValueError as __own__: pass")
+        for body in bodies:
+            with tempfile.TemporaryDirectory() as d:
+                p = Path(d) / "p.py"
+                p.write_text("from scout import HttpError\nfrom collections import Counter\n" + body + "\nclass Parser: pass")
+                with self.assertRaises((sandbox.UnsafeParser, TypeError), msg=body):
+                    sandbox.load(p)
+        self.assertFalse(hasattr(scout.HttpError, "status"))
+        self.assertTrue(hasattr(Counter, "most_common"))
+
+    def test_a_parser_can_set_its_own_attributes(self):
+        import sandbox
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "p.py"
+            p.write_text("class Parser:\n    def __init__(self, fetch):\n        self.n = 1\n        self.n += 1")
+            self.assertEqual(sandbox.load(p)(None).n, 2)
+
     def test_a_parser_never_holds_the_engines_modules(self):
         import re, sandbox
         self.assertIsNot(sandbox._import("re"), re)
