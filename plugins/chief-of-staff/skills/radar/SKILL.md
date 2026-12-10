@@ -92,14 +92,17 @@ the others:
    `after:<unix seconds>` or `newer_than:`, `in:inbox`, plus `in:sent` to detect
    replies the user sent. Outlook: Outlook mail search over inbox and sent items
    filtered by `receivedDateTime` in the window. Drop thread IDs (Gmail) or
-   conversation IDs (Outlook, opaque, compared for equality only) already in
-   `seen`.
+   message IDs (Outlook, opaque, compared for equality only) already in `seen`.
+   An Outlook task's `link` is the message's `webLink`, copied exactly.
    - If you can run code, write the messages the search returned to a JSON
      file and run `python3 ../../scripts/normalize_mail.py --in <file> --vip <VIP addresses or domains>`.
      It removes duplicates, calendar invites and bulk mail, strips quoted
      history and groups threads: judge relevance from its output, and
      check the subjects under `dropped` against the priorities. Can't run
      code: do the same by hand.
+   - A Gmail search can return only the sender, subject and IDs, and drops the
+     dots in the sender's address. Then triage on sender and subject, and copy
+     an address into `who` only from an opened thread, never from a search.
    - Triage on sender, subject, snippet and category alone. Gmail: skip
      `category:promotions`, `category:social`; Outlook: read *Focused*; only skim
      *Other*, and use `isRead`, flagged and categories as hints only (rules in

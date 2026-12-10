@@ -40,8 +40,13 @@ file search"); never hard-code a tool name.
     create or change one.
   - `isRead = false` is the unread signal; flagged messages are the starred
     signal. Never mark anything read.
-  - Conversation IDs (`conversationId`) are opaque strings: store them as
-    `seen` IDs and compare for equality only, never parse them.
+  - The mail search returns each message's `id`, not its conversation; reading
+    a message gives its `conversationId`. Both are opaque strings: store
+    the message `id` as the `seen` ID (and the `conversationId` when read),
+    compare for equality only, never parse them.
+  - A task's `link` is the newest message's `webLink`, copied exactly as the
+    connector returned it: the dashboard opens the email, drafts the
+    reply and delegates from it. Never build or shorten one.
   - Shared mailboxes are read only when the user names them in `config`.
 - **Calendar.** Same window as always (today + 2 working days). Meeting
   responses are read, never sent.

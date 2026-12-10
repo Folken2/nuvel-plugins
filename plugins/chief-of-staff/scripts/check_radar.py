@@ -81,24 +81,17 @@ def sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
     than the item above them) are not items: they are read through check_task_ids.parse."""
     order: list[str] = []
     body: dict[str, list[str]] = {}
-    cur, top = None, None
     for line in text.splitlines():
         m = HEADING_RE.match(line)
         if m and not BULLET_RE.match(line):
             name = m.group(2).strip()
             known = next((s for s in SECTIONS if s.lower() == name.lower()), None)
-            cur, top = known, None
             if known:
                 order.append(known)
                 body.setdefault(known, [])
-            continue
-        b = BULLET_RE.match(line)
-        if cur and b:
-            indent = len(line) - len(line.lstrip())
-            if top is not None and indent > top:
-                continue
-            top = indent
-            body[cur].append(b.group(1).strip())
+    for sec, item, parent in check_task_ids.walk(text):
+        if sec in body and parent is None:
+            body[sec].append(item)
     return order, body
 
 

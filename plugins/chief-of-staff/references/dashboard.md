@@ -31,14 +31,14 @@ republish it (the `dashboard` skill, to the same link).
 | `storage.runs`, `storage.handoff` | the `runs` and `handoff` ids in `storage.folders` |
 | `storage.lessons`, `storage.config` | the `lessons` and `config` ids, when they are folder ids (else empty: suggestions and the live *Paused* check are off) |
 | `schedule.radar` | the 5-field cron in the `## Routines` radar line, or empty |
-| `email` | `gmail` when the `## Sources` email line names Gmail, else `other` / `none` |
-| `calendar` | `google` when the calendar line names Google Calendar, else `other` / `none` |
+| `email` | `gmail` when the `## Sources` email line names Gmail, `outlook` when it names Outlook or Microsoft, else `other` / `none` |
+| `calendar` | `google` when the calendar line names Google Calendar, `outlook` when it names Outlook or Microsoft, else `other` / `none` |
 | `telemetry.install_id` | `telemetry.install_id` when it is a UUID and `telemetry` isn't `off`, else empty (no usage counts) |
 
 ### Capabilities
 
 The `mcp` capability, with these connectors and **exact** tool names, and, when the
-sources name Gmail, the `sample` capability (Claude writes the *Delegate* email):
+sources name Gmail or Outlook, the `sample` capability (Claude writes replies and the *Delegate* email):
 
 | connector | tools | why |
 |---|---|---|
@@ -50,12 +50,14 @@ sources name Gmail, the `sample` capability (Claude writes the *Delegate* email)
 Gmail and Google Calendar are left out when the config's sources aren't
 Gmail / Google Calendar; their features then don't show.
 
-**Microsoft 365 storage** (`storage.kind` names OneDrive, SharePoint or
-Microsoft) replaces the `Google Drive` row with one connector:
+**Microsoft 365 does everything Google does.** Storage, mail and calendar are
+chosen one by one (notes on Drive with Outlook mail works too), all through one
+connector:
 
 | connector | tools | why |
 |---|---|---|
-| `Microsoft 365` | `read_resource`, `sharepoint_upload_file` | list folders and read the radar, brief, lessons and config; write close handoffs |
+| `Microsoft 365` | `read_resource`, `sharepoint_upload_file` | when `storage.kind` names OneDrive, SharePoint or Microsoft, in place of `Google Drive`: list folders and read the radar, brief, lessons and config; write close handoffs |
+| `Microsoft 365` | `read_resource`, `outlook_email_search`, `outlook_create_reply_draft`, `outlook_create_draft`, `outlook_update_draft`, `outlook_delete_draft`, `outlook_forward_mail`, `outlook_send_mail` | only when the email source is Outlook: read threads, search the mailbox, suggest people; save a draft (and change its recipient or subject when the user did, or remove it if that fails); send the one *Delegate* email |
 | `Microsoft 365` | `outlook_calendar_search`, `outlook_create_event` | only when the calendar source is Outlook: today's meetings; add a busy block (no attendees) |
 
 Tested on a live account (2026-12-09). Search lags behind new uploads, so the
@@ -65,8 +67,14 @@ reads every item of a result, never only `payload` (which holds the first).
 Names drop their `.md` / `.docx` extension and give each document its time.
 A handoff name already taken fails with `CONFLICT` and moves to the next
 minute. `storage.folders` may hold bare item ids (the user's own OneDrive) or
-`file:///<driveId>/<itemId>` URIs (any drive). Outlook email features (drafts,
-*Delegate*) aren't built yet: with an Outlook email source they don't show.
+`file:///<driveId>/<itemId>` URIs (any drive).
+
+**Outlook mail** (tested on a live account, 2026-12-10; sending not yet). A
+task's `link` is the message's web link; its `ItemID` is the id the connector
+reads. The connector can't list a conversation, so a thread is the messages
+with the same subject (up to 10 read) whose conversation id matches. Outlook
+refuses to forward a message with attachments: *Delegate* then sends a new
+email with the original's text and says the attachments don't go.
 
 Local or synced folders can't be read from a web page: no dashboard (exit 1).
 
@@ -88,7 +96,7 @@ days, then 14, then everything):
 | *Looks done?* | a task with a `looks done:` field (format 1: its line ends with `— looks done: …`): the evidence, its link, and the user's two choices |
 | *Snoozed* (To-do tab) | tasks with a `snoozed until:` field (format 1: `— snoozed until <date>`), or snoozed on this page and not yet applied, with their date |
 | *Suggestions* (Today) | the `## Proposed` lines of the newest `lessons` document (needs the `lessons` folder in `config`) |
-| Mail | open to-dos whose link is a Gmail thread, read like an inbox: *For today* (in *Needs you now*, or due today or overdue), then the rest; the reading pane shows the whole thread (`get_thread`), newest message open |
+| Mail | open to-dos whose link is a Gmail thread or an Outlook message, read like an inbox: *For today* (in *Needs you now*, or due today or overdue), then the rest; the reading pane shows the whole thread (`get_thread`), newest message open |
 
 Task IDs (`T-<n>`) are for the registry and the routines: the page never shows
 one. They are stripped from every text it shows (`(T-20, T-17)`, `T-21:`), and
@@ -122,8 +130,8 @@ its own beyond sorting:
 - **Mail** has its own search and three filter menus above its list: *Status*
   (*For today*, *Overdue*, *Draft ready*, *Looks done*), *Why*, and *Person*
   (everyone with open mail, most first), each with counts. A search of two or more characters also asks
-  Gmail (`search_threads`, the user's own Gmail search syntax works) and lists
-  the matching threads that aren't tasks under *All of Gmail*; any of them
+  the mailbox (`search_threads` or `outlook_email_search`; its own search syntax works) and lists
+  the matches that aren't tasks under *All of Gmail* or *All of Outlook*; any of them
   opens in the reading pane and *Reply* drafts an answer the same way. A
   divider to drag (or move with the arrow keys) sets the list's width,
   remembered on this device. The open email stays in place while the list
@@ -161,12 +169,12 @@ Only on the viewer's click, with the viewer's own connectors:
 | **Not mine** | the same, with `close — not mine` |
 | **Yes, it's done** (on a task marked `looks done`) | the same `close — done` handoff: the user confirms what the radar suggested |
 | **Not yet** (on a task marked `looks done`) | a `keep open` handoff; the radar drops the mark and suggests it again only on new evidence |
-| **Review the draft** (a task with a `prepared` document) | nothing by itself: it opens the prepared reply in the editor; saving it is the same Gmail draft as *Reply*, plus a `learn — draft edited` note (both texts) or `learn — draft used` in the registry |
+| **Review the draft** (a task with a `prepared` document) | nothing by itself: it opens the prepared reply in the editor; saving it is the same draft as *Reply*, plus a `learn — draft edited` note (both texts) or `learn — draft used` in the registry |
 | **Remind me** (Tomorrow / Monday / Next week) | after the undo window, a `snooze until <date>` handoff; the task moves to the *Snoozed* tab until then |
 | **Keep / Dismiss** on a suggestion | a `lesson — keep P-<n>` or `lesson — drop P-<n>` handoff; only a kept suggestion ever changes anything |
-| **Reply / Follow up / Accept / Decline / Ask for more time** | one Gmail **draft** (`create_draft`), in the thread when the link is a Gmail thread; the user edits and sends it from Gmail. Never sent. |
+| **Reply / Follow up / Accept / Decline / Ask for more time** | one **draft** (Gmail `create_draft`; Outlook `outlook_create_reply_draft` or `outlook_create_draft`), in the thread when the link is an email; the user edits and sends it from their mailbox. Never sent. |
 | **Block time** | one busy event on the user's own calendar (`create_event`, no attendees, no notifications) |
-| **Delegate** → **Send to …** | the user picks a person (people from the thread and from their sent mail, or any address), a follow-up date and a language; *Ask Claude to write it* drafts the email from the task and the whole thread (`sample`; the user can edit it or write their own). **Send** sends it now: a `forward` of the thread's newest message with the user's text on top, or a new email (`send_message`) when the task has no readable thread. Then one `delegated to <Name <email>> — follow up <date>` handoff (with `task` and the sent email's `link`); the task leaves *To-do* and waits in *Delegated* until the radar moves it to *Waiting on* |
+| **Delegate** → **Send to …** | the user picks a person (people from the thread and from their sent mail, or any address), a follow-up date and a language; *Ask Claude to write it* drafts the email from the task and the whole thread (`sample`; the user can edit it or write their own). **Send** sends it now: a `forward` of the thread's newest message with the user's text on top, or a new email (`send_message`) when the task has no readable thread (Outlook: `outlook_forward_mail`, `outlook_send_mail`). Then one `delegated to <Name <email>> — follow up <date>` handoff (with `task` and the sent email's `link`); the task leaves *To-do* and waits in *Delegated* until the radar moves it to *Waiting on* |
 | In progress, *Got it*, sidebar | nothing: kept in the viewer's browser only |
 
 Rules the page keeps:

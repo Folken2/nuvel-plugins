@@ -37,9 +37,13 @@
     return null;
   }
 
+  // A typed task's field names (registry-layout.md, Fields).
+  var FIELD_KEYS = /^(kind|why|matters|ask|who|due|next check|since|moved|blocks|state|link|looks done|kept open|snoozed until|delegated)$/;
+
   /** Split a document into {section: [{body, fields}]}. A bullet indented deeper than the bullet above
    *  it is a field of that item (a typed task's `- key: value` lines, radar format 2); Google Docs reads
-   *  nested bullets back with more spaces and a blank line, so only relative indentation counts. */
+   *  nested bullets back with more spaces and a blank line, so only relative indentation counts. A saved
+   *  radar can lose its nesting: a known field at the task's own level is still that task's field. */
   function blocks(text) {
     var out = {}, cur = null, top = null, last = null;
     String(text || "").split(/\r?\n/).forEach(function (raw) {
@@ -48,8 +52,9 @@
       var b = /^(\s*)[-*•]\s+(.*)$/.exec(raw);
       if (!cur || !b) return;
       var indent = b[1].length, body = b[2].trim();
-      if (top !== null && indent > top) {
-        var f = /^([a-z][a-z ]*?):\s*(.*)$/.exec(unescapeMd(body));
+      var f = /^([a-z][a-z ]*?):\s*(.*)$/.exec(unescapeMd(body));
+      var flat = f && last && TASK_RE.test(last.body) && FIELD_KEYS.test(f[1]);
+      if (top !== null && (indent > top || flat)) {
         if (last && f && !(f[1] in last.fields)) last.fields[f[1]] = f[2].trim();
         return;
       }
@@ -145,6 +150,16 @@
     try { return BigInt(m[1]).toString(16); } catch (e) { return null; }
   }
 
+  /** An Outlook message's web link -> the id its connector reads. ItemID is the same id with "/" and "+"
+   *  where the connector writes "-" and "_" (tested live 2026-12-10). A conversation id (A?Qk) is not one. */
+  function outlookMessageId(link) {
+    var m = /^https:\/\/outlook\.(?:live\.com|office\.com|office365\.com|office365\.us)\/[^#]*?[?&]ItemID=([^&#]+)/i.exec(link || "");
+    if (!m) return null;
+    try { m = decodeURIComponent(m[1]); } catch (e) { return null; }
+    var id = m.replace(/\//g, "-").replace(/\+/g, "_");
+    return /^[A-Za-z0-9=_-]{40,512}$/.test(id) && !/^A[AQ]Qk/.test(id) ? id : null;
+  }
+
   function hash(s) {  // stable key for items without a task ID (FYI "Got it")
     var h = 5381;
     for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
@@ -157,8 +172,10 @@
       .filter(function (e) { return e && !/^(none|cap|ning[uú]n[oa]?)[.!]?$/i.test(e); }).join(" · ");
   }
 
-  /** Newest radar text -> the board's model. */
-  function parseRadar(text) {
+  /** Newest radar text -> the board's model. `mail`: "outlook" when the page reads Outlook, else Gmail;
+   *  a task's threadId is only ever an id that mailbox can open. */
+  function parseRadar(text, mail) {
+    var threadOf = mail === "outlook" ? outlookMessageId : gmailThreadId;
     var bl = blocks(text), s = sections(text);
     var typed = /^\s*[-*•]\s*format:\s*([2-9]|\d{2,})\s*$/m.test(unescapeMd(String(text || "")));
     var fieldsOf = {};  // bullet body -> its typed fields
@@ -173,7 +190,7 @@
         { "Decide": "decide", "I owe": "owe", "Waiting on": "waiting", "Watching": "watching" }[section] || "owe";
       var title = body.replace(TASK_RE, "$2");
       var base = { key: it.id || hash(section + body), id: it.id, typed: true, title: stripMd(title), who: tf.who,
-        why: tf.matters, link: tf.link || it.link, threadId: gmailThreadId(tf.link || it.link) };
+        why: tf.matters, link: tf.link || it.link, threadId: threadOf(tf.link || it.link) };
       Object.keys(tf).forEach(function (k) { if (!(k in base) || base[k] == null || base[k] === "") base[k] = tf[k]; });
       if (section === "Needs you now") base.rank = ++needRank;
       if (byId[base.key]) return;  // listed twice: the checker reports it; the first block wins
@@ -191,7 +208,7 @@
         if (!seen.who && kind !== "needs") seen.who = it.fields[0] || "";
         seen.due = seen.due || it.due; seen.link = seen.link || it.link;
         seen.since = seen.since || it.dates[it.dates.length - 1] || null;
-        seen.threadId = seen.threadId || gmailThreadId(it.link);
+        seen.threadId = seen.threadId || threadOf(it.link);
         seen.looksDone = seen.looksDone || it.looksDone;
         seen.snoozedUntil = seen.snoozedUntil || it.snoozedUntil;
         return;
@@ -201,7 +218,7 @@
       else if (kind === "decide") { who = it.fields[0] || ""; why = it.fields.slice(1).join(" — "); }
       else { who = it.fields[0] || ""; why = it.fields.slice(1).join(" — "); }
       var x = { key: key, id: it.id, kind: kind, title: it.title, who: who, why: why, link: it.link,
-        due: it.due, since: it.dates[it.dates.length - 1] || null, threadId: gmailThreadId(it.link),
+        due: it.due, since: it.dates[it.dates.length - 1] || null, threadId: threadOf(it.link),
         looksDone: it.looksDone, snoozedUntil: it.snoozedUntil };
       byId[key] = x;
       todo.push(x);
@@ -218,7 +235,7 @@
       var it = item(b);
       dele.push({ key: it.id || hash("w" + b), id: it.id, title: it.title, who: it.fields[0] || "",
         why: it.fields.slice(1).join(" — "), link: it.link, due: it.due,
-        since: it.dates[it.dates.length - 1] || null, threadId: gmailThreadId(it.link), looksDone: it.looksDone,
+        since: it.dates[it.dates.length - 1] || null, threadId: threadOf(it.link), looksDone: it.looksDone,
         snoozedUntil: it.snoozedUntil });
     });
     list("Closed").forEach(function (b) {
@@ -417,5 +434,5 @@
 
   return { sections: sections, blocks: blocks, parsePriorities: parsePriorities, item: item, parseRadar: parseRadar, parseBrief: parseBrief, newest: newest, byName: byName, isRadar: isRadar, newestRadar: newestRadar,
     titleTime: titleTime, handoff: handoff, delegation: delegation, parseHandoff: parseHandoff, noIds: noIds, isPaused: isPaused, dueBetween: dueBetween, preparedByTask: preparedByTask, parsePrepared: parsePrepared,
-    parseLessons: parseLessons, newestLessons: newestLessons, note: note, gmailThreadId: gmailThreadId, hash: hash };
+    parseLessons: parseLessons, newestLessons: newestLessons, note: note, gmailThreadId: gmailThreadId, outlookMessageId: outlookMessageId, hash: hash };
 });

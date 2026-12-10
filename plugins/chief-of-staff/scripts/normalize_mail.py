@@ -11,8 +11,8 @@ unknown fields are ignored and never copied to the output.
 
 Deterministic steps, no judgment: drop a message seen twice (same RFC 822
 Message-ID, else the same connector id); drop unambiguous noise (calendar
-invites and responses, bulk mail marked by a Gmail promotions/social/updates
-label, a List-Unsubscribe header or Outlook's `other` classification, and
+invites and responses, bulk mail marked by a Gmail promotions/social label
+(never `updates`: renewals, invoices and security notices live there), a List-Unsubscribe header or Outlook's `other` classification, and
 no-reply senders only with --drop-noreply); strip quoted history from each
 message; group by thread; cap each message's text. Mail from a --vip sender
 (comma separated addresses or domains) is never dropped. Bulk drops keep every
@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import email.utils
+import html
 import json
 import re
 import sys
@@ -49,7 +50,7 @@ PREFIX_RE = re.compile(r"^\s*((re|fw|fwd|rv|sv|vs|aw|wg|tr|enc|r)\s*(\[\d+\])?\s
 CALENDAR_SUBJECT_RE = re.compile(
     r"^\s*(invitation|updated invitation|invitation updated|accepted|declined|tentatively accepted|"
     r"tentative|canceled event|cancelled event|canceled|cancelled)\s*(:|@)", re.I)
-BULK_LABELS = {"CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_UPDATES"}
+BULK_LABELS = {"CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL"}
 NOREPLY_RE = re.compile(r"^(no[-_.]?reply|do[-_.]?not[-_.]?reply|donotreply|mailer-daemon|postmaster)([+._-].*)?$", re.I)
 
 # Where a reply's quoted history starts: the first line that matches cuts the rest.
@@ -150,13 +151,11 @@ def _iso(d):
 
 def _strip_html(text: str) -> str:
     if not re.search(r"<(html|body|div|p|br|table|span)\b", text, re.I):
-        return text
+        return html.unescape(text)  # a Gmail snippet is plain text with entities (`can&#39;t`)
     text = re.sub(r"(?is)<(script|style|head)\b.*?</\1>", "", text)
     text = re.sub(r"(?i)<br\s*/?>|</(p|div|tr|li|h\d)>", "\n", text)
     text = re.sub(r"(?s)<[^>]+>", "", text)
-    for a, b in (("&nbsp;", " "), ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", '"'), ("&#39;", "'")):
-        text = text.replace(a, b)
-    return text
+    return html.unescape(text).replace("\xa0", " ")
 
 
 def _header(msg: dict, name: str):
@@ -188,7 +187,7 @@ def normalize_message(raw: dict, thread_hint=None) -> dict:
         sender_name = re.sub(r"<[^>]*>", "", sender_raw).strip().strip('"')
         if "@" in sender_name:
             sender_name = ""
-    body_raw = _first(raw, "plainBody", "body", "bodyText", "text", "bodyPreview", "snippet", "preview")
+    body_raw = _first(raw, "plaintextBody", "plainBody", "body", "bodyText", "text", "bodyPreview", "snippet", "summary", "preview", "htmlBody")
     msgid = _header(raw, "Message-ID") or _first(raw, "rfc822MessageId", "internetMessageId", "messageId", "message_id")
     labels = raw.get("labels") if raw.get("labels") is not None else raw.get("labelIds")
     labels = [str(x).upper() for x in (labels if isinstance(labels, (list, tuple)) else [labels] if labels else [])]
@@ -202,7 +201,7 @@ def normalize_message(raw: dict, thread_hint=None) -> dict:
         "subject": " ".join(str(_first(raw, "subject", "title") or "").split()),
         "sender": sender,
         "sender_name": sender_name,
-        "recipients": _addrs(_first(raw, "to", "toRecipients")) + _addrs(_first(raw, "cc", "ccRecipients")),
+        "recipients": _addrs(_first(raw, "to", "toRecipients", "recipients")) + _addrs(_first(raw, "cc", "ccRecipients")),
         "date": _parse_date(_first(raw, "date", "receivedDateTime", "internalDate", "sentDateTime", "sent")),
         "text": _strip_html(_text_of(body_raw)),
         "labels": labels,
@@ -215,10 +214,12 @@ def normalize_message(raw: dict, thread_hint=None) -> dict:
 
 
 def is_vip(sender: str, vips: list) -> bool:
-    domain = sender.rsplit("@", 1)[-1]
+    local, _, domain = sender.rpartition("@")
     for vip in vips:
         if "@" in vip:
-            if sender == vip:
+            # Gmail's search returns addresses without the dots before the @.
+            v_local, _, v_domain = vip.rpartition("@")
+            if domain == v_domain and local.replace(".", "") == v_local.replace(".", ""):
                 return True
         elif domain == vip or domain.endswith("." + vip):
             return True
@@ -278,6 +279,8 @@ def _subject_key(subject: str) -> str:
 
 def load_messages(data) -> list:
     if isinstance(data, dict):
+        if not data:  # what Gmail's search returns when nothing matched
+            return []
         data = data.get("messages") if isinstance(data.get("messages"), list) else data.get("threads", [data])
     if not isinstance(data, list):
         raise ValueError("expected a JSON list of messages")
@@ -288,6 +291,8 @@ def load_messages(data) -> list:
         if isinstance(item.get("messages"), list):  # a thread holding messages
             hint = _first(item, "threadId", "conversationId", "id")
             out.extend((m, hint) for m in item["messages"] if isinstance(m, dict))
+        elif "totalResultCount" in item or "moreResults" in item or "nextOffset" in item:
+            continue  # Outlook's search ends with a paging note, not a message
         else:
             out.append((item, None))
     return out

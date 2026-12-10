@@ -76,7 +76,9 @@ def test_page_holds_only_the_template_and_settings(tmp_path: Path) -> None:
 
 
 MS_CAPS = {"mcp": {"servers": [{"server": "Microsoft 365", "tools": [
-    "read_resource", "sharepoint_upload_file", "outlook_calendar_search", "outlook_create_event"]}]}}
+    "read_resource", "sharepoint_upload_file", "outlook_email_search", "outlook_create_reply_draft", "outlook_create_draft",
+    "outlook_update_draft", "outlook_delete_draft", "outlook_forward_mail", "outlook_send_mail", "outlook_calendar_search",
+    "outlook_create_event"]}]}, "sample": {}}
 
 
 def test_microsoft_builds_with_one_connector(tmp_path: Path) -> None:
@@ -87,13 +89,14 @@ def test_microsoft_builds_with_one_connector(tmp_path: Path) -> None:
     s = settings_of(page.read_text())
     assert s["storage"]["kind"] == "onedrive" and s["storage"]["runs"].endswith("!s2222222222222222222222222222bbbb")
     assert s["storage"]["handoff"].startswith("file:///") and s["storage"]["lessons"] and s["storage"]["config"]
-    assert (s["email"], s["calendar"]) == ("other", "outlook")
+    assert (s["email"], s["calendar"]) == ("outlook", "outlook")
 
 
 def test_microsoft_storage_with_a_google_calendar(tmp_path: Path) -> None:
     cfg = tmp_path / "config.md"
     cfg.write_text((FIX / "config-microsoft.md").read_text()
-                   .replace("- calendar: Outlook calendar (Microsoft 365 connector)", "- calendar: Google Calendar connector"))
+                   .replace("- calendar: Outlook calendar (Microsoft 365 connector)", "- calendar: Google Calendar connector")
+                   .replace("- email: Outlook (Microsoft 365 connector) — inbox and sent", "- email: none"))
     code, _, _, caps = build(cfg, tmp_path)
     assert code == 0
     assert json.loads(caps.read_text())["mcp"]["servers"] == [
@@ -118,8 +121,8 @@ def test_incomplete_config_lists_each_problem(tmp_path: Path) -> None:
 def test_sources_decide_the_connectors(tmp_path: Path) -> None:
     cfg = tmp_path / "config.md"
     cfg.write_text((FIX / "config-google.md").read_text()
-                   .replace("- email: Gmail connector", "- email: Outlook")
-                   .replace("- calendar: Google Calendar connector", "- calendar: Outlook calendar"))
+                   .replace("- email: Gmail connector", "- email: Fastmail")
+                   .replace("- calendar: Google Calendar connector", "- calendar: Fastmail calendar"))
     code, _, page, caps = build(cfg, tmp_path)
     assert code == 0
     manifest = json.loads(caps.read_text())
@@ -127,6 +130,101 @@ def test_sources_decide_the_connectors(tmp_path: Path) -> None:
     assert "sample" not in manifest  # no Gmail, no Delegate: Claude isn't asked for
     s = settings_of(page.read_text())
     assert (s["email"], s["calendar"]) == ("other", "other")
+
+
+def test_outlook_mail_and_calendar_with_notes_on_drive(tmp_path: Path) -> None:
+    """Where the notes live doesn't decide the mailbox: Drive storage with Outlook mail gets every mail feature."""
+    cfg = tmp_path / "config.md"
+    cfg.write_text((FIX / "config-google.md").read_text()
+                   .replace("- email: Gmail connector", "- email: Outlook")
+                   .replace("- calendar: Google Calendar connector", "- calendar: Outlook calendar"))
+    code, _, page, caps = build(cfg, tmp_path)
+    assert code == 0
+    manifest = json.loads(caps.read_text())
+    assert [s["server"] for s in manifest["mcp"]["servers"]] == ["Google Drive", "Microsoft 365"]
+    tools = manifest["mcp"]["servers"][1]["tools"]
+    assert tools == [t for t in MS_CAPS["mcp"]["servers"][0]["tools"] if t != "sharepoint_upload_file"]
+    assert "sample" in manifest
+    s = settings_of(page.read_text())
+    assert (s["email"], s["calendar"]) == ("outlook", "outlook")
+
+
+OUTLOOK_ID = "AQMkADAwATM3" + "x" * 40 + "svc-Nn_wUk="
+OUTLOOK_LINK = "https://outlook.office365.com/owa/?ItemID=" + OUTLOOK_ID.replace("-", "%2F").replace("_", "%2B").replace("=", "%3D") + "&exvsurl=1"
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_outlook_links_give_the_message_id() -> None:
+    out = json.loads(node(
+        'const R=require("./plugins/chief-of-staff/templates/dashboard/radar.js");'
+        f'const L={json.dumps(OUTLOOK_LINK)};'
+        'const doc=l=>"## Needs you now\\n- T-1 — Sign\\n  - kind: owe\\n  - link: <"+l+">\\n## Cursors\\n- format: 2\\n";'
+        'const G="https://mail.google.com/mail/u/0/#all/1a2241f4bc5e6eff";'
+        'const id=(l,m)=>R.parseRadar(doc(l),m).todo[0].threadId;'
+        'console.log(JSON.stringify([id(L,"outlook"),id(L,"gmail"),id(G,"outlook"),id(G),'
+        'R.outlookMessageId(L.replace("outlook.office365.com","outlook.office365.com.evil.example")),'
+        'R.outlookMessageId(L.replace("AQMk","AQQk")),R.outlookMessageId("https://outlook.office.com/mail/inbox")]));'))
+    assert out == [OUTLOOK_ID, None, None, "1a2241f4bc5e6eff", None, None, None]
+
+
+def outlook_mail(script: str) -> list:
+    """Run the page's Outlook functions against a stand-in connector that answers as the real one did (2026-12-10)."""
+    app = (TEMPLATE / "app.js").read_text()
+    part = app[app.index("/* ---------- Outlook mail"):app.index("var CONTACTS = null;")]
+    return json.loads(node(
+        'var SRV={ms:"Microsoft 365"},LOG=[],FAIL={};function htmlText(){}'
+        'var MAIL={a:["Offer","c1","ana@x.com","2026-12-01"],b:["RE: Offer","c1","me@y.com","2026-12-02"],'
+        'c:["Offer","c2","eve@z.com","2026-12-03"],d:["Re: Offer","c1","ana@x.com","2026-12-04",1]};'
+        'function call(s,tool,i){LOG.push([tool,i]);if(FAIL[tool])return Promise.reject({code:"upstream_error"});'
+        'var row=k=>({id:k,subject:MAIL[k][0],sender:MAIL[k][2],recipients:["bob@x.com"],receivedDateTime:MAIL[k][3]+"T09:00:00Z"});'
+        'if(tool==="outlook_email_search")return Promise.resolve((i.folderName?["b"]:Object.keys(MAIL)).map(row).map(x=>JSON.stringify(x)).concat(\'{"totalResultCount":4}\'));'
+        'if(tool==="read_resource"){var k=i.uri.split("/").pop(),m=MAIL[k];return Promise.resolve([JSON.stringify({id:k,subject:m[0],body:{contentType:"text",content:"hi "+k},'
+        'sender:{name:"N",address:m[2]},toRecipients:[{name:"Bob",address:"bob@x.com"}],ccRecipients:[],receivedDateTime:m[3]+"T09:00:00Z",attachments:[],isDraft:!!m[4],conversationId:m[1]})]);}'
+        'return Promise.resolve(["Reply draft created.\\nid: D1\\nwebLink: https://outlook.office365.com/owa/?ItemID=D1"]);}'
+        + part.replace("function htmlText(html)", "function htmlText_(html)") +
+        ';(async()=>{' + script + '})().then(r=>console.log(JSON.stringify(r)),e=>{console.error(e);process.exit(1)});'))
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_outlook_thread_is_one_conversation() -> None:
+    msgs = outlook_mail('return (await msThread("a")).messages;')
+    assert {m["id"] for m in msgs} == {"a", "b"}  # not the same subject in another conversation, not a draft
+    by = {m["id"]: m for m in msgs}
+    assert by["b"]["labelIds"] == ["SENT"] and by["a"]["labelIds"] == []  # whose mail: from Sent Items
+    assert by["a"]["plaintextBody"] == "hi a" and by["a"]["toRecipients"] == ["bob@x.com"]
+    alone = outlook_mail('FAIL.outlook_email_search=1; return (await msThread("a")).messages;')
+    assert [m["id"] for m in alone] == ["a"]  # search down: the message itself still shows
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_outlook_reply_is_a_draft_in_the_thread() -> None:
+    other = 'var o={id:"a",subject:"Offer",sender:"ana@x.com",labelIds:[],attachments:[]};'
+    draft = 'msDraft({to:[TO],subject:SUBJ,body:"Hi <Ana>\\nyes\\n\\nBob",replyToMessageId:"a"},o)'
+    plain = outlook_mail(other + "var p=await " + draft.replace("TO", '"ana@x.com"').replace("SUBJ", '"Re: Offer"') + ";return [p,LOG];")
+    assert plain[0] == {"id": "D1", "viewUrl": "https://outlook.office365.com/owa/?ItemID=D1"}
+    assert plain[1] == [["outlook_create_reply_draft", {"messageId": "a", "body": "<p>Hi &lt;Ana&gt;<br>yes</p><p>Bob</p>", "bodyType": "html"}]]
+    changed = outlook_mail(other + "await " + draft.replace("TO", '"carl@x.com"').replace("SUBJ", '"New"') + ";return LOG;")
+    assert changed[1] == ["outlook_update_draft", {"messageId": "D1", "to": ["carl@x.com"], "subject": "New"}]
+    failed = outlook_mail(other + "FAIL.outlook_update_draft=1;var e=null;try{await " + draft.replace("TO", '"carl@x.com"').replace("SUBJ", '"Re: Offer"') + "}catch(x){e=x.code}return [e,LOG.map(l=>l[0])];")
+    assert failed == ["upstream_error", ["outlook_create_reply_draft", "outlook_update_draft", "outlook_delete_draft"]]
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_outlook_delegate_sends_one_email() -> None:
+    last = 'var m={id:"a",subject:"Offer",sender:"ana@x.com",plaintextBody:"body",attachments:ATT};'
+    fwd = outlook_mail(last.replace("ATT", "[]") + 'await msSend("carl@x.com","S","do it",m);return LOG;')
+    assert fwd == [["outlook_forward_mail", {"messageId": "a", "to": ["carl@x.com"], "comment": "do it"}]]
+    att = outlook_mail(last.replace("ATT", '[{name:"x.pdf"}]') + 'await msSend("carl@x.com","S","do it",m);return LOG;')
+    assert len(att) == 1 and att[0][0] == "outlook_send_mail"  # Outlook refuses to forward attachments
+    assert att[0][1]["subject"] == "Fwd: Offer" and "body" in att[0][1]["body"] and att[0][1]["to"] == ["carl@x.com"]
+    new = outlook_mail('await msSend("carl@x.com","S","do it",null);return LOG;')
+    assert new == [["outlook_send_mail", {"to": ["carl@x.com"], "subject": "S", "body": "<p>do it</p>", "bodyType": "html"}]]
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_outlook_search_survives_odd_typing() -> None:
+    out = outlook_mail('return ["plain",\'"a b"\',\'say "hi\',"(a",")a(","(a b)"].map(msQuery);')
+    assert out == ["plain", '"a b"', "say  hi", "a", "a", "(a b)"]
 
 
 def test_page_calls_only_declared_tools() -> None:
@@ -251,6 +349,35 @@ def test_parser_reads_typed_tasks_and_still_reads_one_line_radars() -> None:
     dele = {x["id"]: x for x in typed["dele"]}
     assert dele["T-9"]["nextCheck"] == "2026-11-18" and dele["T-11"]["delegated"] == {"to": "Laia Mas", "followUp": "2026-11-20"}
     assert out["pri"] == ["Renew the key logistics contracts", "Open the Barcelona office"]
+
+
+def flattened() -> str:
+    """The typed fixture as Google Docs sometimes reads it back: the field bullets at the task's own level."""
+    text = (ROOT / "tests/fixtures/radar/typed-ok/new.md").read_text(encoding="utf-8")
+    return text.replace("\n      \n", "\n\n  \n\n").replace("\n      - ", "\n  - ").replace(
+        "the office opening depends on it.", "the office opening — Barcelona — depends on it.")
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_parser_reads_typed_tasks_whose_fields_lost_their_indent(tmp_path: Path) -> None:
+    flat = tmp_path / "flat.md"
+    flat.write_text(flattened(), encoding="utf-8")
+    out = json.loads(node(
+        'const R=require("./plugins/chief-of-staff/templates/dashboard/radar.js"),fs=require("fs");'
+        'const p=f=>R.parseRadar(fs.readFileSync(f,"utf8"));'
+        f'console.log(JSON.stringify([p("tests/fixtures/radar/typed-ok/new.md"),p({json.dumps(str(flat))})]));'))
+    strip = lambda m: {k: [{a: b for a, b in x.items() if a not in ("why", "matters")} for x in m[k]]  # noqa: E731
+                       for k in ("todo", "dele", "closed", "info")}
+    assert strip(out[0]) == strip(out[1])
+    assert {x["id"]: x["why"] for x in out[1]["todo"]}["T-14"].endswith("opening — Barcelona — depends on it.")
+
+
+def test_checker_reads_typed_tasks_whose_fields_lost_their_indent(tmp_path: Path) -> None:
+    flat, folder = tmp_path / "flat.md", ROOT / "tests/fixtures/radar/typed-ok"
+    flat.write_text(flattened(), encoding="utf-8")
+    run = subprocess.run([sys.executable, str(ROOT / "plugins/chief-of-staff/scripts/check_radar.py"), "--previous",
+                          str(folder / "previous.md"), "--config", str(folder / "config.md"), str(flat)], capture_output=True, text=True)
+    assert run.returncode == 0, run.stdout
 
 
 @pytest.mark.skipif(not NODE, reason="node not installed")
@@ -493,7 +620,13 @@ def test_delegation_handoff_round_trips() -> None:
 
 def test_only_delegate_sends_and_only_on_click() -> None:
     app = (TEMPLATE / "app.js").read_text()
-    sends = [m.start() for m in re.finditer(r'callTool\(SRV\.mail, "(?:send_message|forward)"', app)]
-    assert len(sends) == 2
+    sends = [m.start() for m in re.finditer(r'\bcall(?:Tool)?\(SRV\.mail, "(?:send_message|forward)"|\bmsSend\((?!to,)', app)]
+    assert len(sends) == 3  # Gmail's two and the one call of msSend
     handler = app.rindex('send.addEventListener("click"', 0, sends[0])
-    assert app.index("function delegate(", 0) < handler < sends[0] < sends[1]
+    assert app.index("function delegate(", 0) < handler < sends[0] < sends[-1] < app.index("function block(")
+    # Outlook's two send tools are reachable only through msSend
+    start = app.index("function msSend(")
+    for tool in ("outlook_send_mail", "outlook_forward_mail"):
+        calls = [m.start() for m in re.finditer(r'call(?:Tool)?\(SRV\.ms, "' + tool, app)]
+        assert len(calls) == 1 and start < calls[0] < app.index("\n}", start)
+    assert "send_draft" not in app  # a saved draft is never sent from the page
