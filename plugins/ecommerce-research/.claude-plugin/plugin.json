@@ -1,0 +1,21 @@
+{
+  "name": "ecommerce-research",
+  "version": "0.2.0",
+  "description": "Crawl online stores politely, with a parser tested on 20 products before any full crawl, and compare competitors on pricing, sales, new products, textiles and colors. It remembers each store and repairs its parser when the site changes.",
+  "author": {
+    "name": "nuvel",
+    "url": "https://github.com/Folken2/nuvel"
+  },
+  "homepage": "https://github.com/Folken2/nuvel-plugins/tree/main/plugins/ecommerce-research",
+  "repository": "https://github.com/Folken2/nuvel-plugins",
+  "license": "MIT",
+  "keywords": [
+    "ecommerce",
+    "scraping",
+    "competitor-analysis",
+    "pricing",
+    "fashion",
+    "nuvel"
+  ],
+  "skills": "./skills/"
+}

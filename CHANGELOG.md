@@ -2,6 +2,20 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## ecommerce-research 0.2.0 - 2026-12-10
+
+First release in this marketplace.
+
+### Added
+
+- **Read any online store.** Claude checks the store's rules, writes a parser,
+  shows you 20 sample products, and crawls the rest once you approve.
+- **It remembers each store.** An approved store is saved with known-good
+  products, so later crawls start straight away. If the site changes, a repair
+  only counts when every check still passes.
+- **Compare stores.** A page with every product's photo, price and link, with
+  tabs and filters for pricing, sales, colors, fabrics and campaigns.
+
 ## chief-of-staff 0.15.0 - 2026-12-10
 
 ### Added

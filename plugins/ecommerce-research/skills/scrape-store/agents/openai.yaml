@@ -1,0 +1,5 @@
+interface:
+  display_name: "Scrape a store"
+  short_description: "Crawl an online store into a full, checked catalog"
+  brand_color: "#4F46E5"
+  default_prompt: "Use $scrape-store to read the products on this store page."

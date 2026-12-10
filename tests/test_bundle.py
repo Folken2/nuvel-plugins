@@ -102,5 +102,7 @@ def test_the_cli_writes_the_hub(tmp_path: Path) -> None:
     run = subprocess.run([sys.executable, str(ROOT / "scripts/bundle.py"), "--out",
                           str(tmp_path / "hub")], capture_output=True, text=True)
     assert run.returncode == 0, run.stderr
-    assert f"{len(SKILLS)} skills from 1 plugin(s)" in run.stdout
+    skills = list((ROOT / "plugins").glob("*/skills/*/SKILL.md"))
+    plugins = list((ROOT / "plugins").glob("*/plugin.json"))
+    assert f"{len(skills)} skills from {len(plugins)} plugin(s)" in run.stdout
     assert (tmp_path / "hub" / "index.json").is_file()

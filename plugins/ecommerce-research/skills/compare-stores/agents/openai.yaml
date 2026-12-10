@@ -1,0 +1,5 @@
+interface:
+  display_name: "Compare stores"
+  short_description: "Compare stores on price, sales, fabrics and colors"
+  brand_color: "#4F46E5"
+  default_prompt: "Use $compare-stores to compare the stores I crawled."
