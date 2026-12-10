@@ -301,8 +301,8 @@ def test_a_reply_keeps_everyone_but_the_viewer() -> None:
     part = app[app.index("function emailOf("):app.index("function compose(")] + app[app.index("function sameBox("):app.index("/* ---------- Claude writes into")]
     out = json.loads(node(
         'function mine(m){return (m.labelIds||[]).indexOf("SENT")>=0}' + part +
-        'var m={sender:"ana@x.com",toRecipients:["albertf@gmail.com","bob@x.com"],ccRecipients:["Carl <carl@x.com>","bob@x.com","ana@x.com"],viewUrl:"https://mail.google.com/mail/?authuser=albert.f@gmail.com#all/x"};'
-        'console.log(JSON.stringify([othersOn(m,[m],"ana@x.com"),othersOn(Object.assign({},m,{viewUrl:"",own:["albert.f@gmail.com"]}),[],"ana@x.com").length]));'))
+        'var m={sender:"ana@x.com",toRecipients:["patq@gmail.com","bob@x.com"],ccRecipients:["Carl <carl@x.com>","bob@x.com","ana@x.com"],viewUrl:"https://mail.google.com/mail/?authuser=pat.q@gmail.com#all/x"};'
+        'console.log(JSON.stringify([othersOn(m,[m],"ana@x.com"),othersOn(Object.assign({},m,{viewUrl:"",own:["pat.q@gmail.com"]}),[],"ana@x.com").length]));'))
     assert out[0] == ["bob@x.com", "carl@x.com"]
     assert out[1] == 3  # nothing says which address is the viewer's: nobody is dropped
 
