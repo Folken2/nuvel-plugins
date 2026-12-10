@@ -17,10 +17,10 @@
       "category": "Productivity"
     },
     {
-      "name": "catalog-scout",
+      "name": "ecommerce-research",
       "source": {
         "source": "local",
-        "path": "./plugins/catalog-scout"
+        "path": "./plugins/ecommerce-research"
       },
       "policy": {
         "installation": "AVAILABLE",

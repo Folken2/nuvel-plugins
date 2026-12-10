@@ -1,6 +1,6 @@
 ---
 name: scrape-store
-description: Crawl an online store and extract its full catalog (prices, sales, colors, sizes, fabrics, banners). Use when the user gives a store or collection URL and wants its products, or says "scrape", "crawl", "scrapea", "rastrea", "extrae los productos", "monitor this competitor", asks to refresh earlier data, corrects a value that was read wrong, or asks to save or repair a site.
+description: Crawl an online store that sells products and extract its full catalog (prices, sales, colors, sizes, fabrics, banners). Use when the user gives a store or collection URL and wants its products, or says "scrape this store", "crawl this shop", "scrapea esta tienda", "rastrea esta web", "extrae los productos", asks to refresh a store crawled earlier, corrects a value that was read wrong, or asks to save or repair a store. Not for articles, social media, documents or other sites that do not sell products. To analyze stores already crawled, use compare-stores.
 ---
 
 # Scrape a store

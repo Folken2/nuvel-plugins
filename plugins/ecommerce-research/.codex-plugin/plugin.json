@@ -1,12 +1,12 @@
 {
-  "name": "catalog-scout",
+  "name": "ecommerce-research",
   "version": "0.2.0",
   "description": "Crawl online stores politely, with a parser tested on 20 products before any full crawl, and compare competitors on pricing, sales, new products, textiles and colors. It remembers each store and repairs its parser when the site changes.",
   "author": {
     "name": "nuvel",
     "url": "https://github.com/Folken2/nuvel"
   },
-  "homepage": "https://github.com/Folken2/nuvel-plugins/tree/main/plugins/catalog-scout",
+  "homepage": "https://github.com/Folken2/nuvel-plugins/tree/main/plugins/ecommerce-research",
   "repository": "https://github.com/Folken2/nuvel-plugins",
   "license": "MIT",
   "keywords": [
@@ -19,9 +19,9 @@
   ],
   "skills": "./skills/",
   "interface": {
-    "displayName": "Catalog Scout",
+    "displayName": "Ecommerce Research",
     "shortDescription": "Reads online stores and compares competitors",
-    "longDescription": "Catalog Scout reads online stores within the rules each one publishes. It writes a parser per store, tests it on 20 products, and crawls the rest once you approve the sample. It then compares stores on pricing, sales, new products, fabrics, colors and campaigns, with photos and links.",
+    "longDescription": "Ecommerce Research reads online stores within the rules each one publishes. It writes a parser per store, tests it on 20 products, and crawls the rest once you approve the sample. It then compares stores on pricing, sales, new products, fabrics, colors and campaigns, with photos and links.",
     "developerName": "nuvel",
     "category": "Productivity",
     "capabilities": [

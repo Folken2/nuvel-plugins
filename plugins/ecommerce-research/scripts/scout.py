@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Catalog Scout: robots-aware store crawler. Standard library only, Python 3.9+."""
+"""Ecommerce Research: robots-aware store crawler. Standard library only, Python 3.9+."""
 from __future__ import annotations
 
 import argparse, csv, gzip, hashlib, html, io, json, re, shutil, sqlite3, statistics, sys, time
@@ -12,7 +12,7 @@ from urllib.parse import urljoin, urlsplit
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-AGENT = "CatalogScout"
+AGENT = "EcommerceResearch"
 USER_AGENT = f"{AGENT}/0.1 (agent-initiated; read-only catalog research)"
 MIN_DELAY = 1.0
 MAX_WAIT = 120

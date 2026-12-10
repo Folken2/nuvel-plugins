@@ -1,6 +1,6 @@
 ---
 name: compare-stores
-description: Compare crawled stores and explain what competitors are doing on pricing, sales, new product lines, fabrics, colors and campaigns. Use when the user asks for competitor analysis, "compara con la competencia", "qué está haciendo X", price positioning, or what changed since last time.
+description: Compare stores already crawled with scrape-store and explain what competitors are doing on pricing, sales, new product lines, fabrics, colors and campaigns. Use when the user asks for competitor analysis, "compara con la competencia", "qué está haciendo X", price positioning, the comparison page, or what changed since the last crawl. Not for competitors' ads, SEO, funding or company news. If a store has not been crawled yet, use scrape-store first.
 ---
 
 # Compare stores

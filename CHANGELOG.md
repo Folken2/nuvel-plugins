@@ -2,7 +2,7 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
-## catalog-scout 0.2.0 - 2026-12-10
+## ecommerce-research 0.2.0 - 2026-12-10
 
 First release in this marketplace.
 

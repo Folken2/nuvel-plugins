@@ -34,7 +34,7 @@ plugin, with a manifest for each host.
 
 | Plugin | What it does |
 |---|---|
-| [catalog-scout](plugins/catalog-scout/) | Reads online stores and compares competitors on pricing, sales, new products, fabrics and colors. |
+| [ecommerce-research](plugins/ecommerce-research/) | Reads online stores and compares competitors on pricing, sales, new products, fabrics and colors. |
 | [chief-of-staff](plugins/chief-of-staff/) | Radar, morning brief, meeting prep, weekly review, recall, setup and learn. Microsoft 365 and Google. |
 
 ### Install

@@ -18,14 +18,14 @@
       "homepage": "https://github.com/Folken2/nuvel-plugins/tree/main/plugins/chief-of-staff"
     },
     {
-      "name": "catalog-scout",
+      "name": "ecommerce-research",
       "description": "Crawl online stores politely, with a parser tested on 20 products before any full crawl, and compare competitors on pricing, sales, new products, textiles and colors. It remembers each store and repairs its parser when the site changes.",
       "author": {
         "name": "nuvel"
       },
-      "source": "./plugins/catalog-scout",
+      "source": "./plugins/ecommerce-research",
       "category": "productivity",
-      "homepage": "https://github.com/Folken2/nuvel-plugins/tree/main/plugins/catalog-scout"
+      "homepage": "https://github.com/Folken2/nuvel-plugins/tree/main/plugins/ecommerce-research"
     }
   ]
 }

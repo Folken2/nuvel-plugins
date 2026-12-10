@@ -3,7 +3,7 @@ from contextlib import redirect_stdout
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins/catalog-scout/scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins/ecommerce-research/scripts"))
 import scout
 
 PARSER = '''
@@ -47,7 +47,7 @@ class RobotsTest(unittest.TestCase):
             self.assertEqual(r.allowed("https://s.com" + path), ok, path)
 
     def test_own_group_replaces_star(self):
-        r = scout.Robots("User-agent: *\nAllow: /\nUser-agent: Other\nUser-agent: CatalogScout\nCrawl-delay: 7\nDisallow: /")
+        r = scout.Robots("User-agent: *\nAllow: /\nUser-agent: Other\nUser-agent: EcommerceResearch\nCrawl-delay: 7\nDisallow: /")
         self.assertFalse(r.allowed("https://s.com/x"))
         self.assertEqual(r.delay, 7)
 

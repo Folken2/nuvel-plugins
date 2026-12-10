@@ -1,4 +1,4 @@
-# Catalog Scout
+# Ecommerce Research
 
 Reads online stores politely and compares them on pricing, sales, new products, fabrics and colors.
 
@@ -13,4 +13,4 @@ Sites saved by you live in `scout-data/sites/`. Keep that folder: it is what Cla
 
 Needs Python 3.9 or newer and open internet access. The comparison page also needs Pillow, which Claude installs in a local `.venv`. Results stay in `scout-data/`.
 
-Install: `claude plugin marketplace add Folken2/nuvel-plugins`, then `claude plugin install catalog-scout@nuvel`.
+Install: `claude plugin marketplace add Folken2/nuvel-plugins`, then `claude plugin install ecommerce-research@nuvel`.
