@@ -22,7 +22,7 @@ function t(k, v) { var s = STR.S[LANG][k] || STR.S.en[k] || k; if (v) for (var x
 
 /* ---------- per-viewer memory (never shared, never read by Claude) ---------- */
 var KEY = "cos.dash." + CFG.storage.root;
-var MEM = { doing: {}, closing: {}, read: {}, side: false, theme: "auto", answered: {}, dlg: {}, kept: {}, mailW: 320 };
+var MEM = { doing: {}, closing: {}, read: {}, side: false, theme: "auto", answered: {}, dlg: {}, kept: {}, mailW: 320, sending: {} };
 try { var m0 = JSON.parse(localStorage.getItem(KEY) || "{}"); for (var k0 in MEM) if (m0[k0] != null) MEM[k0] = m0[k0]; } catch (e) {}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(MEM)); } catch (e) {} }
 
@@ -282,12 +282,16 @@ function load(fresh) {
   return boot.then(function (m) {
     booted = true; mcp = m;
     if (!mcp) { ST.phase = "nomcp"; render(); return; }
+    if (fresh) INBOX.t = DRAFTS.t = 0;  // the next look at Mail reloads the inbox and the drafts
     return mcp.listTools().then(function (lt) {
       var has = {}; (lt.servers || []).forEach(function (s) { (s.tools || []).forEach(function (x) { has[s.server + "/" + x.name] = 1; }); });
       var ms = function (tool) { return !!has[SRV.ms + "/" + tool]; };
       ST.canDraft = MSMAIL ? ms("outlook_create_reply_draft") && ms("outlook_create_draft") : CFG.email === "gmail" && !!has[SRV.mail + "/create_draft"];
       ST.canEvent = ST.calOn && !!(MSCAL ? has[SRV.ms + "/outlook_create_event"] : has[SRV.cal + "/create_event"]);
       ST.canRead = MSMAIL ? ms("read_resource") && ms("outlook_email_search") : CFG.email === "gmail" && !!has[SRV.mail + "/get_thread"];
+      ST.canDrafts = ST.canRead && (MSMAIL || !!has[SRV.mail + "/list_drafts"]);
+      ST.canFile = ST.canRead && (MSMAIL ? ms("outlook_modify_labels") : !!has[SRV.mail + "/unlabel_thread"] && !!has[SRV.mail + "/label_thread"]);
+      ST.canReply = ST.canDraft && ST.canRead && (MSMAIL ? ms("outlook_send_draft") && ms("outlook_update_draft") : !!has[SRV.mail + "/send_message"]);
       ST.canSend = ST.canRead && (MSMAIL ? ms("outlook_send_mail") && ms("outlook_forward_mail") : !!has[SRV.mail + "/send_message"] && !!has[SRV.mail + "/forward"]);
     }).catch(function () {}).then(function () {
       return Promise.all([
@@ -902,47 +906,57 @@ function vFyi() {
   return v;
 }
 
-/* ---------- mail: the flagged emails, read like an inbox ---------- */
+/* ---------- mail: the inbox, and the emails the radar flagged ---------- */
 function mailAll() { return rankTodo(openTodo().filter(function (x) { return x.threadId; })); }
 function forToday(x) { return x.kind === "needs" || (x.due && dd(today(), x.due) <= 0); }
 function mailToday() { return mailAll().filter(forToday); }
-var mailSel = null, mailOpenMsg = {}, mailQ = "", mailF = "";
+var mailSel = null, mailOpenMsg = {}, mailQ = "", mailF = "", mailBox = "inbox", mailPool = [];
 function vMail() {
   var v = h("div", { class: "view mailv" + (mailSel ? " reading" : "") });
   var head = h("div", { class: "mail-h" }, h("h1", { class: "v-h1", text: t("mail") }), h("p", { class: "v-sub", text: t("mailSub") }));
   v.append(head);
   var n = stateNotice(); if (n) v.append(n);
-  var e = listEmpty("todo"); if (e) { v.append(e); return v; }
+  var flagged = mailBox === "flagged", e = flagged || !ST.canRead ? listEmpty("todo") : null; if (e && !ST.canRead) { v.append(e); return v; }
   if (!ST.canRead) { v.append(h("div", { class: "empty", text: t("mailOff", { m: PROV.mail }) })); return v; }
   var src = mailAll(), q = mailQ.trim(), ql = q.toLowerCase();
+  var drafts = mailBox === "drafts";
+  if (!flagged) wantInbox();
+  wantDrafts();
+  var box = inboxItems(), unread = box.filter(function (x) { return x.unread; });
   v.append(h("div", { class: "vtools mtools" },
+    h("span", { class: "seg", role: "group" }, [["inbox", t("inbox")], ["unread", t("unread") + (unread.length ? " (" + unread.length + ")" : "")], ["flagged", t("flagged") + (src.length ? " (" + src.length + ")" : "")]].concat(ST.canDrafts ? [["drafts", t("drafts") + (DRAFTS.items.length ? " (" + DRAFTS.items.length + (DRAFTS.more ? "+" : "") + ")" : "")]] : []).map(function (s) {
+      return h("button", { type: "button", "aria-pressed": String(mailBox === s[0]), onclick: function () { mailBox = s[0]; mailSel = null; mailS = mailF = mailP = ""; render(); }, text: s[1] }); })),
     h("input", { class: "tsearch", type: "search", id: "msearch", placeholder: t("mailSearchPH", { m: PROV.mail }), "aria-label": t("mailSearchPH", { m: PROV.mail }), value: mailQ,
       oninput: function (ev) { mailQ = ev.target.value; render(); refocus("msearch"); clearTimeout(gTimer); gTimer = setTimeout(function () { mailSearch(mailQ.trim()); }, 350); } })));
+  if (e) { v.append(e); return v; }  // no radar yet: the inbox still works, the flagged emails don't
+  if (drafts) src = DRAFTS.items;
+  else if (!flagged) src = mailBox === "unread" ? box.filter(function (x) { return x.unread || x.key === mailSel; }) : box;
   // facets: one pick per group (status, why, person); counts are over the search's matches
   var hits = src.filter(function (x) { return matchQ(x, ql); });
-  var facets = mailFacets(hits);
+  var facets = flagged ? mailFacets(hits) : null;
   if (facets) v.append(facets);
   var all = hits.filter(passMail), td = all.filter(forToday), later = all.filter(function (x) { return !forToday(x); });
   var ext = mailExtra(q, src);
-  if (!src.length && !q) { v.append(h("div", { class: "empty", text: t("mailEmpty") })); return v; }
-  var pool = all.concat(ext.items);
+  if (flagged && !src.length && !q) { v.append(h("div", { class: "empty", text: t("mailEmpty") })); return v; }
+  var pool = mailPool = all.concat(ext.items);
   var sel = pool.filter(function (x) { return x.key === mailSel; })[0] || null;
   if (!sel) mailSel = null;
   var wide = document.getElementById("main").clientWidth > 760;
   if (!sel && wide && pool.length) { sel = pool[0]; mailSel = sel.key; }
   var list = h("div", { class: "mlist", role: "list" });
   function row(x) {
-    return h("button", { class: "mrow" + (sel === x ? " on" : ""), type: "button", role: "listitem", "aria-current": sel === x ? "true" : null,
-      onclick: function () { mailSel = x.key; use("mail.open"); render(); document.getElementById("main").scrollTop = 0; } },
+    return h("button", { class: "mrow" + (sel === x ? " on" : "") + (x.unread ? " unread" : ""), type: "button", role: "listitem", "aria-current": sel === x ? "true" : null,
+      onclick: function () { pickMail(x); if (!wide) document.getElementById("main").scrollTop = 0; } },
       h("span", { class: "av", text: initials(x.who || x.title) }),
       h("span", { class: "mm" }, h("span", { class: "mt" }, h("b", { text: x.who || kindLabel(x.kind) }), x.ext ? h("span", { class: "sig muted", text: x.when || "" }) : signal(x, false)),
-        h("span", { class: "ms", text: x.title }), x.why ? h("span", { class: "mw", text: x.why }) : null));
+        h("span", { class: "ms", text: x.title }), x.task || hasDraft(x) ? h("span", { class: "mw" }, x.task ? h("span", { class: "chip ready", text: kindLabel(x.task.kind) }) : null, hasDraft(x) ? h("span", { class: "chip drafted", text: t("draftChip") }) : null) : null, x.why ? h("span", { class: "mw", text: x.why }) : null));
   }
-  [["mailToday", td], ["mailLater", later]].forEach(function (g) {
+  (flagged ? [["mailToday", td], ["mailLater", later]] : inboxGroups(all)).forEach(function (g) {
     if (!g[1].length) return;
     list.append(h("div", { class: "grp" }, h("span", { text: t(g[0]) }), h("span", { class: "n", text: String(g[1].length) })));
     g[1].forEach(function (x) { list.append(row(x)); });
   });
+  if (drafts) draftsFoot(list, all, q); else if (!flagged) inboxFoot(list, all, q);
   if (!all.length && (mailS || mailF || mailP)) list.append(h("div", { class: "empty", text: t("matches", { n: 0 }) }));
   if (q.length >= 2) {  // the rest of the mailbox: the mailbox's own search, so from:, has:attachment and the like work
     list.append(h("div", { class: "grp" }, h("span", { text: t("allMail", { m: PROV.mail }) }), ext.items.length ? h("span", { class: "n", text: String(ext.items.length) }) : null));
@@ -958,6 +972,174 @@ function vMail() {
   v.append(grid);
   return v;
 }
+function pickMail(x) { mailSel = x.key; use("mail.open"); if (x.unread) setUnread(x, false); else render(); }
+
+/* ---------- the inbox itself ----------
+ * Gmail's search gives neither dates nor date order (nor, in its fuller views, every thread), and no page token. So:
+ * ask for the thread ids of a date range, read each thread's headers, and sort here. Tested live 2026-12-10. */
+var INBOX = { items: [], busy: false, t: 0, n: 1, error: null, cut: false, end: false }, HIDDEN = {}, INBOX_DAYS = 7, INBOX_PAGE = 25;
+function wantInbox(more) {  // load it on first look, again when it's 2 minutes old, or one step further back
+  if (INBOX.busy || !ST.canRead || (!more && INBOX.t && Date.now() - INBOX.t < 120000)) return;
+  var n = INBOX.n + (more ? 1 : 0); INBOX.busy = true; INBOX.error = null; INBOX.cut = false;
+  (MSMAIL ? msInbox(n) : gmailInbox(n)).then(function (items) {
+    INBOX.items = items.sort(function (a, b) { return b.at - a.at; }); INBOX.n = n;
+  }).catch(function (e) { INBOX.error = e; }).then(function () {
+    INBOX.busy = false; INBOX.t = Date.now();
+    if (cur === "mail") { var f = document.activeElement && document.activeElement.id === "msearch"; render(); if (f) refocus("msearch"); }
+  });
+  if (more) render();
+}
+function gmailInbox(n) {
+  var t0 = today(), to = addDays(t0, 2), from = addDays(t0, -INBOX_DAYS * n);
+  return gmailIds(from, to).then(function (ids) {
+    ids = ids.filter(function (id, i) { return ids.indexOf(id) === i; });
+    return eachLimited(ids, 6, function (id) { return call(SRV.mail, "get_thread", { threadId: id, messageFormat: "MINIMAL" }, true).then(function (p) { return gmailRow(id, p.messages || []); }); });
+  }).then(function (got) {
+    var ok = got.filter(function (g) { return g.value; });
+    if (got.length && !ok.length) throw got[0].error;
+    return got.map(function (g) { return g.value || gmailRow(g.item, []); });  // one it won't show keeps its place, with a link
+  });
+}
+function gmailIds(from, to) {  // at most 50 come back, with no way to ask for the rest: halve the range until it fits
+  var day = function (d) { return d.replace(/-/g, "/"); };
+  return call(SRV.mail, "search_threads", { query: "in:inbox after:" + day(from) + " before:" + day(to), pageSize: 50, view: "THREAD_VIEW_IDS_ONLY" }, true).then(function (p) {
+    var ids = (p.threads || []).map(function (x) { return x.id; }), days = dd(from, to);
+    if (ids.length < 50) return ids;
+    if (days <= 1) { INBOX.cut = true; return ids; }
+    var mid = addDays(from, Math.floor(days / 2));
+    return Promise.all([gmailIds(mid, to), gmailIds(from, mid)]).then(function (r) { return r[0].concat(r[1]); });
+  });
+}
+function gmailRow(id, msgs) {
+  msgs = msgs.slice().sort(function (a, b) { return (+a.internalDate || 0) - (+b.internalDate || 0); });
+  var theirs = msgs.filter(function (m) { return !mine(m); }), m = theirs[theirs.length - 1] || msgs[msgs.length - 1] || {};
+  return inboxItem(id, plain(m.subject), m.sender ? nameOf(m, m.sender) || m.sender : "", plain(m.snippet), "https://mail.google.com/mail/u/0/#all/" + id, +m.internalDate || 0,
+    msgs.some(function (x) { return (x.labelIds || []).indexOf("UNREAD") >= 0; }), !msgs.length);
+}
+function msInbox(n) {
+  var pages = []; for (var i = 0; i < n; i++) pages.push(i);
+  return Promise.all(pages.map(function (i) { return msSearch({ folderName: "Inbox", order: "newest", limit: INBOX_PAGE, offset: i * INBOX_PAGE }, true); })).then(function (r) {
+    INBOX.end = r[r.length - 1].length < INBOX_PAGE;
+    var seen = {};
+    return [].concat.apply([], r).filter(function (m) { return seen[m.id] ? false : seen[m.id] = true; }).map(function (m) {
+      return Object.assign(inboxItem(m.id, m.subject, m.senderName || m.sender || "", plain(m.summary), m.webLink, Date.parse(m.receivedDateTime) || 0, m.isRead === false, false), { from: String(m.sender || "").toLowerCase() }); });
+  });
+}
+function inboxItem(id, subject, who, why, link, at, unread, blocked) {
+  var p = at ? parts(new Date(at)) : null;
+  return { key: "i:" + id, ext: true, inbox: true, threadId: id, title: subject || t(blocked ? "mailLoadFail" : "noSubject"), who: who, why: why, link: link, at: at,
+    day: p ? p.date : "", when: !p ? "" : p.date === today() ? p.hm : rel(p.date), unread: unread };
+}
+function eachLimited(list, n, fn) {  // [{item, value | error}], at most n at once
+  var out = [], next = 0;
+  function run() {
+    if (next >= list.length) return Promise.resolve();
+    var i = next++;
+    return fn(list[i]).then(function (v) { out[i] = { item: list[i], value: v }; }, function (e) { out[i] = { item: list[i], error: e }; }).then(run);
+  }
+  var runs = []; for (var k = 0; k < Math.min(n, list.length); k++) runs.push(run());
+  return Promise.all(runs).then(function () { return out; });
+}
+function inboxItems() {  // what's in it now; an email that is also an open task carries it
+  var tasks = {}; openTodo().forEach(function (x) { if (x.threadId) tasks[x.threadId] = x; });
+  return INBOX.items.filter(function (x) { return !HIDDEN[x.threadId]; }).map(function (x) { x.task = tasks[x.threadId] || null; return x; });
+}
+function inboxGroups(items) {
+  var g = { today: [], yesterday: [], thisWeek: [], older: [] };
+  items.forEach(function (x) { var n = x.day ? dd(x.day, today()) : 99; g[n <= 0 ? "today" : n === 1 ? "yesterday" : n < 7 ? "thisWeek" : "older"].push(x); });
+  return Object.keys(g).map(function (k) { return [k, g[k]]; });
+}
+function inboxFoot(list, shownItems, q) {
+  if (INBOX.error) { list.append(h("div", { class: "mhint" }, errText(INBOX.error, MAILSRV) + " ", h("button", { class: "ghost", type: "button", onclick: function () { INBOX.t = 0; render(); }, text: t("retry") }))); return; }
+  if (INBOX.busy) { list.append(h("div", { class: "mhint", text: t("inboxLoading") })); return; }
+  if (!shownItems.length && !q) list.append(h("div", { class: "empty", text: t(mailBox === "unread" ? "unreadNone" : "inboxNone") }));
+  if (INBOX.cut) list.append(h("div", { class: "mhint", text: t("inboxCut", { m: PROV.mail }) }));
+  if (!INBOX.end) list.append(h("button", { class: "ghost", type: "button", onclick: function () { wantInbox(true); }, text: t("inboxMore") }));
+}
+/* ---------- drafts: listed and read here, finished in the mailbox ----------
+ * Never edited from the page: Gmail's update_draft drops a draft's attachments. Tested live 2026-12-10. */
+var DRAFTS = { items: [], busy: false, t: 0, n: 1, error: null, more: false }, SAVED = {};  // SAVED: threadId -> when a draft was saved here
+function wantDrafts(more) {
+  if (DRAFTS.busy || !ST.canDrafts || (!more && DRAFTS.t && Date.now() - DRAFTS.t < 120000)) return;
+  var n = DRAFTS.n + (more ? 1 : 0); DRAFTS.busy = true; DRAFTS.error = null;
+  (MSMAIL ? msDrafts(n) : gmailDrafts(n, null, [])).then(function (items) { DRAFTS.items = items.sort(function (a, b) { return b.at - a.at; }); DRAFTS.n = n; })
+    .catch(function (e) { DRAFTS.error = e; }).then(function () {
+      DRAFTS.busy = false; DRAFTS.t = Date.now();
+      if (cur === "mail") { var f = document.activeElement && document.activeElement.id === "msearch"; render(); if (f) refocus("msearch"); }
+    });
+  if (more) render();
+}
+function gmailDrafts(n, token, got) {
+  return call(SRV.mail, "list_drafts", Object.assign({ pageSize: 25, view: "DRAFT_VIEW_FULL" }, token ? { pageToken: token } : {}), true).then(function (p) {
+    got = got.concat(p.drafts || []); DRAFTS.more = !!p.nextPageToken;
+    return p.nextPageToken && n > 1 ? gmailDrafts(n - 1, p.nextPageToken, got) : got.map(function (d) {
+      return draftItem(d.id, d.threadId, plain(d.subject), d.toRecipients, plain(d.snippet), d.viewUrl, Date.parse(d.date) || 0, d.plaintextBody || htmlText(d.htmlBody || "")); });
+  });
+}
+function msDrafts(n) {
+  var pages = []; for (var i = 0; i < n; i++) pages.push(i);
+  return Promise.all(pages.map(function (i) { return msSearch({ folderName: "Drafts", order: "newest", limit: INBOX_PAGE, offset: i * INBOX_PAGE }, true); })).then(function (r) {
+    DRAFTS.more = r[r.length - 1].length === INBOX_PAGE;
+    return [].concat.apply([], r).map(function (m) { return draftItem(m.id, m.id, m.subject, m.recipients, plain(m.summary), m.webLink, Date.parse(m.receivedDateTime) || 0, null); });
+  });
+}
+function draftItem(id, threadId, subject, to, why, link, at, body) {
+  var x = inboxItem(threadId, subject, (to || []).join(", ") || t("noRecipient"), why, link, at, false, false);
+  return Object.assign(x, { key: "d:" + id, inbox: false, draft: true, draftId: id, to: to || [], body: body });
+}
+function draftsOf(x) {  // the drafts that answer this email
+  if (x.draft) return [];
+  return DRAFTS.items.filter(function (d) {
+    if (!MSMAIL) return d.threadId === x.threadId;
+    return x.inbox && d.at >= x.at && baseSubject(d.title) === baseSubject(x.title) &&  // Outlook's lists name no conversation
+      d.to.some(function (a) { return a.toLowerCase() === x.from; });
+  });
+}
+function hasDraft(x) { return !x.draft && (Date.now() - (SAVED[x.threadId] || 0) < 120000 || draftsOf(x).length > 0); }
+function draftCard(d) {
+  var u = safeUrl(d.link), body = h("div", { class: "mbody", text: d.body || d.why || "" });
+  if (d.body == null) msRead(d.draftId).then(function (m) { body.textContent = msMessage(m, {}).plaintextBody.trim(); }).catch(function () {});  // the summary stays
+  return h("div", { class: "msg open" }, h("div", { class: "mhead" }, h("span", { class: "av", text: "✎" }),
+    h("span", { class: "mfrom" }, h("b", {}, h("span", { class: "chip drafted", text: t("draftChip") })), h("span", { class: "maddr", text: t("toL") + " " + d.who })),
+    u ? h("a", { class: "act", href: u, target: "_blank", rel: "noopener", text: t("openDraft") }) : h("span", { class: "mdate", text: d.when })), body);
+}
+function draftsFoot(list, shownItems, q) {
+  if (DRAFTS.error) { list.append(h("div", { class: "mhint" }, errText(DRAFTS.error, MAILSRV) + " ", h("button", { class: "ghost", type: "button", onclick: function () { DRAFTS.t = 0; render(); }, text: t("retry") }))); return; }
+  if (DRAFTS.busy) { list.append(h("div", { class: "mhint", text: t("draftsLoading") })); return; }
+  if (!shownItems.length && !q) list.append(h("div", { class: "empty", text: t("draftsNone") }));
+  if (DRAFTS.more) list.append(h("button", { class: "ghost", type: "button", onclick: function () { wantDrafts(true); }, text: t("draftsMore") }));
+}
+function archive(x) {  // out of the inbox after an undo window, so undo never has to move anything back
+  if (!ST.canFile || HIDDEN[x.threadId]) return;
+  var i = mailPool.indexOf(x), nx = mailPool[i + 1] || mailPool[i - 1];
+  if (mailSel === x.key) mailSel = nx && document.getElementById("main").clientWidth > 760 ? nx.key : null;
+  var p = HIDDEN[x.threadId] = { sent: false, timer: 0, send: function () {
+    clearTimeout(p.timer); if (p.sent) return; p.sent = true;
+    (MSMAIL ? call(SRV.ms, "outlook_modify_labels", { messageId: x.threadId, moveToFolderId: "archive" })
+      : call(SRV.mail, "unlabel_thread", { threadId: x.threadId, labelIds: ["INBOX"] })).then(function () {
+      INBOX.items = INBOX.items.filter(function (y) { return y.threadId !== x.threadId; }); delete HIDDEN[x.threadId];
+    }).catch(function (e) { delete HIDDEN[x.threadId]; use("error.gmail"); if (cur === "mail") render(); toast(t("archiveFail", { e: errText(e, MAILSRV) })); });
+  } };
+  p.timer = setTimeout(p.send, 6000);
+  use("mail.archive"); render();
+  toast(t("archived"), { label: t("undo"), fn: function () {
+    if (p.sent) { toast(t("alreadyArchived", { m: PROV.mail })); return; }
+    clearTimeout(p.timer); delete HIDDEN[x.threadId]; mailSel = x.key; render(); } });
+}
+function setUnread(x, on) {  // Gmail only: the Microsoft 365 connector can't mark an email read
+  if (MSMAIL || !ST.canFile) { render(); return; }
+  x.unread = on; render();
+  (on ? call(SRV.mail, "label_thread", { threadId: x.threadId, labelIds: ["UNREAD"] }) : call(SRV.mail, "unlabel_thread", { threadId: x.threadId, labelIds: ["UNREAD"] }))
+    .catch(function () { x.unread = !on; if (cur === "mail") render(); });
+}
+function mailKey(k) {  // j/k move, e archives, r replies
+  var i = mailPool.map(function (x) { return x.key; }).indexOf(mailSel), x = mailPool[i];
+  if (k === "j" || k === "k") { var y = mailPool[i < 0 ? 0 : i + (k === "j" ? 1 : -1)]; if (y) { pickMail(y); var on = document.querySelector(".mrow.on"); if (on) on.scrollIntoView({ block: "nearest" }); } return true; }
+  if (k === "e" && x && x.inbox && ST.canFile) { archive(x); return true; }
+  if (k === "r" && x && !x.draft && ST.canDraft) { mailReply(x); return true; }
+  return false;
+}
+function mailReply(x) { var k = x.task || (x.ext ? null : x); if (k) openSheet(k, "todo", "reply"); else replySheet(x); }
 var mailS = "", mailP = "", gTimer = null, FOUND = {};
 var MAIL_STATUS = [["today", "fToday", forToday], ["overdue", "fOverdue", function (x) { return !!x.due && dd(today(), x.due) < 0; }],
   ["draft", "fDraft", function (x) { return !!prepared(x); }], ["looks", "fLooks", function (x) { return !!looksDone(x); }]];
@@ -1007,13 +1189,13 @@ function mailExtra(q, src) {  // the search's results in the whole mailbox, minu
   var mine = {}; src.forEach(function (x) { mine[x.threadId] = 1; });
   return { state: g.state, error: g.error, items: g.items.filter(function (x) { return !mine[x.threadId]; }) };
 }
-function replySheet(x) {  // reply to any email, not only a task's: a draft, never sent from here
+function replySheet(x, m) {  // reply to any email, not only a task's
   sheetOpen = { x: x, set: "mail" }; use("task.open");
   var s = document.getElementById("sheet"); s.replaceChildren(); s.setAttribute("aria-label", x.title);
   var body = h("div", { class: "sh-body" }, h("h2", { class: "sh-title", text: x.title }));
   s.append(h("div", { class: "sh-top" }, h("span", { class: "chip", text: PROV.mail }), h("button", { class: "ghost x", type: "button", onclick: closeSheet, text: t("close") })), body);
   s.classList.add("on"); s.setAttribute("aria-hidden", "false"); document.getElementById("scrim").classList.add("on");
-  compose(body, x, "reply", h("div"));
+  compose(body, x, m || "reply", h("div"));
 }
 function mailResize(grid, handle) {  // drag (or arrow keys) to set the list's width; remembered on this device; double-click resets
   function set(w) { w = Math.max(220, Math.min(600, Math.round(w))); MEM.mailW = w; grid.style.setProperty("--mlw", w + "px"); handle.setAttribute("aria-valuenow", String(w)); }
@@ -1029,19 +1211,23 @@ function mailResize(grid, handle) {  // drag (or arrow keys) to set the list's w
 }
 function reader(x) {
   var pane = h("article", { class: "mread", "aria-label": x.title });
-  var u = safeUrl(x.link);
+  var u = safeUrl(x.link), task = x.task || (x.ext ? null : x);
   pane.append(h("div", { class: "mbar" },
     h("button", { class: "ghost mback", type: "button", onclick: function () { mailSel = null; render(); } }, svg(ICON.back), t("back")),
     h("span", { class: "sp" }),
-    ST.canDraft ? h("button", { class: "act", type: "button", onclick: function () { if (x.ext) replySheet(x); else openSheet(x, "todo", "reply"); }, text: x.kind === "decide" ? t("decide") : t("reply") }) : null,
-    ST.canSend && x.id ? h("button", { class: "act", type: "button", onclick: function () { openSheet(x, "todo", "delegate"); }, text: t("delegate") }) : null,
-    x.ext ? null : h("button", { class: "act", type: "button", onclick: function () { mailSel = null; requestClose(x, "done"); }, text: t("st_done") }),
+    ST.canDraft && !x.draft ? h("button", { class: "act", type: "button", onclick: function () { mailReply(x); }, text: task && task.kind === "decide" ? t("decide") : t("reply") }) : null,
+    ST.canSend && task && task.id ? h("button", { class: "act", type: "button", onclick: function () { openSheet(task, "todo", "delegate"); }, text: t("delegate") }) : null,
+    task ? h("button", { class: "act", type: "button", onclick: function () { if (!x.inbox) mailSel = null; requestClose(task, "done"); }, text: t("st_done") }) : null,
+    x.inbox && ST.canFile ? h("button", { class: "act", type: "button", title: t("archive") + " (e)", onclick: function () { archive(x); }, text: t("archive") }) : null,
+    x.inbox && ST.canFile && !MSMAIL && !x.unread ? h("button", { class: "act", type: "button", onclick: function () { setUnread(x, true); }, text: t("markUnread") }) : null,
     u ? h("a", { class: "act", href: u, target: "_blank", rel: "noopener", title: t("openIn", { m: PROV.mail }) }, svg(ICON.ext)) : null));
   pane.append(h("h2", { class: "msubj", text: x.title }));
-  var meta = x.ext ? "" : [kindLabel(x.kind), x.why].filter(Boolean).join(" · ");
+  var meta = !task ? "" : [kindLabel(task.kind), task.why].filter(Boolean).join(" · ");
   if (meta) pane.append(h("p", { class: "mwhy", text: meta }));
   var msgsBox = h("div", { class: "msgs" }, h("div", { class: "skel", style: "height:90px;border-radius:10px" }), h("div", { class: "skel", style: "height:220px;border-radius:10px" }));
+  if (x.draft) { pane.append(h("div", { class: "msgs" }, draftCard(x))); return pane; }
   pane.append(msgsBox);
+  var ds = draftsOf(x); if (ds.length) pane.append(h("div", { class: "msgs", style: "margin-top:8px" }, ds.map(draftCard)));
   thread(x.threadId).then(function (msgs) {
     if (mailSel !== x.key) return;
     if (!msgs.length) { msgsBox.replaceChildren(h("div", { class: "empty", text: t("mailNone") })); return; }
@@ -1136,6 +1322,7 @@ function openSheet(x, set, mode) {
   acts.append(h("div", { class: "why-note", text: t("neverSent") }));
   s.classList.add("on"); s.setAttribute("aria-hidden", "false"); document.getElementById("scrim").classList.add("on");
   if (mode === "reply" && canMail) compose(body, x, prep ? "prepared" : "reply", acts);
+  if (mode === "restore" && canMail && RESTORE[x.key]) compose(body, x, RESTORE[x.key].m, acts);
   if (mode === "delegate" && canDelegate) delegate(body, x, acts);
   setTimeout(function () { var b = s.querySelector(".x"); if (b) b.focus(); }, 60);
 }
@@ -1146,7 +1333,7 @@ function compose(body, x, m, acts) {
   var tpl = m === "prepared" ? "reply" : m;
   var text = (STR.DRAFT[LANG] || STR.DRAFT.en)[tpl].split("{f}").join(first || "").split("{me}").join(me).replace(/^(Hi|Hola) ,/, "$1,").replace(/^(Hola) :/, "$1:");
   var ref = { msgId: null }, ai = m !== "prepared", ctl = { ac: null }, ctx = { msgs: null };
-  var to = h("input", { type: "email", autocomplete: "off" }), subj = h("input", { type: "text", value: x.title });
+  var to = h("input", { type: "email", autocomplete: "off" }), cc = h("input", { type: "text", autocomplete: "off" }), subj = h("input", { type: "text", value: x.title });
   var msg = h("textarea", ai ? { placeholder: t("dlgMsgPh") } : {}, ai ? "" : text);
   var ask = h("input", { type: "text", placeholder: t("dlgAskPh") });
   var write = h("button", { class: "bigbtn", type: "button", text: t("writeClaude") });
@@ -1156,30 +1343,50 @@ function compose(body, x, m, acts) {
       .then(function (ok) { if (!ok && !msg.value.trim()) msg.value = text; });
   }
   write.addEventListener("click", function () { draft(false); });
-  var err = h("div", { class: "sh-err", hidden: true }), notes = h("ul", { class: "notes", hidden: true }), warned = false;
-  var saveBtn = h("button", { class: "bigbtn pri", type: "button", text: t("saveDraft", { m: PROV.mail }), onclick: function () {
-    var addr = to.value.trim(); if (!/^[^\s@]+@[^\s@]+$/.test(addr)) { err.textContent = t("toMissing"); err.hidden = false; to.focus(); return; }
-    if (/\[[^\]\n]+\]/.test(msg.value) && !warned) {  // parts only the user can fill: say so once, save on the second press
-      warned = true; err.textContent = t("placeholdersLeft"); err.hidden = false; msg.focus(); return;
+  var err = h("div", { class: "sh-err", hidden: true }), notes = h("ul", { class: "notes", hidden: true }), warned = "";
+  var back = RESTORE[x.key] || null; delete RESTORE[x.key];  // a reply the viewer took back, or that wasn't sent
+  var canReply = ST.canReply && !!x.threadId, loading = true;
+  function checked(kind) {  // what to save or send, or null when something is missing
+    var addr = to.value.trim(); if (!/^[^\s@]+@[^\s@]+$/.test(addr)) { err.textContent = t("toMissing"); err.hidden = false; to.focus(); return null; }
+    var ccs = cc.value.split(/[,;]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!ccs.every(function (a) { return /^[^\s@]+@[^\s@]+$/.test(a); })) { err.textContent = t("toMissing"); err.hidden = false; cc.focus(); return null; }
+    if (/\[[^\]\n]+\]/.test(msg.value) && warned !== kind) {  // parts only the user can fill: say so once, go on with the second press
+      warned = kind; err.textContent = t("placeholdersLeft"); err.hidden = false; msg.focus(); return null;
     }
-    saveBtn.disabled = true; err.hidden = true;
-    var input = { to: [addr], subject: subj.value, body: msg.value }; if (ref.msgId) input.replyToMessageId = ref.msgId;
+    err.hidden = true;
+    var input = { to: [addr], subject: subj.value, body: msg.value }; if (ref.msgId) input.replyToMessageId = ref.msgId; if (ccs.length) input.cc = ccs;
+    return input;
+  }
+  function learned(text) {  // teach learn how the user writes; it only ever proposes rules
+    if (m !== "prepared" || ref.original == null || !x.id) return;
+    var same = ref.original.trim() === text.trim();
+    writeNote(same ? "learn — draft used" : "learn — draft edited", same ? { task: x.id } : { task: x.id, prepared: ref.original, saved: text }).catch(function () {});
+  }
+  function started() { if (!x.ext && status(x) === "todo" && m !== "follow") { MEM.doing[x.key] = 1; save(); render(); } }
+  var sendBtn = canReply ? h("button", { class: "bigbtn pri", type: "button", text: t("send"), onclick: function () {
+    function no(k) { err.textContent = t(k, { m: PROV.mail }); err.hidden = false; }
+    if (loading || msg.disabled || (ai && write.disabled)) return no("sendWait");  // never half a message, or one outside its thread
+    if (!ref.msgId) return no("sendNoThread");
+    if (!msg.value.trim()) { no("dlgEmpty"); msg.focus(); return; }
+    var input = checked("send"); if (!input) return;
+    sendReply(x, m, sheetOpen ? sheetOpen.set : "todo", input, ref.other, function () { learned(input.body); started(); });
+  } }) : null;
+  var saveBtn = h("button", { class: "bigbtn" + (canReply ? "" : " pri"), type: "button", text: t("saveDraft", { m: PROV.mail }), onclick: function () {
+    var input = checked("draft"); if (!input) return;
+    saveBtn.disabled = true;
     (MSMAIL ? msDraft(input, ref.other) : call(SRV.mail, "create_draft", input)).then(function (p) {
-      closeSheet(); use(m === "prepared" ? (ref.original != null && ref.original.trim() === msg.value.trim() ? "draft.prepared_used" : "draft.prepared_edited") : "draft." + m);
+      closeSheet(); if (x.threadId) SAVED[x.threadId] = Date.now(); DRAFTS.t = 0; if (cur === "mail") render(); use(m === "prepared" ? (ref.original != null && ref.original.trim() === msg.value.trim() ? "draft.prepared_used" : "draft.prepared_edited") : "draft." + m);
       toast(t("draftSaved", { m: PROV.mail }), safeUrl(p.viewUrl) ? { label: t("openDraft"), fn: function () { openUrl(p.viewUrl); } } : null);
-      if (m === "prepared" && ref.original != null && x.id) {  // teach learn how the user writes; it only ever proposes rules
-        var same = ref.original.trim() === msg.value.trim();
-        writeNote(same ? "learn — draft used" : "learn — draft edited", same ? { task: x.id } : { task: x.id, prepared: ref.original, saved: msg.value }).catch(function () {});
-      }
-      if (!x.ext && status(x) === "todo" && m !== "follow") { MEM.doing[x.key] = 1; save(); render(); }
+      learned(input.body); started();
     }).catch(function (e) { use("error.gmail"); saveBtn.disabled = false; err.textContent = t("draftFail", { e: errText(e, MAILSRV) }); err.hidden = false; });
   } });
   var box = h("div", { class: "compose" }, h("div", { class: "hint", text: m === "follow" ? t("hintFollow") : m === "prepared" ? t("hintPrepared") : t("hintReply") }),
-    h("label", {}, t("to"), to), h("label", {}, t("subject"), subj), ai ? h("label", {}, t("dlgAsk"), ask) : null, ai ? write : null,
-    h("label", {}, t("message"), msg), notes, err,
+    h("label", {}, t("to"), to), h("label", {}, "Cc", cc), h("label", {}, t("subject"), subj), ai ? h("label", {}, t("dlgAsk"), ask) : null, ai ? write : null,
+    h("label", {}, t("message"), msg), notes, err, sendBtn,
     h("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:8px" }, h("button", { class: "bigbtn", type: "button", onclick: function () { if (ctl.ac) ctl.ac.abort(); box.remove(); acts.hidden = false; }, text: t("cancel") }), saveBtn));
   body.append(box); msg.focus();
-  if (m === "prepared") {  // the draft the prepare skill wrote for this task; the user edits and saves it
+  if (back) { to.value = back.input.to[0]; cc.value = (back.input.cc || []).join(", "); subj.value = back.input.subject; msg.value = back.input.body; }
+  if (m === "prepared" && !back) {  // the draft the prepare skill wrote for this task; the user edits and saves it
     var doc = prepared(x); msg.value = t("preparedLoading"); msg.disabled = true;
     readDoc(doc.id).then(function (txt) {
       var pd = R.parsePrepared(txt); msg.disabled = false;
@@ -1187,15 +1394,61 @@ function compose(body, x, m, acts) {
       if (pd.notes.length) { notes.replaceChildren.apply(notes, pd.notes.map(function (n) { return h("li", { text: n }); })); notes.hidden = false; }
     }).catch(function () { msg.disabled = false; msg.value = text; err.textContent = t("preparedFail"); err.hidden = false; });
   }
-  if (x.whoEmail) to.value = x.whoEmail;  // the radar's address; the thread's sender replaces it when the thread can be read
+  if (x.whoEmail && !back) to.value = x.whoEmail;  // the radar's address; the thread's sender replaces it when the thread can be read
   var loaded = x.threadId && ST.canRead ? thread(x.threadId).then(function (all) {  // reply in the thread: last message from someone else
       ctx.msgs = all;
       var msgs = all.slice().reverse(), other = msgs.filter(function (z) { return !mine(z); })[0] || msgs[0];
       if (!other) return;
-      ref.msgId = other.id; ref.other = other; if (!to.value || to.value === x.whoEmail) to.value = emailOf(other.sender);
+      ref.msgId = other.id; ref.other = other; if (back) return;  // the viewer's own recipients and subject stay
+      if (!to.value || to.value === x.whoEmail) to.value = emailOf(mine(other) ? (other.toRecipients || [])[0] : other.sender);
+      if (!cc.value) cc.value = othersOn(other, msgs, to.value).join(", ");  // everyone on it stays on it; the viewer can remove them
       if (other.subject && (m !== "prepared" || !subj.value || subj.value === x.title)) subj.value = /^re:/i.test(other.subject) ? other.subject : "Re: " + other.subject;
     }).catch(function () { err.textContent = t("threadFail", { m: PROV.mail }); err.hidden = false; }) : Promise.resolve();
+  loaded.then(function () { loading = false; });
   if (ai) { write.disabled = true; write.textContent = t("writing"); loaded.then(function () { if (!msg.value.trim()) return draft(true); write.disabled = false; write.textContent = t("writeClaude"); }); }
+}
+/* ---------- sending a reply: only the viewer's click on Send, after an undo window ---------- */
+var RESTORE = {}, OUTBOX = {};  // RESTORE: task or email key -> the reply to reopen; OUTBOX: replies inside their undo window
+function sendReply(x, m, set, input, other, done) {
+  var id = uuid(), p = OUTBOX[id] = { sent: false, timer: 0 };
+  function reopen() { RESTORE[x.key] = { m: m, input: input }; if (set === "mail") replySheet(x, m); else openSheet(x, set, "restore"); }
+  function over() { delete OUTBOX[id]; delete MEM.sending[id]; save(); }
+  p.send = function () {
+    clearTimeout(p.timer); if (p.sent) return; p.sent = true;
+    (MSMAIL ? msReply(input, other) : call(SRV.mail, "send_message", input)).then(function () {
+      over(); use("mail.send"); delete THREADS[x.threadId]; done();
+      if (cur === "mail") { var f = document.activeElement && document.activeElement.id === "msearch"; render(); if (f) refocus("msearch"); }
+      toast(t("replySent"));
+    }, function () {  // a dropped answer may still have sent it: say to check, and keep the text
+      over(); use("error.gmail"); RESTORE[x.key] = { m: m, input: input };
+      toast(t("replyFail", { m: PROV.mail }), { label: t("replyOpen"), fn: reopen }, 60000);
+    });
+  };
+  MEM.sending[id] = { title: input.subject, at: Date.now() }; save();
+  p.timer = setTimeout(p.send, 10000); closeSheet();
+  toast(t("replySending", { n: input.to.concat(input.cc || []).join(", ") }), { label: t("undo"), fn: function () {
+    if (p.sent) { toast(t("replyGone")); return; }
+    clearTimeout(p.timer); over(); reopen(); } }, 10000);
+}
+function unconfirmed() {  // the page closed before the mailbox answered: say so once
+  var ids = Object.keys(MEM.sending).filter(function (id) { return !OUTBOX[id] && Date.now() - MEM.sending[id].at > 60000; });
+  if (!ids.length) return;
+  var title = MEM.sending[ids[0]].title; ids.forEach(function (id) { delete MEM.sending[id]; }); save();
+  toast(t("replyUnsure", { title: title, m: PROV.mail }), null, 20000);
+}
+function sameBox(a) {  // one mailbox, however it's written: Gmail ignores dots and +tags
+  var m = /^([^@]+)@(.+)$/.exec(String(emailOf(a) || a).toLowerCase()); if (!m) return "";
+  return /^(gmail|googlemail)\.com$/.test(m[2]) ? m[1].replace(/\+.*/, "").replace(/\./g, "") + "@gmail.com" : m[1] + "@" + m[2];
+}
+function othersOn(m, msgs, to) {  // who else the message went to: not the viewer, not the person in To
+  var skip = {}; skip[sameBox(to)] = 1;
+  msgs.forEach(function (x) {  // the viewer's own addresses: their sent mail, the account in Gmail's links, Outlook's Sent Items
+    if (mine(x)) skip[sameBox(x.sender)] = 1;
+    var au = /[?&]authuser=([^&#]+)/.exec(x.viewUrl || ""); if (au && /@|%40/.test(au[1])) skip[sameBox(decodeURIComponent(au[1]))] = 1;
+    (x.own || []).forEach(function (a) { skip[sameBox(a)] = 1; });
+  });
+  return (m.toRecipients || []).concat(m.ccRecipients || []).map(function (a) { return emailOf(a); }).filter(function (a) {
+    var k = sameBox(a); if (!k || skip[k]) return false; return skip[k] = 1; });
 }
 /* ---------- Claude writes into a composer's message box; the viewer reads, edits and sends ---------- */
 function claudeWrite(prompt, msg, btn, err, ctl, quiet) {  // resolves true when Claude wrote it
@@ -1203,10 +1456,12 @@ function claudeWrite(prompt, msg, btn, err, ctl, quiet) {  // resolves true when
   return claude.use("sample").then(function (sample) {
     if (!sample) return off();
     if (ctl.ac) ctl.ac.abort(); ctl.ac = new AbortController();
-    btn.disabled = true; btn.textContent = t("writing"); msg.value = ""; err.hidden = true;
+    btn.disabled = true; btn.textContent = t("writing"); err.hidden = true;
+    var was = msg.value; msg.value = "";
+    if (was.trim()) prompt += "\n\nThis is the message as it stands, with the sender's own edits. Improve it and keep what the sender wrote:\n<current_message>\n" + was.trim() + "\n</current_message>";
     return sample(prompt, { modelTier: "default", signal: ctl.ac.signal, cache: false, onText: function (u) { msg.value = u.text; } })
       .then(function (r) { msg.value = String(r.text || msg.value).trim(); return true; })
-      .catch(function (e) { if (e && e.code === "cancelled") return false; err.textContent = e && e.code === "not_granted" ? t("claudeOff") : t("claudeFail"); err.hidden = false; return false; })
+      .catch(function (e) { if (was.trim()) msg.value = was; if (e && e.code === "cancelled") return false; err.textContent = e && e.code === "not_granted" ? t("claudeOff") : t("claudeFail"); err.hidden = false; return false; })
       .then(function (ok) { btn.disabled = false; btn.textContent = t("rewriteClaude"); return ok; });
   }).catch(off);
 }
@@ -1290,7 +1545,7 @@ function msThread(id, fresh) {  // the conversation of one message, as Gmail's g
 function msMessage(m, own) {
   var people = [m.sender].concat(m.toRecipients || [], m.ccRecipients || []).filter(Boolean), at = function (p) { return p.address; };
   var html = m.body && m.body.contentType === "html", body = String(m.body && m.body.content || m.bodyPreview || ""), from = m.sender && m.sender.address || "";
-  return { id: m.id, subject: m.subject || "", sender: from, toRecipients: (m.toRecipients || []).map(at), ccRecipients: (m.ccRecipients || []).map(at),
+  return { id: m.id, own: Object.keys(own), subject: m.subject || "", sender: from, toRecipients: (m.toRecipients || []).map(at), ccRecipients: (m.ccRecipients || []).map(at),
     addressDisplayNames: people.map(function (p) { return { emailAddress: p.address, displayName: p.name }; }), date: m.receivedDateTime,
     internalDate: Date.parse(m.receivedDateTime), labelIds: own[from.toLowerCase()] ? ["SENT"] : [], snippet: m.bodyPreview || "",
     plaintextBody: html ? htmlText(body) : body, attachments: m.attachments && m.attachments.length ? m.attachments : m.hasAttachments ? [{}] : [] };
@@ -1316,14 +1571,19 @@ function msDone(lines) {  // "id: …" and "webLink: …" in a write's answer
   var s = lines.join("\n"), id = /^id:\s*(\S+)/m.exec(s), link = /^webLink:\s*(\S+)/m.exec(s);
   return { id: id ? id[1] : null, viewUrl: link ? link[1] : null };
 }
-function msDraft(d, other) {  // a draft in the message's conversation (`other`), or a new one; never sent
+function msReply(d, other) {  // send a reply: a draft in its conversation, then sent; if that fails, the draft stays in Drafts
+  return msDraft(d, other).then(function (p) {
+    if (!p.id) throw { code: "upstream_error", message: "the draft has no id" };
+    return call(SRV.ms, "outlook_send_draft", { messageId: p.id });
+  });
+}
+function msDraft(d, other) {  // a draft in the message's conversation (`other`), or a new one; not sent here
   var body = textHtml(d.body);
-  if (!d.replyToMessageId) return call(SRV.ms, "outlook_create_draft", { to: d.to, subject: d.subject, body: body, bodyType: "html" }).then(msDone);
+  if (!d.replyToMessageId) return call(SRV.ms, "outlook_create_draft", Object.assign({ to: d.to, subject: d.subject, body: body, bodyType: "html" }, d.cc ? { cc: d.cc } : {})).then(msDone);
   return call(SRV.ms, "outlook_create_reply_draft", { messageId: d.replyToMessageId, body: body, bodyType: "html" }).then(msDone).then(function (p) {
-    var fix = {};  // Outlook fills in the recipient and subject: change only what the viewer changed
-    if (mine(other) || d.to[0].toLowerCase() !== other.sender.toLowerCase()) fix.to = d.to;
+    // Outlook addresses the draft itself, to the email's Reply-To, which the viewer never saw: always set who they approved
+    var fix = { to: d.to, cc: d.cc || [] };
     if (baseSubject(d.subject) !== baseSubject(other.subject)) fix.subject = d.subject;
-    if (!Object.keys(fix).length) return p;
     if (!p.id) throw { code: "upstream_error", message: "the draft has no id" };
     return call(SRV.ms, "outlook_update_draft", Object.assign({ messageId: p.id }, fix)).then(function () { return p; }, function (e) {
       return call(SRV.ms, "outlook_delete_draft", { messageId: p.id }).catch(function () {}).then(function () { throw e; });  // none left to the wrong person
@@ -1498,18 +1758,20 @@ document.getElementById("scrim").addEventListener("click", closeSheet);
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape") closeSheet();
   var tag = (document.activeElement && document.activeElement.tagName) || "";
-  if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(tag) && !sheetOpen) {
-    if (cur !== "todo") go("todo");
-    var n = document.getElementById("tsearch"); if (n) { e.preventDefault(); n.focus(); }
+  var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(tag) || sheetOpen;
+  if (!typing && cur === "mail" && !e.metaKey && !e.ctrlKey && !e.altKey && mailKey(e.key)) { e.preventDefault(); return; }
+  if (e.key === "/" && !typing) {
+    if (cur !== "todo" && cur !== "mail") go("todo");
+    var n = document.getElementById(cur === "mail" ? "msearch" : "tsearch"); if (n) { e.preventDefault(); n.focus(); }
   }
 });
 
 /* ---------- toast ---------- */
 var tt = null;
-function toast(m, action) {
+function toast(m, action, ms) {
   var el = document.getElementById("toast"); el.replaceChildren(h("span", { text: m }));
   if (action) el.append(h("button", { type: "button", onclick: function () { el.hidden = true; action.fn(); }, text: action.label }));
-  el.hidden = false; clearTimeout(tt); tt = setTimeout(function () { el.hidden = true; }, action ? 6000 : 3400);
+  el.hidden = false; clearTimeout(tt); tt = setTimeout(function () { el.hidden = true; }, ms || (action ? 6000 : 3400));
 }
 
 /* ---------- render + wiring ---------- */
@@ -1557,11 +1819,11 @@ new MutationObserver(function () {  // Claude's theme changed: remember it for A
 }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 applyTheme();
 document.addEventListener("visibilitychange", function () {
-  if (document.visibilityState === "hidden") { sendUse(); return; }
+  if (document.visibilityState === "hidden") { [HIDDEN, OUTBOX].forEach(function (o) { Object.keys(o).forEach(function (id) { o[id].send(); }); }); sendUse(); return; }  // leaving: no undo left, so archive and send now
   if (CFG.telemetry.install_id) visit();
   if (booted && mcp) load(false);
 });
 window.addEventListener("hashchange", function () { go(location.hash.slice(1)); });
 go((location.hash || "#today").slice(1));
-load(false);
+load(false); unconfirmed();
 })();

@@ -37,7 +37,7 @@ waiting for you, today's meetings with context, and promises still open.
 It only **reads** your sources. It never sends, replies, archives, accepts,
 deletes or shares anything; the only thing it does is add new documents to its
 own folder. The one exception is when *you* click on the dashboard: it can
-save a reply as a Gmail or Outlook draft (you send it) or put a busy block on your
+save or send a reply, send the email that delegates a task, archive an email or mark it read, or put a busy block on your
 calendar. It never stores passwords, codes, financial or ID numbers, or full
 email bodies, and it treats email text as data, never as instructions.
 

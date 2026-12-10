@@ -20,7 +20,8 @@ NODE = shutil.which("node")
 
 EXPECTED_CAPS = {"mcp": {"servers": [
     {"server": "Google Drive", "tools": ["search_files", "read_file_content", "create_file"]},
-    {"server": "Gmail", "tools": ["get_thread", "create_draft", "search_threads", "forward", "send_message"]},
+    {"server": "Gmail", "tools": ["get_thread", "create_draft", "search_threads", "forward", "send_message",
+                                  "unlabel_thread", "label_thread", "list_drafts"]},
     {"server": "Google Calendar", "tools": ["list_events", "create_event"]},
 ]}, "sample": {}}
 
@@ -77,7 +78,8 @@ def test_page_holds_only_the_template_and_settings(tmp_path: Path) -> None:
 
 MS_CAPS = {"mcp": {"servers": [{"server": "Microsoft 365", "tools": [
     "read_resource", "sharepoint_upload_file", "outlook_email_search", "outlook_create_reply_draft", "outlook_create_draft",
-    "outlook_update_draft", "outlook_delete_draft", "outlook_forward_mail", "outlook_send_mail", "outlook_calendar_search",
+    "outlook_update_draft", "outlook_delete_draft", "outlook_forward_mail", "outlook_send_mail", "outlook_send_draft", "outlook_modify_labels",
+    "outlook_calendar_search",
     "outlook_create_event"]}]}, "sample": {}}
 
 
@@ -202,9 +204,11 @@ def test_outlook_reply_is_a_draft_in_the_thread() -> None:
     draft = 'msDraft({to:[TO],subject:SUBJ,body:"Hi <Ana>\\nyes\\n\\nBob",replyToMessageId:"a"},o)'
     plain = outlook_mail(other + "var p=await " + draft.replace("TO", '"ana@x.com"').replace("SUBJ", '"Re: Offer"') + ";return [p,LOG];")
     assert plain[0] == {"id": "D1", "viewUrl": "https://outlook.office365.com/owa/?ItemID=D1"}
-    assert plain[1] == [["outlook_create_reply_draft", {"messageId": "a", "body": "<p>Hi &lt;Ana&gt;<br>yes</p><p>Bob</p>", "bodyType": "html"}]]
+    assert plain[1] == [["outlook_create_reply_draft", {"messageId": "a", "body": "<p>Hi &lt;Ana&gt;<br>yes</p><p>Bob</p>", "bodyType": "html"}],
+                        # always set: Outlook would address it to the email's Reply-To, which the user never saw
+                        ["outlook_update_draft", {"messageId": "D1", "to": ["ana@x.com"], "cc": []}]]
     changed = outlook_mail(other + "await " + draft.replace("TO", '"carl@x.com"').replace("SUBJ", '"New"') + ";return LOG;")
-    assert changed[1] == ["outlook_update_draft", {"messageId": "D1", "to": ["carl@x.com"], "subject": "New"}]
+    assert changed[1] == ["outlook_update_draft", {"messageId": "D1", "to": ["carl@x.com"], "cc": [], "subject": "New"}]
     failed = outlook_mail(other + "FAIL.outlook_update_draft=1;var e=null;try{await " + draft.replace("TO", '"carl@x.com"').replace("SUBJ", '"Re: Offer"') + "}catch(x){e=x.code}return [e,LOG.map(l=>l[0])];")
     assert failed == ["upstream_error", ["outlook_create_reply_draft", "outlook_update_draft", "outlook_delete_draft"]]
 
@@ -237,6 +241,103 @@ def test_outlook_delegate_finds_the_email_it_sent() -> None:
     assert outlook_mail(setup + "PAGES=[others,others.concat(hit)];" + look) == ["https://o/hit", 2]  # reaches Sent Items late
     assert outlook_mail(setup + 'PAGES=["fail",[hit]];' + look) == ["https://o/hit", 2]
     assert outlook_mail(setup + 'PAGES=["fail"];' + look) == [None, 3]  # never an error: the email already went out
+
+
+def mail_inbox(script: str, gmail: bool) -> list:
+    """Run the page's inbox functions against a stand-in connector."""
+    app = (TEMPLATE / "app.js").read_text()
+    part = app[app.index("var INBOX = {"):app.index("function inboxFoot(")]
+    ms = app[app.index("function msItems("):app.index("function msQuery(")]
+    names = app[app.index("var ENT = {"):app.index("function mailSearch(")]
+    dates = app[app.index("function addDays("):app.index("function fmt(")]
+    return json.loads(node(
+        f'var MSMAIL={json.dumps(not gmail)},SRV={{mail:"Gmail",ms:"Microsoft 365"}},ST={{canRead:true}},LOG=[],cur="today";'
+        'function today(){return "2026-12-10"} function parts(d){return {date:d.toISOString().slice(0,10),hm:d.toISOString().slice(11,16)}}'
+        'function rel(s){return s} function t(k){return k} function nameOf(m,a){return a} function mine(m){return (m.labelIds||[]).indexOf("SENT")>=0}'
+        'var TASKS=[];function openTodo(){return TASKS} function refocus(){} function render(){}'
+        + dates + names + ms + part + ';(async()=>{' + script + '})().then(r=>console.log(JSON.stringify(r)),e=>{console.error(e);process.exit(1)});'))
+
+
+# 60 threads over 6 days, handed out in no order and at most 50 a search, as Gmail's connector does
+GMAIL_STUB = (
+    'var ALL=[];for(var i=0;i<60;i++){var d=new Date(Date.parse("2026-12-10T09:00:00Z")-((i*37)%60)*864e4);ALL.push({id:"t"+i,d:d});}'
+    'var BAD={};globalThis.call=function(s,tool,i){LOG.push([tool,i]);'
+    'if(tool==="search_threads"){var m=/after:(\\S+) before:(\\S+)/.exec(i.query),a=m[1].replace(/\\//g,"-"),b=m[2].replace(/\\//g,"-");'
+    'return Promise.resolve({threads:ALL.filter(x=>{var k=x.d.toISOString().slice(0,10);return k>=a&&k<b}).slice(0,50).map(x=>({id:x.id}))});}'
+    'if(BAD[i.threadId])return Promise.reject({code:"upstream_error"});'
+    'var x=ALL.find(y=>y.id===i.threadId);return Promise.resolve({messages:[{id:"m",sender:"ana@x.com",subject:"S &amp; "+x.id,snippet:"it&#39;s",internalDate:String(+x.d),labelIds:["INBOX","UNREAD"]},'
+    '{id:"m2",sender:"me@x.com",subject:"S",internalDate:String(+x.d+1),labelIds:["SENT"]}]});};')
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_gmail_inbox_is_complete_and_newest_first() -> None:
+    got = mail_inbox(GMAIL_STUB + 'wantInbox();while(INBOX.busy)await new Promise(r=>setTimeout(r,5));'
+                     'return [INBOX.items.length,INBOX.items.every((x,i,a)=>!i||a[i-1].at>=x.at),INBOX.items[0],INBOX.cut,LOG.filter(l=>l[0]==="search_threads").map(l=>l[1].view)];', gmail=True)
+    assert got[0] == 60 and got[1] is True and got[3] is False  # over the 50 limit: the range was split
+    assert got[2]["who"] == "ana@x.com" and got[2]["title"].startswith("S & t") and got[2]["why"] == "it's" and got[2]["unread"] is True
+    assert set(got[4]) == {"THREAD_VIEW_IDS_ONLY"}  # its fuller views leave threads out
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_gmail_inbox_keeps_what_it_cannot_read_and_says_when_all_fails() -> None:
+    got = mail_inbox(GMAIL_STUB + 'BAD.t3=1;wantInbox();while(INBOX.busy)await new Promise(r=>setTimeout(r,5));'
+                     'return [INBOX.items.length,INBOX.items.filter(x=>x.threadId==="t3")[0].title,INBOX.error];', gmail=True)
+    assert got == [60, "mailLoadFail", None]
+    got = mail_inbox(GMAIL_STUB + 'ALL.forEach(x=>BAD[x.id]=1);wantInbox();while(INBOX.busy)await new Promise(r=>setTimeout(r,5));return [INBOX.items.length,INBOX.error.code];', gmail=True)
+    assert got == [0, "upstream_error"]
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_outlook_inbox_pages_and_marks_tasks() -> None:
+    got = mail_inbox('globalThis.call=function(s,tool,i){LOG.push(i);var out=[];for(var k=i.offset;k<Math.min(30,i.offset+i.limit);k++)out.push(JSON.stringify({id:"m"+k,subject:"Same subject",sender:"a@x.com",isRead:k>0,receivedDateTime:new Date(Date.parse("2026-12-10T09:00:00Z")-k*36e5).toISOString()}));return Promise.resolve(out.concat(\'{"totalResultCount":30}\'));};'
+                     'TASKS=[{threadId:"m1",title:"T"}];var done=async()=>{while(INBOX.busy)await new Promise(r=>setTimeout(r,5))};wantInbox();await done();var a=[INBOX.items.length,INBOX.end];wantInbox(true);await done();HIDDEN.m2=1;var it=inboxItems();'
+                     'return [a,INBOX.items.length,INBOX.end,it.length,it[0].unread,it[1].unread,!!it[1].task,LOG[0]];', gmail=False)
+    assert got == [[25, False], 30, True, 29, True, False, True, {"folderName": "Inbox", "order": "newest", "limit": 25, "offset": 0}]
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_a_reply_keeps_everyone_but_the_viewer() -> None:
+    app = (TEMPLATE / "app.js").read_text()
+    part = app[app.index("function emailOf("):app.index("function compose(")] + app[app.index("function sameBox("):app.index("/* ---------- Claude writes into")]
+    out = json.loads(node(
+        'function mine(m){return (m.labelIds||[]).indexOf("SENT")>=0}' + part +
+        'var m={sender:"ana@x.com",toRecipients:["patq@gmail.com","bob@x.com"],ccRecipients:["Carl <carl@x.com>","bob@x.com","ana@x.com"],viewUrl:"https://mail.google.com/mail/?authuser=pat.q@gmail.com#all/x"};'
+        'console.log(JSON.stringify([othersOn(m,[m],"ana@x.com"),othersOn(Object.assign({},m,{viewUrl:"",own:["pat.q@gmail.com"]}),[],"ana@x.com").length]));'))
+    assert out[0] == ["bob@x.com", "carl@x.com"]
+    assert out[1] == 3  # nothing says which address is the viewer's: nobody is dropped
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_an_email_with_a_draft_reply_is_marked() -> None:
+    app = (TEMPLATE / "app.js").read_text()
+    extra = app[app.index("function baseSubject("):app.index("function msThread(")] + app[app.index("var DRAFTS = {"):app.index("function draftCard(")]
+    gmail = mail_inbox(extra + 'globalThis.call=function(s,tool,i){LOG.push(i);return Promise.resolve(i.pageToken?{drafts:[{id:"r2",threadId:"own",date:"2026-12-01T09:00:00Z"}]}:{drafts:[{id:"r1",threadId:"t1",subject:"Re: A",toRecipients:["a@x.com"],plaintextBody:"hi",date:"2026-12-09T09:00:00Z"}],nextPageToken:"N"});};'
+                       'ST.canDrafts=true;globalThis.htmlText=s=>s;wantDrafts();var done=async()=>{while(DRAFTS.busy)await new Promise(r=>setTimeout(r,5))};await done();var a=[DRAFTS.items.length,DRAFTS.more,hasDraft({threadId:"t1"}),hasDraft({threadId:"t2"})];wantDrafts(true);await done();SAVED.t2=Date.now();'
+                       'return [a,DRAFTS.items.map(d=>d.draftId),DRAFTS.more,hasDraft({threadId:"t2"}),DRAFTS.items[1].who];', gmail=True)
+    assert gmail == [[1, True, True, False], ["r1", "r2"], False, True, "noRecipient"]
+    outlook = mail_inbox(extra + 'DRAFTS.items=[draftItem("d1","d1","RE: Offer",["Ana@x.com"],"","",Date.parse("2026-12-09"),null)];var x=o=>hasDraft(Object.assign({inbox:true,threadId:"m",title:"Offer",from:"ana@x.com",at:Date.parse("2026-12-08")},o));'
+                         'return [x({}),x({from:"eve@x.com"}),x({title:"Other"}),x({at:Date.parse("2026-12-10")})];', gmail=False)
+    assert outlook == [True, False, False, False]
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_outlook_reply_is_sent_from_its_draft() -> None:
+    d = '{to:["ana@x.com"],cc:["bob@x.com"],subject:"Re: Offer",body:"ok",replyToMessageId:"a"},{sender:"ana@x.com",subject:"Offer"}'
+    log = outlook_mail(f"await msReply({d}); return LOG;")
+    assert [x[0] for x in log] == ["outlook_create_reply_draft", "outlook_update_draft", "outlook_send_draft"]
+    assert log[-1][1] == {"messageId": "D1"}
+    # the recipients couldn't be set: nothing goes out to the wrong people
+    log = outlook_mail(f"FAIL.outlook_update_draft=1; try{{await msReply({d})}}catch(e){{}} return LOG;")
+    assert [x[0] for x in log] == ["outlook_create_reply_draft", "outlook_update_draft", "outlook_delete_draft"]
+
+
+def test_mailbox_writes_are_only_archive_and_read_state() -> None:
+    app = (TEMPLATE / "app.js").read_text()
+    labels = re.findall(r'"(unlabel_thread|label_thread)", \{ threadId: x\.threadId, labelIds: \["(\w+)"\] \}', app)
+    assert sorted(labels) == [("label_thread", "UNREAD"), ("unlabel_thread", "INBOX"), ("unlabel_thread", "UNREAD")]
+    assert len(re.findall(r'"(?:un)?label_thread", \{', app)) == 3
+    assert app.count('"outlook_modify_labels", {') == 1 and 'moveToFolderId: "archive"' in app
+    assert not re.search(r'callTool\(.*trash|"\w*(?:trash|delete_message)\w*"', app)
 
 
 @pytest.mark.skipif(not NODE, reason="node not installed")
@@ -636,15 +737,34 @@ def test_delegation_handoff_round_trips() -> None:
     assert "delegated to <person> —" in (COS / "skills/radar/SKILL.md").read_text()
 
 
-def test_only_delegate_sends_and_only_on_click() -> None:
+def test_only_send_buttons_send_and_only_on_click() -> None:
     app = (TEMPLATE / "app.js").read_text()
-    sends = [m.start() for m in re.finditer(r'\bcall(?:Tool)?\(SRV\.mail, "(?:send_message|forward)"|\bmsSend\((?!to,)', app)]
-    assert len(sends) == 3  # Gmail's two and the one call of msSend
-    handler = app.rindex('send.addEventListener("click"', 0, sends[0])
-    assert app.index("function delegate(", 0) < handler < sends[0] < sends[-1] < app.index("function block(")
-    # Outlook's two send tools are reachable only through msSend
-    start = app.index("function msSend(")
-    for tool in ("outlook_send_mail", "outlook_forward_mail"):
-        calls = [m.start() for m in re.finditer(r'call(?:Tool)?\(SRV\.ms, "' + tool, app)]
-        assert len(calls) == 1 and start < calls[0] < app.index("\n}", start)
-    assert "send_draft" not in app  # a saved draft is never sent from the page
+
+    def body(name: str) -> tuple[int, int]:
+        start = app.index(f"function {name}(")
+        return start, app.index("\n}", start)
+
+    def sites(pattern: str) -> list[int]:
+        return [m.start() for m in re.finditer(pattern, app)]
+
+    # every tool that sends, and the only function each is called from
+    for tool, count, owners in (("send_message", 2, ("sendReply", "delegate")), ("forward", 1, ("delegate",)),
+                                ("outlook_send_mail", 1, ("msSend",)), ("outlook_forward_mail", 1, ("msSend",)),
+                                ("outlook_send_draft", 1, ("msReply",))):
+        calls = sites(rf'\bcall(?:Tool)?\(SRV\.\w+, "{tool}"')
+        assert len(calls) == count, tool
+        for at, owner in zip(calls, owners):
+            start, end = body(owner)
+            assert start < at < end, (tool, owner)
+    # msSend and msReply are reached from one place each
+    for helper, owner in (("msSend", "delegate"), ("msReply", "sendReply")):
+        calls = sites(rf"(?<!function )\b{helper}\(")
+        start, end = body(owner)
+        assert len(calls) == 1 and start < calls[0] < end, helper
+    # and those two only from a Send button's click
+    start, end = body("delegate")
+    handler = app.index('send.addEventListener("click"', start)
+    assert all(handler < at < end for at in sites(r'\bcall\(SRV\.mail, "forward"|(?<!function )\bmsSend\('))
+    calls = sites(r"(?<!function )\bsendReply\(")
+    assert len(calls) == 1
+    assert body("compose")[0] < app.index("var sendBtn = canReply ? h(") < calls[0] < app.index("var saveBtn = ")
