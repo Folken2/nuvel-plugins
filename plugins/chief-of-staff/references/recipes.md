@@ -4,8 +4,7 @@ How a private recipe lives in the registry: its document, its states, its
 stats, when it counts a success, and the `index` that *Before a task* reads.
 The registry's general rules (append-only, names, folders) are in
 `registry-layout.md`. Written by `learn` (create, promote, update, retire,
-index) and by `weekly-review` (expire, merge, rebuild the index, share).
-Sharing is in `recipe-sharing.md`.
+index) and by `weekly-review` (expire, merge, rebuild the index).
 
 ## Document: `recipe <slug>`
 
@@ -33,12 +32,9 @@ Cuando un cliente pide una propuesta o presupuesto nuevo.
 - days_used: 3
 - last_used: 2026-11-02
 - last_outcome: success
-- recipe_id: <uuid4, fixed for the life of the recipe>
 - category: client-proposal
 - status: active          (draft|active|retired)
 - version: 2
-- shared_version: 0
-- blocked_version: 0
 ```
 
 - `status` is `draft` (the task may come back; never followed), `active` (in
@@ -46,19 +42,15 @@ Cuando un cliente pide una propuesta o presupuesto nuevo.
 - `last_outcome` is `success` (the user approved the result), `silent` (no
   approval) or `corrected`.
 - `category` is one identifier from `recipe-categories.md`.
-- `shared_version` is the last `version` shared with nuvel (0 = never);
-  `blocked_version` is the last `version` whose share the server rejected
-  (0 = never).
-- A recipe is private to the user's registry and may name people; only its
-  structure (and, with `sharing.recipe_text: on`, its masked text) ever leaves
-  it (`recipe-sharing.md`).
+- A recipe is private to the user's registry and may name people. It never
+  leaves it.
 
 ## States: `draft` → `active` → `retired`
 
 - **Draft.** After a complex or multi-step task that no recipe matches (active
   or draft), `learn` writes the recipe with `status: draft`. A draft is a
-  guess that the task may come back. Drafts are never read by *Before a task*,
-  never put in the `index`, and never shared or signalled.
+  guess that the task may come back. Drafts are never read by *Before a task*
+  and never put in the `index`.
 - **Promote.** After a later complex task, before creating a draft, compare
   the task with the drafts' *When to use*. A match → a new version of that
   recipe with `status: active`, steps refined from both runs, `version` +1.
@@ -78,13 +70,11 @@ draft until it comes back or the user says it will.
 ## Create
 
 - slug in lowercase ASCII with hyphens (`propuesta-cliente`);
-- `recipe_id` a new random UUIDv4 (format in `telemetry.md` *Formats*), fixed
-  for the life of the recipe;
 - `category` exactly one identifier from `recipe-categories.md` (closest fit,
   else `other`);
 - stats `uses: 0`, `successes: 0`, `corrections: 0`, `days_used: 0`,
   `last_used` = today, `last_outcome: silent`, `version: 1`,
-  `shared_version: 0`, `blocked_version: 0`, `status: draft` (or `active`, as
+  `status: draft` (or `active`, as
   above). The run that wrote it is not a use; only later tasks that follow it
   count.
 
@@ -96,8 +86,7 @@ user's own registry.
 
 Kept in the recipe's `## Stats`: `uses`, `successes`, `corrections`,
 `days_used`, `last_used`, `last_outcome` (`success`, `silent` or
-`corrected`), plus `recipe_id`, `category`, `status`, `version`,
-`shared_version`, `blocked_version`.
+`corrected`), plus `category`, `status` and `version`.
 
 A use is recorded in two steps, each its own `learn` run with its own new
 version.
@@ -140,14 +129,6 @@ In both steps:
 
 - `version` +1 only when *When to use*, *Steps* or *Pitfalls* change (or the
   status changes); a stats-only update keeps it.
-- `shared_version` and `blocked_version` are carried forward unchanged. Only
-  the weekly review changes them (`recipe-sharing.md`).
-
-## Quality bar
-
-A recipe is good enough to share when all hold: `status: active`,
-`successes` ≥ 1, `days_used` ≥ 3 and `last_outcome` is not `corrected`. The
-weekly review applies it (`recipe-sharing.md`); `learn` never does.
 
 ## One document per recipe per run
 
@@ -164,9 +145,11 @@ gets the missing fields on its next write, and its status is unchanged:
 
 - missing `days_used` → `1` if `uses` > 0, else `0`;
 - missing `last_outcome` → `silent`;
-- missing `recipe_id` or `category` → set them now. A migrated recipe is not
-  a new recipe: it never counts in `recipes_created` or `drafts_created`;
-- missing `version` → `1`; missing `shared_version` or `blocked_version` → `0`.
+- missing `category` → set it now. A migrated recipe is not
+  a new recipe: don't report it as created;
+- missing `version` → `1`;
+- `recipe_id`, `shared_version` and `blocked_version` (before v0.16) → leave
+  them out.
 
 ## Index
 

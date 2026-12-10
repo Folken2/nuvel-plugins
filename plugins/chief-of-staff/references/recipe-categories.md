@@ -1,7 +1,6 @@
 # Recipe categories
 
-A fixed vocabulary owned by nuvel. Every recipe's `category` (in its `## Stats`
-and in what `learn` sends to nuvel) is exactly one identifier from this list.
+A fixed vocabulary. Every recipe's `category` (in its `## Stats`) is exactly one identifier from this list.
 Pick the closest; use `other` only when nothing fits. Never invent a category:
 the list grows with plugin releases, not per user.
 

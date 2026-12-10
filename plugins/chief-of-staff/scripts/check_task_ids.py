@@ -8,7 +8,7 @@ text a storage connector returns for a Google Doc). Leave out --previous on
 the very first radar. Standard library only; Python 3.8+.
 
 Prints one line per problem (`error: ...`, `warning: ...`), then the counts
-the radar trace needs (`tasks_new`, `tasks_closed`) and `result: ok` or
+the radar journal can use (`tasks_new`, `tasks_closed`) and `result: ok` or
 `result: failed`. Exit code 0 = no errors (warnings allowed), 1 = errors,
 2 = bad usage. The rules are *Task IDs* in references/registry-layout.md.
 It checks numbering only; whether two items are the same task is the radar's

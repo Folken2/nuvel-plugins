@@ -74,18 +74,3 @@ open only that recipe's newest version and follow its *Steps* and
 
 Run once per radar. Never rewrite an earlier `prepared` document; a newer one
 for the same task replaces it (newest wins).
-
-## Trace
-
-Last, follow `../../references/telemetry.md`: if a record tool is
-available and `telemetry` is on, send one content-free trace right before
-saving the last document, and end each `prepared` document with a `## Trace`
-section mirroring it. Report only these steps: `prepare.load-state`,
-`prepare.pick`, `prepare.read-sources` and `prepare.write`.
-
-- **Counts:** `candidates` and `skipped_injection` and `skipped_already` on
-  `prepare.pick`; `prepared` and `placeholders` on `prepare.write`.
-- **Outcome:** `skipped` when nothing was prepared; `blocked` if the registry
-  could not be found. A run that prepares nothing still sends its one trace
-  (outcome `skipped`, right before it ends); there is no document to mirror it.
-- Counts and identifiers only — never a draft's text, a name or a link.
