@@ -67,6 +67,11 @@ email bodies, and it treats email text as data, never as instructions.
 `https://github.com/Folken2/nuvel-plugins`, then install **chief-of-staff**.
 Then say: *"Set up my chief of staff."*
 
+**Turn on automatic updates.** They are off by default, so without this step you
+keep the version you installed. In the same *Plugins* page, open the nuvel
+marketplace and turn on **Sync automatically**. To update once, choose **Check
+for updates**.
+
 ---
 
 ## For installers and builders
@@ -80,6 +85,9 @@ claude plugin marketplace add Folken2/nuvel-plugins
 ```bash
 claude plugin install chief-of-staff@nuvel
 ```
+
+Then turn on auto-update (off by default): in a session, run `/plugin`, open
+**Marketplaces**, choose nuvel and turn on auto-update.
 
 **Codex:**
 

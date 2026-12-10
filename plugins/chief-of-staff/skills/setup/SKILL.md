@@ -37,7 +37,8 @@ about them, their sources, where notes live, the schedule or the routines'
 model and connectors, what is shared with nuvel, pause, or remove. Jump to the
 matching step below, then write a new `config`. Every reconfigure also checks
 the existing routines against `config` (`scheduling.md` *Checking existing
-routines*) and says what differs in one or two plain lines. *What is shared*: ask question 6 again (a clear yes →
+routines*) and says what differs in one or two plain lines, and ends with the
+*Automatic updates* step (§8), except when pausing or removing. *What is shared*: ask question 6 again (a clear yes →
 `sharing.recipe_text: on`, anything else → `off`), then ask whether to keep
 sharing useful recipes at all (no → `sharing.recipes: off`, yes → `on`).
 If the newest
@@ -232,6 +233,18 @@ que vigile X"; that it learns from their corrections and remembers how
 recurring tasks are done; and that setup can change anything later. Add the
 two one-line notices from *Trace* below (anonymous counts, recipe
 sharing); they do not count toward the 6 lines.
+
+**Automatic updates.** End with one optional step, which does not count toward
+the 6 lines either: the host leaves updates off unless the user turns them on,
+so without it they keep today's version. You cannot turn it on or see whether
+it is on, so never say it is. Setup is complete without it. In Cowork or
+Claude's apps:
+
+> Un último paso, opcional: para recibir las mejoras sin hacer nada, entra en Personalizar → Plugins, abre el marketplace de nuvel y activa la sincronización automática («Sync automatically»).
+
+In Claude Code, instead: run `/plugin`, open *Marketplaces*, choose nuvel and
+turn on auto-update. Leave it out when the user says it is already on or that
+their company manages the plugin, or in any other host.
 
 Write one `runs/YYYY-MM/YYYY-MM-DD/YYYY-MM-DD HHMM setup` document (always in its day folder, `../../references/registry-layout.md` *Where run documents go*) with the technical journal of
 what was configured.
