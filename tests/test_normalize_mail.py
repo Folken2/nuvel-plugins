@@ -97,7 +97,7 @@ def test_calendar_and_newsletters_dropped(tmp_path):
             outlook(id="2", conversationId="2", subject="Accepted: Sync"),
             gmail(id="3", threadId="3", subject="invite", snippet="", attachments=[{"filename": "invite.ics"}]),
             gmail(id="4", threadId="4", labels=["INBOX", "CATEGORY_PROMOTIONS"]),
-            gmail(id="5", threadId="5", labels=["CATEGORY_UPDATES"]),
+            gmail(id="5", threadId="5", labels=["CATEGORY_SOCIAL"]),
             gmail(id="6", threadId="6", headers={"List-Unsubscribe": "<mailto:u@example.com>"}),
             outlook(id="7", conversationId="7", inferenceClassification="other"),
             gmail(id="8", threadId="8", **{"from": "no-reply@example.com"}),
@@ -184,3 +184,46 @@ def test_display_name_cannot_pose_as_a_vip(tmp_path):
     real = gmail(id="r1", **{"from": "Boss <boss@vip.example>"}, labels=["CATEGORY_PROMOTIONS"])
     out, data = run(tmp_path, [real], "--vip", "vip.example")
     assert data["threads"] and data["threads"][0]["messages"][0]["sender"] == "boss@vip.example"
+
+
+def test_gmail_search_shape_with_only_id_sender_and_subject(tmp_path):
+    """What Gmail's search returns in practice: no date, labels or snippet, and the sender without its dots."""
+    found = {"resultCountEstimate": "1", "threads": [{"id": "t9", "messageCount": 1, "messages": [
+        {"id": "m9", "threadId": "t9", "sender": "anapons@example.com", "subject": "Budget", "toRecipients": ["me@example.org"]}]}]}
+    out, data = run(tmp_path, found, "--vip", "ana.pons@example.com")
+    assert out.returncode == 0 and data["threads"][0]["thread"] == "t9"
+    assert data["threads"][0]["messages"][0]["flags"] == ["vip"]
+    _, data = run(tmp_path, found, "--vip", "ana.pons@example.net")
+    assert data["threads"][0]["messages"][0]["flags"] == []  # same name, another domain
+
+
+def test_outlook_search_shape_and_its_paging_note(tmp_path):
+    found = [{"uri": "mail:///messages/AQMk1", "id": "AQMk1", "subject": "Contract", "sender": "ben@example.net", "senderName": "Ben Roca",
+              "recipients": ["me@example.org"], "receivedDateTime": "2026-12-02T10:00:00.000Z", "summary": "Please sign.", "isRead": False,
+              "internetMessageId": "<x1@example.net>"}, {"moreResults": True, "nextOffset": 1, "totalResultCount": 5}]
+    _, data = run(tmp_path, found)
+    assert data["totals"] == {"threads": 1, "messages": 1, "dropped": 0}
+    t = data["threads"][0]
+    assert t["participants"] == ["ben@example.net", "me@example.org"]
+    assert t["messages"][0]["new_text"] == "Please sign." and t["messages"][0]["flags"] == ["unread"]
+
+
+def test_an_empty_search_is_no_threads(tmp_path):
+    out, data = run(tmp_path, {})
+    assert out.returncode == 0 and data["totals"] == {"threads": 0, "messages": 0, "dropped": 0}
+
+
+def test_gmail_thread_body_is_read_and_stripped(tmp_path):
+    body = "Yes, go ahead.\n\nOn Mon, 1 Dec 2026 at 09:00, Me <me@example.org> wrote:\n> Shall we sign?"
+    _, data = run(tmp_path, {"id": "t1", "messages": [gmail(plaintextBody=body)]})
+    assert data["threads"][0]["messages"][0]["new_text"] == "Yes, go ahead."
+
+
+def test_dated_notices_under_updates_are_kept(tmp_path):
+    _, data = run(tmp_path, [gmail(subject="Your domain renews on 12 December", labels=["INBOX", "CATEGORY_UPDATES"])])
+    assert data["totals"] == {"threads": 1, "messages": 1, "dropped": 0}
+
+
+def test_snippet_entities_are_decoded(tmp_path):
+    _, data = run(tmp_path, [gmail(snippet="We can&#39;t sign &amp; send")])
+    assert data["threads"][0]["messages"][0]["new_text"] == "We can't sign & send"

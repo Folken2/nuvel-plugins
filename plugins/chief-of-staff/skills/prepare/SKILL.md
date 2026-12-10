@@ -16,8 +16,9 @@ Registry contract (the `prepared` document is defined there):
 
 ## Tools you may use
 
-- Sources: read only. Gmail `get_thread` (or Outlook mail read), by the
-  thread in the task's link. Nothing else on any source.
+- Sources: read only. Gmail `get_thread`, by the thread in the task's link; or
+  Outlook mail read, by the message in it (the link's `ItemID`, URL-decoded,
+  with `/` written `-` and `+` written `_`), then the rest of its conversation. Nothing else on any source.
 - Registry: read the newest `config`, `lessons`, `index` and `radar`, search
   `runs/` for existing `prepared` documents; create new documents in `runs/`.
 - Never call send, reply, forward, draft, label, archive or any create/update

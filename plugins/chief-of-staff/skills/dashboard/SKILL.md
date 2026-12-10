@@ -55,9 +55,9 @@ without them (`../../references/registry-layout.md`).
 6. **Tell the user** (in their language, at most 3 lines): the link; that the
    first time they open it, Claude asks to let the page use Google Drive (and
    Gmail, Google Calendar and Claude when they first open Mail, reply,
-   delegate or block time), or Microsoft 365 when the notes are in OneDrive;
-   that replies wait as Gmail drafts, and only *Delegate* sends an email, when
-   they press **Send** (Gmail only for now). Offer once to pin it.
+   delegate or block time), or Microsoft 365 for whichever of notes, mail and
+   calendar are there; that replies wait as drafts in their mailbox, and only
+   *Delegate* sends an email, when they press **Send**. Offer once to pin it.
 
 Run this skill again whenever the plugin is newer than the recorded dashboard version, or
 the `config`'s language, timezone, working hours, folders or sources changed:

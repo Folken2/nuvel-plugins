@@ -336,8 +336,8 @@ Rules:
   that section, or in *Needs you now* when it ranks there (then not again in
   its loop section). *Closed*, *Today*, *Moving* and *Journal* stay one line
   per item. Google Docs reads the field bullets back as deeper-indented
-  bullets; readers take a bullet indented deeper than the task line above it
-  as that task's field. `## Cursors` says `- format: 2`.
+  bullets, or sometimes at the task's own level; readers take a deeper bullet,
+  or a known field name right under a task line, as that task's field. `## Cursors` says `- format: 2`.
 - **Fields.** Required on every open task: `kind`, `why`, `since`, `moved`;
   and, except on `watching`, `matters`.
   - `why` (one code, the first that applies, in the ranking order of

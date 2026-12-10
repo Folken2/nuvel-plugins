@@ -2,6 +2,30 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.14.0 - 2026-12-10
+
+### Added
+
+- **Outlook mail on the dashboard.** With Microsoft 365, the dashboard now does
+  what it does with Gmail: the Mail view with whole threads and mailbox search,
+  *Reply*, *Follow up*, *Accept*, *Decline* and prepared replies as Outlook
+  drafts, and *Delegate*. Outlook mail and calendar also work when the notes are
+  in Google Drive. Outlook can't forward attachments from the page, so
+  *Delegate* says so and sends the email's text. Update the dashboard once (ask
+  for "update my dashboard") to allow the new Outlook tools.
+
+### Fixed
+
+- **Dashboard tasks keep their reason and link.** Google Drive sometimes reads
+  a radar back with each task's fields at the same level as the task, and the
+  dashboard then showed the tasks with no reason, link or person. The dashboard
+  and the radar check now read those fields either way.
+- **Email intake on real mail.** `normalize_mail.py` no longer drops renewals,
+  invoices and security notices (Gmail's *Updates*), reads the full text of an
+  opened thread, reports an empty search as no threads, decodes `&#39;` in
+  snippets, reads what Outlook's search returns, and recognises a VIP when
+  Gmail's search leaves the dots out of their address.
+
 ## chief-of-staff 0.13.3 - 2026-12-09
 
 ### Added

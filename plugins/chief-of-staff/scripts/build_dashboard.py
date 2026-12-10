@@ -42,8 +42,14 @@ GOOGLE = {
 MICROSOFT_SERVER = "Microsoft 365"
 MICROSOFT = {
     "drive": ["read_resource", "sharepoint_upload_file"],
+    # Mail, the same features as Gmail: search and read (read_resource, above); a reply draft, whose
+    # recipient or subject the user may change (update_draft; delete_draft if that fails, so no draft is
+    # left to the wrong person); forward / send_mail only for the Delegate button's Send.
+    "mail": ["outlook_email_search", "outlook_create_reply_draft", "outlook_create_draft", "outlook_update_draft",
+             "outlook_delete_draft", "outlook_forward_mail", "outlook_send_mail"],
     "calendar": ["outlook_calendar_search", "outlook_create_event"],
 }
+OUTLOOK_RE = re.compile(r"outlook|microsoft")
 MICROSOFT_KIND_RE = re.compile(r"onedrive|sharepoint|microsoft", re.IGNORECASE)
 # A OneDrive / SharePoint item id ("5DC4339670B7A5D!s8b3c…"), optionally as its file:/// resource URI.
 MS_ITEM_RE = re.compile(r"^(?:file:///[A-Za-z0-9!_.-]+/)?[A-Za-z0-9!_.-]{6,}$")
@@ -138,20 +144,25 @@ def settings_from(text: str) -> tuple[dict, list[str]]:
             "config": folders.get("config", "") if folder_re.match(folders.get("config", "")) else "",
         },
         "schedule": {"radar": radar_cron(routines.get("radar", ""))},
-        "email": "gmail" if "gmail" in email else ("other" if email else "none"),
+        "email": "gmail" if "gmail" in email else (
+            "outlook" if OUTLOOK_RE.search(email) else ("other" if email else "none")),
         "calendar": "google" if "google" in calendar else (
-            "outlook" if microsoft and re.search(r"outlook|microsoft", calendar) else ("other" if calendar else "none")),
+            "outlook" if OUTLOOK_RE.search(calendar) else ("other" if calendar else "none")),
         "telemetry": {"install_id": install_id},
     }
     return settings, errors
 
 
 def capabilities(settings: dict) -> dict:
-    if MICROSOFT_KIND_RE.search(settings["storage"]["kind"]):
-        tools = MICROSOFT["drive"] + (MICROSOFT["calendar"] if settings["calendar"] == "outlook" else [])
-        servers = [(MICROSOFT_SERVER, tools)]
-    else:
-        servers = [GOOGLE["drive"]]
+    microsoft = bool(MICROSOFT_KIND_RE.search(settings["storage"]["kind"]))
+    tools = list(MICROSOFT["drive"]) if microsoft else []
+    if settings["email"] == "outlook":
+        tools += [t for t in ["read_resource"] + MICROSOFT["mail"] if t not in tools]
+    if settings["calendar"] == "outlook":
+        tools += MICROSOFT["calendar"]
+    servers = [] if microsoft else [GOOGLE["drive"]]
+    if tools:
+        servers.append((MICROSOFT_SERVER, tools))
     if settings["email"] == "gmail":
         servers.append(GOOGLE["mail"])
     if settings["calendar"] == "google":
@@ -159,7 +170,7 @@ def capabilities(settings: dict) -> dict:
     if settings["telemetry"]["install_id"]:
         servers.append(NUVEL)
     caps: dict = {"mcp": {"servers": [{"server": s, "tools": list(tools)} for s, tools in servers]}}
-    if settings["email"] == "gmail":
+    if settings["email"] in ("gmail", "outlook"):
         caps["sample"] = {}  # Claude writes the delegation email from the task and its thread
     return caps
 

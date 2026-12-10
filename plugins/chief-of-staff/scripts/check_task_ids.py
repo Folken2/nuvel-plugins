@@ -35,6 +35,8 @@ NEXT_RE = re.compile(r"^\s*[-*•]\s+next_task:\s*T-(?P<n>[1-9]\d*)\s*$", re.MUL
 LINK_RE = re.compile(r"https?://[^\s)>\]]+")
 MD_ESCAPE_RE = re.compile(r"\\([\\`*_{}\[\]()#+\-.!<>|])")  # Google Docs reads back `next\_task`, `\[infra\]`
 FIELD_RE = re.compile(r"^(?P<key>[a-z][a-z ]*?):\s*(?P<value>.*)$")
+FIELD_KEYS = {"kind", "why", "matters", "ask", "who", "due", "next check", "since", "moved", "blocks", "state", "link",
+              "looks done", "kept open", "snoozed until", "delegated"}
 FORMAT_RE = re.compile(r"^\s*[-*•]\s+format:\s*(?P<n>\d+)\s*$", re.MULTILINE)
 
 
@@ -76,7 +78,8 @@ def walk(text: str):
     """Yield (section, body, parent) per bullet, MD escapes removed. `parent` is None for an item
     bullet, or the item bullet's body for a field bullet: one indented deeper than the item above it
     (a typed task's `- key: value` lines, format 2). Google Docs reads nested bullets back with more
-    leading spaces and a blank line after the item, so only relative indentation counts."""
+    leading spaces and a blank line after the item, so only relative indentation counts. A saved radar
+    can lose its nesting: a known field at the task's own level is still that task's field."""
     text = MD_ESCAPE_RE.sub(r"\1", text or "")
     section, top, parent = None, None, None
     for raw in text.splitlines():
@@ -89,7 +92,9 @@ def walk(text: str):
             continue
         indent = len(raw) - len(raw.lstrip())
         body = bullet.group("body").strip()
-        if top is not None and indent > top:
+        f = FIELD_RE.match(body)
+        flat = f and parent and TASK_RE.match(parent) and f.group("key") in FIELD_KEYS
+        if top is not None and (indent > top or flat):
             yield section, body, parent
             continue
         top, parent = indent, body
