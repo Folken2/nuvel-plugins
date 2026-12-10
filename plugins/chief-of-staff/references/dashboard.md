@@ -69,7 +69,7 @@ A handoff name already taken fails with `CONFLICT` and moves to the next
 minute. `storage.folders` may hold bare item ids (the user's own OneDrive) or
 `file:///<driveId>/<itemId>` URIs (any drive).
 
-**Outlook mail** (tested on a live account, 2026-12-10; sending not yet). A
+**Outlook mail** (tested on a live account, 2026-12-10; forwarding not yet). A
 task's `link` is the message's web link; its `ItemID` is the id the connector
 reads. The connector can't list a conversation, so a thread is the messages
 with the same subject (up to 10 read) whose conversation id matches. Outlook
@@ -174,7 +174,7 @@ Only on the viewer's click, with the viewer's own connectors:
 | **Keep / Dismiss** on a suggestion | a `lesson — keep P-<n>` or `lesson — drop P-<n>` handoff; only a kept suggestion ever changes anything |
 | **Reply / Follow up / Accept / Decline / Ask for more time** | one **draft** (Gmail `create_draft`; Outlook `outlook_create_reply_draft` or `outlook_create_draft`), in the thread when the link is an email; the user edits and sends it from their mailbox. Never sent. |
 | **Block time** | one busy event on the user's own calendar (`create_event`, no attendees, no notifications) |
-| **Delegate** → **Send to …** | the user picks a person (people from the thread and from their sent mail, or any address), a follow-up date and a language; *Ask Claude to write it* drafts the email from the task and the whole thread (`sample`; the user can edit it or write their own). **Send** sends it now: a `forward` of the thread's newest message with the user's text on top, or a new email (`send_message`) when the task has no readable thread (Outlook: `outlook_forward_mail`, `outlook_send_mail`). Then one `delegated to <Name <email>> — follow up <date>` handoff (with `task` and the sent email's `link`); the task leaves *To-do* and waits in *Delegated* until the radar moves it to *Waiting on* |
+| **Delegate** → **Send to …** | the user picks a person (people from the thread and from their sent mail, or any address), a follow-up date and a language; *Ask Claude to write it* drafts the email from the task and the whole thread (`sample`; the user can edit it or write their own). **Send** sends it now: a `forward` of the thread's newest message with the user's text on top, or a new email (`send_message`) when the task has no readable thread (Outlook: `outlook_forward_mail`, `outlook_send_mail`). Then one `delegated to <Name <email>> — follow up <date>` handoff (with `task` and the sent email's `link`; Outlook returns none, so the page looks the email up in Sent Items, and writes the handoff without it if it isn't there within about 10 seconds); the task leaves *To-do* and waits in *Delegated* until the radar moves it to *Waiting on* |
 | In progress, *Got it*, sidebar | nothing: kept in the viewer's browser only |
 
 Rules the page keeps:
