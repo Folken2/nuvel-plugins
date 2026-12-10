@@ -1335,6 +1335,20 @@ function msSend(to, subject, text, last) {  // the Delegate email: a forward, or
   var body = textHtml(text) + (last ? "<hr>" + textHtml(threadText([last], 24000)) : "");
   return call(SRV.ms, "outlook_send_mail", { to: [to], subject: last ? "Fwd: " + last.subject : subject, body: body, bodyType: "html" }).then(msDone);
 }
+function msSentLink(to, subject, since) {  // the web link of the email just sent, or null; it can take a few seconds to reach Sent Items
+  var waits = [1000, 3000, 6000], base = baseSubject(subject);
+  return (function look(n) {
+    return new Promise(function (ok) { setTimeout(ok, waits[n]); })
+      .then(function () { return msSearch({ folderName: "Sent Items", order: "newest", limit: 10 }, true); })
+      .then(function (list) {
+        return list.filter(function (m) {  // 2 minutes of slack: this computer's clock may differ from Outlook's
+          return Date.parse(m.sentDateTime) >= since - 120000 && baseSubject(m.subject) === base &&
+            (m.recipients || []).some(function (r) { return String(r).toLowerCase() === to.toLowerCase(); });
+        })[0];
+      }).catch(function () { return null; })
+      .then(function (m) { return m ? m.webLink : n + 1 < waits.length ? look(n + 1) : null; });
+  })(0);
+}
 
 function nameOf(m, addr) {  // "Ryan Allis" for ryan@lounge.ai, from the message's own display names
   var a = String(addr || "").toLowerCase(), n = (m.addressDisplayNames || []).filter(function (d) { return String(d.emailAddress || "").toLowerCase() === a; })[0];
@@ -1434,7 +1448,7 @@ function delegate(body, x, acts) {
     if (!msg.value.trim()) { err.textContent = t("dlgEmpty"); err.hidden = false; msg.focus(); return; }
     if (!follow.value || follow.value <= today()) { err.textContent = t("dlgDate"); err.hidden = false; follow.focus(); return; }
     send.disabled = true; write.disabled = true; err.hidden = true; send.textContent = t("sending");
-    var subject = subj.value.trim() || x.title, text = msg.value.trim();
+    var subject = subj.value.trim() || x.title, text = msg.value.trim(), since = Date.now();
     var out = MSMAIL ? msSend(a.email, subject, text, ctx.last)
       : ctx.last ? call(SRV.mail, "forward", { messageId: ctx.last.id, to: [a.email], forwardText: text })
       : call(SRV.mail, "send_message", { to: [a.email], subject: subject, body: text });
@@ -1443,7 +1457,11 @@ function delegate(body, x, acts) {
       MEM.dlg[x.id] = { to: a.name && a.name !== a.email ? a.name + " <" + a.email + ">" : a.email, due: follow.value, link: link, at: Date.now(), written: false };
       delete MEM.doing[x.key]; save(); closeSheet(); render();
       toast(t("dlgSent", { n: a.name, d: dlong(follow.value) }));
-      writeDelegation(x.id);
+      // Outlook's answer has no link: find the sent email first. Already sent and saved above, so this can only add the link.
+      return (MSMAIL && !link ? msSentLink(a.email, ctx.last ? ctx.last.subject : subject, since) : Promise.resolve(link)).then(function (l) {
+        var g = MEM.dlg[x.id]; if (g && !g.written && safeUrl(l)) { g.link = l; save(); }
+        writeDelegation(x.id);
+      });
     }).catch(function (e) { use("error.gmail"); send.disabled = false; write.disabled = false; label(); err.textContent = t("sendFail", { e: errText(e, MAILSRV) }); err.hidden = false; });
   });
 

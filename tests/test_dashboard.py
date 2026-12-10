@@ -222,6 +222,24 @@ def test_outlook_delegate_sends_one_email() -> None:
 
 
 @pytest.mark.skipif(not NODE, reason="node not installed")
+def test_outlook_delegate_finds_the_email_it_sent() -> None:
+    """Outlook answers a send with no id and no link (real reply, 2026-12-10), so the link comes from Sent Items."""
+    real = 'Email sent to 1 recipient(s) and saved to Sent Items.'
+    assert outlook_mail(f'return msDone([{json.dumps(real)}]);') == {"id": None, "viewUrl": None}
+    setup = ('setTimeout=f=>Promise.resolve().then(f);var N=0,NOW=Date.parse("2026-12-10T08:35:02Z");'
+             'var mail=(to,subj,at,link)=>JSON.stringify({id:link,subject:subj,recipients:[to],sentDateTime:at,receivedDateTime:at,webLink:link});'
+             'var PAGES;call=(s,tool,i)=>{N++;var p=PAGES[Math.min(N,PAGES.length)-1];return p==="fail"?Promise.reject({code:"x"}):Promise.resolve(p.concat(\'{"totalResultCount":9}\'));};'
+             'var hit=mail("Carl@x.com","FW: Offer","2026-12-10T08:35:03Z","https://o/hit");'
+             'var others=[mail("carl@x.com","Offer","2026-12-10T08:00:00Z","https://o/old"),mail("ana@x.com","Offer","2026-12-10T08:35:04Z","https://o/who"),'
+             'mail("carl@x.com","Lunch","2026-12-10T08:35:05Z","https://o/what")];')
+    look = 'var l=await msSentLink("carl@x.com","RE: Offer",NOW);return [l,N];'
+    assert outlook_mail(setup + "PAGES=[others.concat(hit)];" + look) == ["https://o/hit", 1]  # not older, not someone else's, not another subject
+    assert outlook_mail(setup + "PAGES=[others,others.concat(hit)];" + look) == ["https://o/hit", 2]  # reaches Sent Items late
+    assert outlook_mail(setup + 'PAGES=["fail",[hit]];' + look) == ["https://o/hit", 2]
+    assert outlook_mail(setup + 'PAGES=["fail"];' + look) == [None, 3]  # never an error: the email already went out
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
 def test_outlook_search_survives_odd_typing() -> None:
     out = outlook_mail('return ["plain",\'"a b"\',\'say "hi\',"(a",")a(","(a b)"].map(msQuery);')
     assert out == ["plain", '"a b"', "say  hi", "a", "a", "(a b)"]

@@ -2,6 +2,14 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.14.1 - 2026-12-10
+
+### Fixed
+
+- **Outlook *Delegate* keeps the link to the email it sent.** Outlook doesn't
+  return that link, so the dashboard now finds the email in Sent Items and
+  passes it to the radar.
+
 ## chief-of-staff 0.14.0 - 2026-12-10
 
 ### Added
