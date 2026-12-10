@@ -33,9 +33,10 @@ GOOGLE = {
     "drive": ("Google Drive", ["search_files", "read_file_content", "create_file"]),
     # get_thread: the Mail view and Claude's context; search_threads: people the user writes to;
     # unlabel_thread / label_thread: archive, mark read, mark unread;
+    # list_drafts: the Drafts folder;
     # forward / send_message: only the Delegate button's Send, on the user's click.
     "mail": ("Gmail", ["get_thread", "create_draft", "search_threads", "forward", "send_message",
-                       "unlabel_thread", "label_thread"]),
+                       "unlabel_thread", "label_thread", "list_drafts"]),
     "calendar": ("Google Calendar", ["list_events", "create_event"]),
 }
 # One connector for files and calendar. Tested live 2026-12-09: read_resource lists a folder

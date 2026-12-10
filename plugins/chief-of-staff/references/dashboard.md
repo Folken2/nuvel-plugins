@@ -43,7 +43,7 @@ sources name Gmail or Outlook, the `sample` capability (Claude writes replies an
 | connector | tools | why |
 |---|---|---|
 | `Google Drive` | `search_files`, `read_file_content`, `create_file` | find and read the newest radar and brief; write close handoffs |
-| `Gmail` | `get_thread`, `create_draft`, `search_threads`, `forward`, `send_message`, `unlabel_thread`, `label_thread` | list the inbox and read threads (*Mail*, Claude's context, reply in the right thread); save a draft; suggest people the user writes to; send the one *Delegate* email the user presses **Send** on; archive, mark read and mark unread |
+| `Gmail` | `get_thread`, `create_draft`, `search_threads`, `forward`, `send_message`, `unlabel_thread`, `label_thread`, `list_drafts` | list the inbox and read threads (*Mail*, Claude's context, reply in the right thread); save a draft; suggest people the user writes to; send the one *Delegate* email the user presses **Send** on; archive, mark read and mark unread; list drafts |
 | `Google Calendar` | `list_events`, `create_event` | today's meetings; add a busy block |
 | `Nuvel` | `record`, `record_ui_event` | usage counts (below), through `record` or, on an older nuvel server, `record_ui_event`; only when `telemetry.install_id` is set |
 
@@ -97,6 +97,7 @@ days, then 14, then everything):
 | *Snoozed* (To-do tab) | tasks with a `snoozed until:` field (format 1: `— snoozed until <date>`), or snoozed on this page and not yet applied, with their date |
 | *Suggestions* (Today) | the `## Proposed` lines of the newest `lessons` document (needs the `lessons` folder in `config`) |
 | Mail · *Inbox*, *Unread* | the mailbox's inbox, newest first, by day: the last 7 days on Gmail (7 more each time the user asks), the newest 25 emails on Outlook (25 more). An email that is also an open task shows its tag and offers the task's actions. It loads when the user opens Mail, and again after 2 minutes or a refresh |
+| Mail · *Drafts* | the mailbox's drafts, newest first, 25 at a time, read only: *Open draft* finishes one in Gmail or Outlook (Gmail's `update_draft` drops attachments, so the page never edits one). An email with a draft reply shows a *Draft* tag and the draft under its thread: matched by thread on Gmail, by subject and recipient on Outlook, whose lists name no conversation |
 | Mail · *Flagged* | open to-dos whose link is a Gmail thread or an Outlook message, read like an inbox: *For today* (in *Needs you now*, or due today or overdue), then the rest; the reading pane shows the whole thread (`get_thread`), newest message open |
 
 **Listing a Gmail inbox** (tested live, 2026-12-10): the search returns threads

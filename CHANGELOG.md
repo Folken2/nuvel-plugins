@@ -10,7 +10,9 @@ All notable changes to the plugins in this repo. Versions are per plugin.
   *Inbox*, *Unread* and *Flagged* (what the radar picked). Read and reply to
   any email, **archive** it with undo, and move around with `j`, `k`, `e` and
   `r`. Opening an email marks it read on Gmail; Outlook's connector can't.
-  Updating the dashboard asks once more for permission, for archiving.
+  Updating the dashboard asks once more for permission, for archiving and drafts.
+- **Drafts in Mail.** A *Drafts* folder, and a *Draft* tag on every email you
+  have started answering, with the draft under the conversation.
 
 ### Fixed
 

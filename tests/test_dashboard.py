@@ -21,7 +21,7 @@ NODE = shutil.which("node")
 EXPECTED_CAPS = {"mcp": {"servers": [
     {"server": "Google Drive", "tools": ["search_files", "read_file_content", "create_file"]},
     {"server": "Gmail", "tools": ["get_thread", "create_draft", "search_threads", "forward", "send_message",
-                                  "unlabel_thread", "label_thread"]},
+                                  "unlabel_thread", "label_thread", "list_drafts"]},
     {"server": "Google Calendar", "tools": ["list_events", "create_event"]},
 ]}, "sample": {}}
 
@@ -303,6 +303,19 @@ def test_a_reply_keeps_everyone_but_the_viewer() -> None:
         'console.log(JSON.stringify([othersOn(m,[m],"ana@x.com"),othersOn(Object.assign({},m,{viewUrl:"",own:["albert.f@gmail.com"]}),[],"ana@x.com").length]));'))
     assert out[0] == ["bob@x.com", "carl@x.com"]
     assert out[1] == 3  # nothing says which address is the viewer's: nobody is dropped
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_an_email_with_a_draft_reply_is_marked() -> None:
+    app = (TEMPLATE / "app.js").read_text()
+    extra = app[app.index("function baseSubject("):app.index("function msThread(")] + app[app.index("var DRAFTS = {"):app.index("function draftCard(")]
+    gmail = mail_inbox(extra + 'globalThis.call=function(s,tool,i){LOG.push(i);return Promise.resolve(i.pageToken?{drafts:[{id:"r2",threadId:"own",date:"2026-12-01T09:00:00Z"}]}:{drafts:[{id:"r1",threadId:"t1",subject:"Re: A",toRecipients:["a@x.com"],plaintextBody:"hi",date:"2026-12-09T09:00:00Z"}],nextPageToken:"N"});};'
+                       'ST.canDrafts=true;globalThis.htmlText=s=>s;wantDrafts();var done=async()=>{while(DRAFTS.busy)await new Promise(r=>setTimeout(r,5))};await done();var a=[DRAFTS.items.length,DRAFTS.more,hasDraft({threadId:"t1"}),hasDraft({threadId:"t2"})];wantDrafts(true);await done();SAVED.t2=Date.now();'
+                       'return [a,DRAFTS.items.map(d=>d.draftId),DRAFTS.more,hasDraft({threadId:"t2"}),DRAFTS.items[1].who];', gmail=True)
+    assert gmail == [[1, True, True, False], ["r1", "r2"], False, True, "noRecipient"]
+    outlook = mail_inbox(extra + 'DRAFTS.items=[draftItem("d1","d1","RE: Offer",["Ana@x.com"],"","",Date.parse("2026-12-09"),null)];var x=o=>hasDraft(Object.assign({inbox:true,threadId:"m",title:"Offer",from:"ana@x.com",at:Date.parse("2026-12-08")},o));'
+                         'return [x({}),x({from:"eve@x.com"}),x({title:"Other"}),x({at:Date.parse("2026-12-10")})];', gmail=False)
+    assert outlook == [True, False, False, False]
 
 
 def test_mailbox_writes_are_only_archive_and_read_state() -> None:

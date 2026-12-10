@@ -440,3 +440,5 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-we
 /* Inbox rows */
 .mrow.unread .mt b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px}
 .mrow.unread .ms{font-weight:600}
+.chip.drafted{background:var(--amber-soft);color:var(--amber)}
+.msg .mhead:is(div){cursor:default}
