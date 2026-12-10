@@ -34,7 +34,7 @@ GOOGLE = {
     # get_thread: the Mail view and Claude's context; search_threads: people the user writes to;
     # unlabel_thread / label_thread: archive, mark read, mark unread;
     # list_drafts: the Drafts folder;
-    # forward / send_message: only the Delegate button's Send, on the user's click.
+    # forward / send_message: only a Send button (a reply, or Delegate), on the user's click.
     "mail": ("Gmail", ["get_thread", "create_draft", "search_threads", "forward", "send_message",
                        "unlabel_thread", "label_thread", "list_drafts"]),
     "calendar": ("Google Calendar", ["list_events", "create_event"]),
@@ -47,9 +47,11 @@ MICROSOFT = {
     "drive": ["read_resource", "sharepoint_upload_file"],
     # Mail, the same features as Gmail: search and read (read_resource, above); a reply draft, whose
     # recipient or subject the user may change (update_draft; delete_draft if that fails, so no draft is
-    # left to the wrong person); modify_labels: archive; forward / send_mail only for the Delegate button's Send.
+    # left to the wrong person); modify_labels: archive; send_draft only for a reply's Send;
+    # forward / send_mail only for the Delegate button's Send.
     "mail": ["outlook_email_search", "outlook_create_reply_draft", "outlook_create_draft", "outlook_update_draft",
-             "outlook_delete_draft", "outlook_forward_mail", "outlook_send_mail", "outlook_modify_labels"],
+             "outlook_delete_draft", "outlook_forward_mail", "outlook_send_mail", "outlook_send_draft",
+             "outlook_modify_labels"],
     "calendar": ["outlook_calendar_search", "outlook_create_event"],
 }
 OUTLOOK_RE = re.compile(r"outlook|microsoft")

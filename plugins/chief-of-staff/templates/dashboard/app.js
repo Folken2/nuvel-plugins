@@ -22,7 +22,7 @@ function t(k, v) { var s = STR.S[LANG][k] || STR.S.en[k] || k; if (v) for (var x
 
 /* ---------- per-viewer memory (never shared, never read by Claude) ---------- */
 var KEY = "cos.dash." + CFG.storage.root;
-var MEM = { doing: {}, closing: {}, read: {}, side: false, theme: "auto", answered: {}, dlg: {}, kept: {}, mailW: 320 };
+var MEM = { doing: {}, closing: {}, read: {}, side: false, theme: "auto", answered: {}, dlg: {}, kept: {}, mailW: 320, sending: {} };
 try { var m0 = JSON.parse(localStorage.getItem(KEY) || "{}"); for (var k0 in MEM) if (m0[k0] != null) MEM[k0] = m0[k0]; } catch (e) {}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(MEM)); } catch (e) {} }
 
@@ -291,6 +291,7 @@ function load(fresh) {
       ST.canRead = MSMAIL ? ms("read_resource") && ms("outlook_email_search") : CFG.email === "gmail" && !!has[SRV.mail + "/get_thread"];
       ST.canDrafts = ST.canRead && (MSMAIL || !!has[SRV.mail + "/list_drafts"]);
       ST.canFile = ST.canRead && (MSMAIL ? ms("outlook_modify_labels") : !!has[SRV.mail + "/unlabel_thread"] && !!has[SRV.mail + "/label_thread"]);
+      ST.canReply = ST.canDraft && ST.canRead && (MSMAIL ? ms("outlook_send_draft") && ms("outlook_update_draft") : !!has[SRV.mail + "/send_message"]);
       ST.canSend = ST.canRead && (MSMAIL ? ms("outlook_send_mail") && ms("outlook_forward_mail") : !!has[SRV.mail + "/send_message"] && !!has[SRV.mail + "/forward"]);
     }).catch(function () {}).then(function () {
       return Promise.all([
@@ -1188,13 +1189,13 @@ function mailExtra(q, src) {  // the search's results in the whole mailbox, minu
   var mine = {}; src.forEach(function (x) { mine[x.threadId] = 1; });
   return { state: g.state, error: g.error, items: g.items.filter(function (x) { return !mine[x.threadId]; }) };
 }
-function replySheet(x) {  // reply to any email, not only a task's: a draft, never sent from here
+function replySheet(x, m) {  // reply to any email, not only a task's
   sheetOpen = { x: x, set: "mail" }; use("task.open");
   var s = document.getElementById("sheet"); s.replaceChildren(); s.setAttribute("aria-label", x.title);
   var body = h("div", { class: "sh-body" }, h("h2", { class: "sh-title", text: x.title }));
   s.append(h("div", { class: "sh-top" }, h("span", { class: "chip", text: PROV.mail }), h("button", { class: "ghost x", type: "button", onclick: closeSheet, text: t("close") })), body);
   s.classList.add("on"); s.setAttribute("aria-hidden", "false"); document.getElementById("scrim").classList.add("on");
-  compose(body, x, "reply", h("div"));
+  compose(body, x, m || "reply", h("div"));
 }
 function mailResize(grid, handle) {  // drag (or arrow keys) to set the list's width; remembered on this device; double-click resets
   function set(w) { w = Math.max(220, Math.min(600, Math.round(w))); MEM.mailW = w; grid.style.setProperty("--mlw", w + "px"); handle.setAttribute("aria-valuenow", String(w)); }
@@ -1321,6 +1322,7 @@ function openSheet(x, set, mode) {
   acts.append(h("div", { class: "why-note", text: t("neverSent") }));
   s.classList.add("on"); s.setAttribute("aria-hidden", "false"); document.getElementById("scrim").classList.add("on");
   if (mode === "reply" && canMail) compose(body, x, prep ? "prepared" : "reply", acts);
+  if (mode === "restore" && canMail && RESTORE[x.key]) compose(body, x, RESTORE[x.key].m, acts);
   if (mode === "delegate" && canDelegate) delegate(body, x, acts);
   setTimeout(function () { var b = s.querySelector(".x"); if (b) b.focus(); }, 60);
 }
@@ -1341,32 +1343,50 @@ function compose(body, x, m, acts) {
       .then(function (ok) { if (!ok && !msg.value.trim()) msg.value = text; });
   }
   write.addEventListener("click", function () { draft(false); });
-  var err = h("div", { class: "sh-err", hidden: true }), notes = h("ul", { class: "notes", hidden: true }), warned = false;
-  var saveBtn = h("button", { class: "bigbtn pri", type: "button", text: t("saveDraft", { m: PROV.mail }), onclick: function () {
-    var addr = to.value.trim(); if (!/^[^\s@]+@[^\s@]+$/.test(addr)) { err.textContent = t("toMissing"); err.hidden = false; to.focus(); return; }
+  var err = h("div", { class: "sh-err", hidden: true }), notes = h("ul", { class: "notes", hidden: true }), warned = "";
+  var back = RESTORE[x.key] || null; delete RESTORE[x.key];  // a reply the viewer took back, or that wasn't sent
+  var canReply = ST.canReply && !!x.threadId, loading = true;
+  function checked(kind) {  // what to save or send, or null when something is missing
+    var addr = to.value.trim(); if (!/^[^\s@]+@[^\s@]+$/.test(addr)) { err.textContent = t("toMissing"); err.hidden = false; to.focus(); return null; }
     var ccs = cc.value.split(/[,;]/).map(function (s) { return s.trim(); }).filter(Boolean);
-    if (!ccs.every(function (a) { return /^[^\s@]+@[^\s@]+$/.test(a); })) { err.textContent = t("toMissing"); err.hidden = false; cc.focus(); return; }
-    if (/\[[^\]\n]+\]/.test(msg.value) && !warned) {  // parts only the user can fill: say so once, save on the second press
-      warned = true; err.textContent = t("placeholdersLeft"); err.hidden = false; msg.focus(); return;
+    if (!ccs.every(function (a) { return /^[^\s@]+@[^\s@]+$/.test(a); })) { err.textContent = t("toMissing"); err.hidden = false; cc.focus(); return null; }
+    if (/\[[^\]\n]+\]/.test(msg.value) && warned !== kind) {  // parts only the user can fill: say so once, go on with the second press
+      warned = kind; err.textContent = t("placeholdersLeft"); err.hidden = false; msg.focus(); return null;
     }
-    saveBtn.disabled = true; err.hidden = true;
+    err.hidden = true;
     var input = { to: [addr], subject: subj.value, body: msg.value }; if (ref.msgId) input.replyToMessageId = ref.msgId; if (ccs.length) input.cc = ccs;
+    return input;
+  }
+  function learned(text) {  // teach learn how the user writes; it only ever proposes rules
+    if (m !== "prepared" || ref.original == null || !x.id) return;
+    var same = ref.original.trim() === text.trim();
+    writeNote(same ? "learn — draft used" : "learn — draft edited", same ? { task: x.id } : { task: x.id, prepared: ref.original, saved: text }).catch(function () {});
+  }
+  function started() { if (!x.ext && status(x) === "todo" && m !== "follow") { MEM.doing[x.key] = 1; save(); render(); } }
+  var sendBtn = canReply ? h("button", { class: "bigbtn pri", type: "button", text: t("send"), onclick: function () {
+    function no(k) { err.textContent = t(k, { m: PROV.mail }); err.hidden = false; }
+    if (loading || msg.disabled || (ai && write.disabled)) return no("sendWait");  // never half a message, or one outside its thread
+    if (!ref.msgId) return no("sendNoThread");
+    if (!msg.value.trim()) { no("dlgEmpty"); msg.focus(); return; }
+    var input = checked("send"); if (!input) return;
+    sendReply(x, m, sheetOpen ? sheetOpen.set : "todo", input, ref.other, function () { learned(input.body); started(); });
+  } }) : null;
+  var saveBtn = h("button", { class: "bigbtn" + (canReply ? "" : " pri"), type: "button", text: t("saveDraft", { m: PROV.mail }), onclick: function () {
+    var input = checked("draft"); if (!input) return;
+    saveBtn.disabled = true;
     (MSMAIL ? msDraft(input, ref.other) : call(SRV.mail, "create_draft", input)).then(function (p) {
       closeSheet(); if (x.threadId) SAVED[x.threadId] = Date.now(); DRAFTS.t = 0; if (cur === "mail") render(); use(m === "prepared" ? (ref.original != null && ref.original.trim() === msg.value.trim() ? "draft.prepared_used" : "draft.prepared_edited") : "draft." + m);
       toast(t("draftSaved", { m: PROV.mail }), safeUrl(p.viewUrl) ? { label: t("openDraft"), fn: function () { openUrl(p.viewUrl); } } : null);
-      if (m === "prepared" && ref.original != null && x.id) {  // teach learn how the user writes; it only ever proposes rules
-        var same = ref.original.trim() === msg.value.trim();
-        writeNote(same ? "learn — draft used" : "learn — draft edited", same ? { task: x.id } : { task: x.id, prepared: ref.original, saved: msg.value }).catch(function () {});
-      }
-      if (!x.ext && status(x) === "todo" && m !== "follow") { MEM.doing[x.key] = 1; save(); render(); }
+      learned(input.body); started();
     }).catch(function (e) { use("error.gmail"); saveBtn.disabled = false; err.textContent = t("draftFail", { e: errText(e, MAILSRV) }); err.hidden = false; });
   } });
   var box = h("div", { class: "compose" }, h("div", { class: "hint", text: m === "follow" ? t("hintFollow") : m === "prepared" ? t("hintPrepared") : t("hintReply") }),
     h("label", {}, t("to"), to), h("label", {}, "Cc", cc), h("label", {}, t("subject"), subj), ai ? h("label", {}, t("dlgAsk"), ask) : null, ai ? write : null,
-    h("label", {}, t("message"), msg), notes, err,
+    h("label", {}, t("message"), msg), notes, err, sendBtn,
     h("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:8px" }, h("button", { class: "bigbtn", type: "button", onclick: function () { if (ctl.ac) ctl.ac.abort(); box.remove(); acts.hidden = false; }, text: t("cancel") }), saveBtn));
   body.append(box); msg.focus();
-  if (m === "prepared") {  // the draft the prepare skill wrote for this task; the user edits and saves it
+  if (back) { to.value = back.input.to[0]; cc.value = (back.input.cc || []).join(", "); subj.value = back.input.subject; msg.value = back.input.body; }
+  if (m === "prepared" && !back) {  // the draft the prepare skill wrote for this task; the user edits and saves it
     var doc = prepared(x); msg.value = t("preparedLoading"); msg.disabled = true;
     readDoc(doc.id).then(function (txt) {
       var pd = R.parsePrepared(txt); msg.disabled = false;
@@ -1374,16 +1394,47 @@ function compose(body, x, m, acts) {
       if (pd.notes.length) { notes.replaceChildren.apply(notes, pd.notes.map(function (n) { return h("li", { text: n }); })); notes.hidden = false; }
     }).catch(function () { msg.disabled = false; msg.value = text; err.textContent = t("preparedFail"); err.hidden = false; });
   }
-  if (x.whoEmail) to.value = x.whoEmail;  // the radar's address; the thread's sender replaces it when the thread can be read
+  if (x.whoEmail && !back) to.value = x.whoEmail;  // the radar's address; the thread's sender replaces it when the thread can be read
   var loaded = x.threadId && ST.canRead ? thread(x.threadId).then(function (all) {  // reply in the thread: last message from someone else
       ctx.msgs = all;
       var msgs = all.slice().reverse(), other = msgs.filter(function (z) { return !mine(z); })[0] || msgs[0];
       if (!other) return;
-      ref.msgId = other.id; ref.other = other; if (!to.value || to.value === x.whoEmail) to.value = emailOf(mine(other) ? (other.toRecipients || [])[0] : other.sender);
+      ref.msgId = other.id; ref.other = other; if (back) return;  // the viewer's own recipients and subject stay
+      if (!to.value || to.value === x.whoEmail) to.value = emailOf(mine(other) ? (other.toRecipients || [])[0] : other.sender);
       if (!cc.value) cc.value = othersOn(other, msgs, to.value).join(", ");  // everyone on it stays on it; the viewer can remove them
       if (other.subject && (m !== "prepared" || !subj.value || subj.value === x.title)) subj.value = /^re:/i.test(other.subject) ? other.subject : "Re: " + other.subject;
     }).catch(function () { err.textContent = t("threadFail", { m: PROV.mail }); err.hidden = false; }) : Promise.resolve();
+  loaded.then(function () { loading = false; });
   if (ai) { write.disabled = true; write.textContent = t("writing"); loaded.then(function () { if (!msg.value.trim()) return draft(true); write.disabled = false; write.textContent = t("writeClaude"); }); }
+}
+/* ---------- sending a reply: only the viewer's click on Send, after an undo window ---------- */
+var RESTORE = {}, OUTBOX = {};  // RESTORE: task or email key -> the reply to reopen; OUTBOX: replies inside their undo window
+function sendReply(x, m, set, input, other, done) {
+  var id = uuid(), p = OUTBOX[id] = { sent: false, timer: 0 };
+  function reopen() { RESTORE[x.key] = { m: m, input: input }; if (set === "mail") replySheet(x, m); else openSheet(x, set, "restore"); }
+  function over() { delete OUTBOX[id]; delete MEM.sending[id]; save(); }
+  p.send = function () {
+    clearTimeout(p.timer); if (p.sent) return; p.sent = true;
+    (MSMAIL ? msReply(input, other) : call(SRV.mail, "send_message", input)).then(function () {
+      over(); use("mail.send"); delete THREADS[x.threadId]; done();
+      if (cur === "mail") { var f = document.activeElement && document.activeElement.id === "msearch"; render(); if (f) refocus("msearch"); }
+      toast(t("replySent"));
+    }, function () {  // a dropped answer may still have sent it: say to check, and keep the text
+      over(); use("error.gmail"); RESTORE[x.key] = { m: m, input: input };
+      toast(t("replyFail", { m: PROV.mail }), { label: t("replyOpen"), fn: reopen }, 60000);
+    });
+  };
+  MEM.sending[id] = { title: input.subject, at: Date.now() }; save();
+  p.timer = setTimeout(p.send, 10000); closeSheet();
+  toast(t("replySending", { n: input.to.concat(input.cc || []).join(", ") }), { label: t("undo"), fn: function () {
+    if (p.sent) { toast(t("replyGone")); return; }
+    clearTimeout(p.timer); over(); reopen(); } }, 10000);
+}
+function unconfirmed() {  // the page closed before the mailbox answered: say so once
+  var ids = Object.keys(MEM.sending).filter(function (id) { return !OUTBOX[id] && Date.now() - MEM.sending[id].at > 60000; });
+  if (!ids.length) return;
+  var title = MEM.sending[ids[0]].title; ids.forEach(function (id) { delete MEM.sending[id]; }); save();
+  toast(t("replyUnsure", { title: title, m: PROV.mail }), null, 20000);
 }
 function sameBox(a) {  // one mailbox, however it's written: Gmail ignores dots and +tags
   var m = /^([^@]+)@(.+)$/.exec(String(emailOf(a) || a).toLowerCase()); if (!m) return "";
@@ -1520,7 +1571,13 @@ function msDone(lines) {  // "id: …" and "webLink: …" in a write's answer
   var s = lines.join("\n"), id = /^id:\s*(\S+)/m.exec(s), link = /^webLink:\s*(\S+)/m.exec(s);
   return { id: id ? id[1] : null, viewUrl: link ? link[1] : null };
 }
-function msDraft(d, other) {  // a draft in the message's conversation (`other`), or a new one; never sent
+function msReply(d, other) {  // send a reply: a draft in its conversation, then sent; if that fails, the draft stays in Drafts
+  return msDraft(d, other).then(function (p) {
+    if (!p.id) throw { code: "upstream_error", message: "the draft has no id" };
+    return call(SRV.ms, "outlook_send_draft", { messageId: p.id });
+  });
+}
+function msDraft(d, other) {  // a draft in the message's conversation (`other`), or a new one; not sent here
   var body = textHtml(d.body);
   if (!d.replyToMessageId) return call(SRV.ms, "outlook_create_draft", Object.assign({ to: d.to, subject: d.subject, body: body, bodyType: "html" }, d.cc ? { cc: d.cc } : {})).then(msDone);
   return call(SRV.ms, "outlook_create_reply_draft", { messageId: d.replyToMessageId, body: body, bodyType: "html" }).then(msDone).then(function (p) {
@@ -1713,10 +1770,10 @@ document.addEventListener("keydown", function (e) {
 
 /* ---------- toast ---------- */
 var tt = null;
-function toast(m, action) {
+function toast(m, action, ms) {
   var el = document.getElementById("toast"); el.replaceChildren(h("span", { text: m }));
   if (action) el.append(h("button", { type: "button", onclick: function () { el.hidden = true; action.fn(); }, text: action.label }));
-  el.hidden = false; clearTimeout(tt); tt = setTimeout(function () { el.hidden = true; }, action ? 6000 : 3400);
+  el.hidden = false; clearTimeout(tt); tt = setTimeout(function () { el.hidden = true; }, ms || (action ? 6000 : 3400));
 }
 
 /* ---------- render + wiring ---------- */
@@ -1764,11 +1821,11 @@ new MutationObserver(function () {  // Claude's theme changed: remember it for A
 }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 applyTheme();
 document.addEventListener("visibilitychange", function () {
-  if (document.visibilityState === "hidden") { Object.keys(HIDDEN).forEach(function (id) { HIDDEN[id].send(); }); sendUse(); return; }  // leaving: no undo left, so archive now
+  if (document.visibilityState === "hidden") { [HIDDEN, OUTBOX].forEach(function (o) { Object.keys(o).forEach(function (id) { o[id].send(); }); }); sendUse(); return; }  // leaving: no undo left, so archive and send now
   if (CFG.telemetry.install_id) visit();
   if (booted && mcp) load(false);
 });
 window.addEventListener("hashchange", function () { go(location.hash.slice(1)); });
 go((location.hash || "#today").slice(1));
-load(false);
+load(false); unconfirmed();
 })();

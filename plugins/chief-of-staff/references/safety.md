@@ -35,7 +35,7 @@ an interactive session — routines only **suggest** it in the radar document.
 **The dashboard is the one exception, and only on the user's click**
 (`dashboard.md`): the page may create a mail **draft**, send the one
 **delegation email** the user read and pressed **Send** on (to the address they
-chose), **archive** an email or mark it read or unread, add a **busy block** to the user's own calendar (no attendees, no
+chose), send a **reply** the user read and pressed **Send** on, **archive** an email or mark it read or unread, add a **busy block** to the user's own calendar (no attendees, no
 notifications), and create **handoffs** in the registry. It runs in the user's browser with
 their own connectors; no skill or routine gains these writes.
 
@@ -45,8 +45,8 @@ The chief of staff prepares and suggests; the user decides. Nothing is sent
 or closed without them:
 
 - Prepared replies (`prepare` skill) are registry documents. The user reads,
-  edits and sends them; the dashboard can save one as a mail draft only when
-  they click.
+  edits and sends them; the dashboard can save one as a mail draft, or send it,
+  only when they click.
 - Evidence that a task is done never closes it: the radar marks it `looks
   done` and the user confirms (`registry-layout.md`, *The user closes tasks*).
 - Every message to the user says which it is: "ready for you to review", "looks

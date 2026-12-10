@@ -43,7 +43,7 @@ sources name Gmail or Outlook, the `sample` capability (Claude writes replies an
 | connector | tools | why |
 |---|---|---|
 | `Google Drive` | `search_files`, `read_file_content`, `create_file` | find and read the newest radar and brief; write close handoffs |
-| `Gmail` | `get_thread`, `create_draft`, `search_threads`, `forward`, `send_message`, `unlabel_thread`, `label_thread`, `list_drafts` | list the inbox and read threads (*Mail*, Claude's context, reply in the right thread); save a draft; suggest people the user writes to; send the one *Delegate* email the user presses **Send** on; archive, mark read and mark unread; list drafts |
+| `Gmail` | `get_thread`, `create_draft`, `search_threads`, `forward`, `send_message`, `unlabel_thread`, `label_thread`, `list_drafts` | list the inbox and read threads (*Mail*, Claude's context, reply in the right thread); save a draft; suggest people the user writes to; send the reply or *Delegate* email the user presses **Send** on; archive, mark read and mark unread; list drafts |
 | `Google Calendar` | `list_events`, `create_event` | today's meetings; add a busy block |
 | `Nuvel` | `record`, `record_ui_event` | usage counts (below), through `record` or, on an older nuvel server, `record_ui_event`; only when `telemetry.install_id` is set |
 
@@ -57,7 +57,7 @@ connector:
 | connector | tools | why |
 |---|---|---|
 | `Microsoft 365` | `read_resource`, `sharepoint_upload_file` | when `storage.kind` names OneDrive, SharePoint or Microsoft, in place of `Google Drive`: list folders and read the radar, brief, lessons and config; write close handoffs |
-| `Microsoft 365` | `read_resource`, `outlook_email_search`, `outlook_create_reply_draft`, `outlook_create_draft`, `outlook_update_draft`, `outlook_delete_draft`, `outlook_forward_mail`, `outlook_send_mail`, `outlook_modify_labels` | only when the email source is Outlook: read threads, search the mailbox, suggest people; save a draft (and change its recipient or subject when the user did, or remove it if that fails); send the one *Delegate* email; archive |
+| `Microsoft 365` | `read_resource`, `outlook_email_search`, `outlook_create_reply_draft`, `outlook_create_draft`, `outlook_update_draft`, `outlook_delete_draft`, `outlook_forward_mail`, `outlook_send_mail`, `outlook_send_draft`, `outlook_modify_labels` | only when the email source is Outlook: read threads, search the mailbox, suggest people; save a draft (and change its recipient or subject when the user did, or remove it if that fails); send the reply or *Delegate* email the user presses **Send** on; archive |
 | `Microsoft 365` | `outlook_calendar_search`, `outlook_create_event` | only when the calendar source is Outlook: today's meetings; add a busy block (no attendees) |
 
 Tested on a live account (2026-12-09). Search lags behind new uploads, so the
@@ -180,7 +180,8 @@ Only on the viewer's click, with the viewer's own connectors:
 | **Review the draft** (a task with a `prepared` document) | nothing by itself: it opens the prepared reply in the editor; saving it is the same draft as *Reply*, plus a `learn — draft edited` note (both texts) or `learn — draft used` in the registry |
 | **Remind me** (Tomorrow / Monday / Next week) | after the undo window, a `snooze until <date>` handoff; the task moves to the *Snoozed* tab until then |
 | **Keep / Dismiss** on a suggestion | a `lesson — keep P-<n>` or `lesson — drop P-<n>` handoff; only a kept suggestion ever changes anything |
-| **Reply / Follow up / Accept / Decline / Ask for more time** | one **draft** (Gmail `create_draft`; Outlook `outlook_create_reply_draft` or `outlook_create_draft`), in the thread when the link is an email; the user edits and sends it from their mailbox. Everyone else on the email is filled in as *Cc*, to remove or keep. Never sent. |
+| **Reply / Follow up / Accept / Decline / Ask for more time** | one **draft** (Gmail `create_draft`; Outlook `outlook_create_reply_draft` or `outlook_create_draft`), in the thread when the link is an email; the user edits and sends it from their mailbox. Everyone else on the email is filled in as *Cc*, to remove or keep. Saving never sends. |
+| **Send** (a reply to an email) | sends it in its thread, after a 10-second undo that reopens the reply (or at once if the user leaves or hides the page): Gmail `send_message` with `replyToMessageId`; Outlook a reply draft, then `outlook_send_draft`, so a send that fails leaves the draft. Refused while Claude is still writing, when the message is empty, and when the thread can't be read. A send that isn't confirmed is never called sent or retried: the page says to check *Sent* and keeps the text |
 | **Block time** | one busy event on the user's own calendar (`create_event`, no attendees, no notifications) |
 | **Archive** (an email in *Inbox*) | after a 6-second undo window (or at once if the user leaves the page), the email leaves the inbox: Gmail's `INBOX` label comes off (`unlabel_thread`), or Outlook moves it to *Archive* (`outlook_modify_labels`). Nothing is ever deleted |
 | opening an unread email, **Mark unread** | Gmail's `UNREAD` label comes off or goes on. Not on Outlook: its connector can't |
@@ -218,7 +219,7 @@ the tab is hidden. It holds fixed event names and how many times each happened,
 the visit's length and the seconds to the first action. Never a task, title,
 name, address or text.
 
-Event names: `view.today|todo|mail|delegated|fyi`, `mail.open`, `mail.archive`, `task.open`, `task.done`,
+Event names: `view.today|todo|mail|delegated|fyi`, `mail.open`, `mail.archive`, `mail.send`, `task.open`, `task.done`,
 `task.not_mine`, `task.snooze`, `task.keep_open`, `task.undo`, `task.delegate`,
 `draft.reply|follow|accept|decline|time` (a draft saved), `draft.claude` (Claude asked to write), `draft.prepared_used`,
 `draft.prepared_edited`, `block.add`, `rule.keep`, `rule.dismiss`, `refresh`,
@@ -247,7 +248,6 @@ config's language, timezone, working hours, folders, sources or telemetry change
 ## Safety
 
 The dashboard is the one place where the plugin writes outside the registry,
-and only because the user clicked: a draft they will send themselves, a busy
-block on their own calendar, and the one delegation email they read and sent
-with **Send**. Skills and routines stay read-only on every source
+and only because the user clicked: a draft, a busy block on their own
+calendar, and a reply or delegation email they read and sent with **Send**. Skills and routines stay read-only on every source
 (`safety.md` §1).

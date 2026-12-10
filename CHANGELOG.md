@@ -14,6 +14,10 @@ All notable changes to the plugins in this repo. Versions are per plugin.
 - **Drafts in Mail.** A *Drafts* folder, and a *Draft* tag on every email you
   have started answering, with the draft under the conversation.
 
+- **Send a reply from the dashboard.** *Send* sits next to *Save draft*, with a
+  10-second undo that brings your text back. Only your click sends: Claude and
+  the routines still can't.
+
 ### Fixed
 
 - **Replies keep everyone on the email.** The others are filled in as *Cc*, to

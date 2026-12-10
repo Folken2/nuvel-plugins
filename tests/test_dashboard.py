@@ -78,7 +78,7 @@ def test_page_holds_only_the_template_and_settings(tmp_path: Path) -> None:
 
 MS_CAPS = {"mcp": {"servers": [{"server": "Microsoft 365", "tools": [
     "read_resource", "sharepoint_upload_file", "outlook_email_search", "outlook_create_reply_draft", "outlook_create_draft",
-    "outlook_update_draft", "outlook_delete_draft", "outlook_forward_mail", "outlook_send_mail", "outlook_modify_labels",
+    "outlook_update_draft", "outlook_delete_draft", "outlook_forward_mail", "outlook_send_mail", "outlook_send_draft", "outlook_modify_labels",
     "outlook_calendar_search",
     "outlook_create_event"]}]}, "sample": {}}
 
@@ -316,6 +316,17 @@ def test_an_email_with_a_draft_reply_is_marked() -> None:
     outlook = mail_inbox(extra + 'DRAFTS.items=[draftItem("d1","d1","RE: Offer",["Ana@x.com"],"","",Date.parse("2026-12-09"),null)];var x=o=>hasDraft(Object.assign({inbox:true,threadId:"m",title:"Offer",from:"ana@x.com",at:Date.parse("2026-12-08")},o));'
                          'return [x({}),x({from:"eve@x.com"}),x({title:"Other"}),x({at:Date.parse("2026-12-10")})];', gmail=False)
     assert outlook == [True, False, False, False]
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_outlook_reply_is_sent_from_its_draft() -> None:
+    d = '{to:["ana@x.com"],cc:["bob@x.com"],subject:"Re: Offer",body:"ok",replyToMessageId:"a"},{sender:"ana@x.com",subject:"Offer"}'
+    log = outlook_mail(f"await msReply({d}); return LOG;")
+    assert [x[0] for x in log] == ["outlook_create_reply_draft", "outlook_update_draft", "outlook_send_draft"]
+    assert log[-1][1] == {"messageId": "D1"}
+    # the recipients couldn't be set: nothing goes out to the wrong people
+    log = outlook_mail(f"FAIL.outlook_update_draft=1; try{{await msReply({d})}}catch(e){{}} return LOG;")
+    assert [x[0] for x in log] == ["outlook_create_reply_draft", "outlook_update_draft", "outlook_delete_draft"]
 
 
 def test_mailbox_writes_are_only_archive_and_read_state() -> None:
@@ -724,15 +735,34 @@ def test_delegation_handoff_round_trips() -> None:
     assert "delegated to <person> —" in (COS / "skills/radar/SKILL.md").read_text()
 
 
-def test_only_delegate_sends_and_only_on_click() -> None:
+def test_only_send_buttons_send_and_only_on_click() -> None:
     app = (TEMPLATE / "app.js").read_text()
-    sends = [m.start() for m in re.finditer(r'\bcall(?:Tool)?\(SRV\.mail, "(?:send_message|forward)"|\bmsSend\((?!to,)', app)]
-    assert len(sends) == 3  # Gmail's two and the one call of msSend
-    handler = app.rindex('send.addEventListener("click"', 0, sends[0])
-    assert app.index("function delegate(", 0) < handler < sends[0] < sends[-1] < app.index("function block(")
-    # Outlook's two send tools are reachable only through msSend
-    start = app.index("function msSend(")
-    for tool in ("outlook_send_mail", "outlook_forward_mail"):
-        calls = [m.start() for m in re.finditer(r'call(?:Tool)?\(SRV\.ms, "' + tool, app)]
-        assert len(calls) == 1 and start < calls[0] < app.index("\n}", start)
-    assert "send_draft" not in app  # a saved draft is never sent from the page
+
+    def body(name: str) -> tuple[int, int]:
+        start = app.index(f"function {name}(")
+        return start, app.index("\n}", start)
+
+    def sites(pattern: str) -> list[int]:
+        return [m.start() for m in re.finditer(pattern, app)]
+
+    # every tool that sends, and the only function each is called from
+    for tool, count, owners in (("send_message", 2, ("sendReply", "delegate")), ("forward", 1, ("delegate",)),
+                                ("outlook_send_mail", 1, ("msSend",)), ("outlook_forward_mail", 1, ("msSend",)),
+                                ("outlook_send_draft", 1, ("msReply",))):
+        calls = sites(rf'\bcall(?:Tool)?\(SRV\.\w+, "{tool}"')
+        assert len(calls) == count, tool
+        for at, owner in zip(calls, owners):
+            start, end = body(owner)
+            assert start < at < end, (tool, owner)
+    # msSend and msReply are reached from one place each
+    for helper, owner in (("msSend", "delegate"), ("msReply", "sendReply")):
+        calls = sites(rf"(?<!function )\b{helper}\(")
+        start, end = body(owner)
+        assert len(calls) == 1 and start < calls[0] < end, helper
+    # and those two only from a Send button's click
+    start, end = body("delegate")
+    handler = app.index('send.addEventListener("click"', start)
+    assert all(handler < at < end for at in sites(r'\bcall\(SRV\.mail, "forward"|(?<!function )\bmsSend\('))
+    calls = sites(r"(?<!function )\bsendReply\(")
+    assert len(calls) == 1
+    assert body("compose")[0] < app.index("var sendBtn = canReply ? h(") < calls[0] < app.index("var saveBtn = ")
