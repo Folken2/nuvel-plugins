@@ -53,6 +53,19 @@ codex plugin marketplace add Folken2/nuvel-plugins
 Then install a plugin by name, e.g. `claude plugin install chief-of-staff@nuvel`
 or `codex plugin add chief-of-staff@nuvel`.
 
+### Automatic updates
+
+Claude leaves updates off for marketplaces like this one, so each person turns
+them on once:
+
+- **Cowork:** *Customize → Plugins*, open the nuvel marketplace and turn on
+  **Sync automatically**.
+- **Claude Code:** run `/plugin`, open **Marketplaces**, choose nuvel and turn
+  on auto-update.
+
+This updates the plugins you already have. New plugins appear in the
+marketplace for you to install.
+
 ### Layout
 
 ```

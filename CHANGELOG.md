@@ -2,6 +2,14 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.15.1 - 2026-12-10
+
+### Added
+
+- **Setup now shows how to turn on automatic updates.** Claude leaves them off
+  for this marketplace, so without that step you keep the version you installed.
+  Say "reconfigure my chief of staff" to see it if you are already set up.
+
 ## chief-of-staff 0.15.0 - 2026-12-10
 
 ### Added

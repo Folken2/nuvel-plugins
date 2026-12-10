@@ -158,6 +158,14 @@ def test_setup_user_phrases_have_no_jargon() -> None:
     assert not bad, bad
 
 
+def test_setup_shows_automatic_updates() -> None:
+    text = (COS / "skills/setup/SKILL.md").read_text(encoding="utf-8")
+    sec = " ".join(_section(text, "## 8. Wrap-up").split())
+    assert "Sync automatically" in sec and "`/plugin`" in sec
+    assert "never say it is" in sec and "Setup is complete without it" in sec
+    assert "*Automatic updates*" in _section(text, "## 0. Is there already a registry?")
+
+
 def test_setup_read_only_storage_stops_without_fallback() -> None:
     sec = _section((COS / "skills/setup/SKILL.md").read_text(encoding="utf-8"), "## Read-only storage")
     assert "continúa" in sec and "never" in sec.lower() and "elsewhere" in sec.lower()
