@@ -43,6 +43,16 @@ Tokens are everything the model processed in a run (input, cache writes, cache
 reads, output). Quality is the weighted share of graders that passed. Tune on
 `dev`; run `holdout` only to confirm.
 
+Results of 0.17.0 against 0.16.0 (5 runs per case, Haiku, 95% intervals):
+
+| set | tokens | cost | quality |
+|---|---|---|---|
+| dev, 14 cases | 279.5k → 191.7k, −31% (−37 to −26) | −11% | 0.968 → 0.992 |
+| holdout, 7 cases | 252.4k → 200.2k, −21% (−30 to −12) | −8% | 0.937 → 0.952 (within noise) |
+
+About 21k tokens of every request are the host's own prompt, before any skill
+loads, so a run of four or five requests has little left to cut.
+
 CI runs the same command (`.github/workflows/evals.yml`) on pull requests that
 touch the radar, references, scripts or evals, with an `ANTHROPIC_API_KEY`
 repository secret. Without the secret the `radar` job shows as **skipped**,

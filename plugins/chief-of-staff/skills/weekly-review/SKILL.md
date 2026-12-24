@@ -11,7 +11,7 @@ Rules: `../../references/safety.md`. Registry: `../../references/registry-layout
 
 Read/search/list on the registry and the calendar (Outlook calendar list events
 or Google Calendar; OneDrive or Drive for the registry; discover Microsoft tools
-by function, `sources.md` *Microsoft 365*). Create one new document in the
+by function, `microsoft-365.md`). Create one new document in the
 registry's `runs/` folder, plus one new `lessons` document when duplicate
 lessons are merged (step 3), plus new recipe documents and at most one new
 `index` in `recipes/` (step 4), plus what the `learn` skill writes when it
@@ -19,16 +19,25 @@ runs. Nothing else: no
 sending mail, drafts, calendar event changes, Teams messages, or file changes
 outside the registry.
 
-## Lessons and recipes
+## Load in two rounds
 
-Right after reading `config`, read the newest document in the registry's
-`lessons/` folder and apply every lesson scoped to `weekly-review` or `all`;
-they override this skill's defaults but never `safety.md`. Then read the
-newest `index` in `recipes/` (one read; no `index` → no recipe lookup) and, if
-one line's *When to use* matches this review, open only that recipe's newest
-version and follow its *Steps* and *Pitfalls* (`../../references/recipes.md`
-*Index*). No `lessons/` or `recipes/` folder yet → carry on without them
-(`registry-layout.md`).
+Every round re-reads the whole conversation, so ask for everything in a round
+at once, with one read call per file (a shell command that prints several is cut
+off, and you'd read them again):
+
+1. `../../references/registry-layout.md`, and the document names in `config/`,
+   `lessons/`, `recipes/`, `handoff/` and `runs/` (this ISO week).
+2. `../../references/safety.md` first: its rules hold for everything read beside it. With it, `../../references/lessons-format.md`, `../../references/recipes.md`,
+   the newest `config`, `lessons`, `index` and `radar`; this week's runs and
+   handoffs; the newest version of every recipe; next week's calendar.
+
+That is all this skill needs: don't explore the plugin's folder, open a
+reference no step names, or read one twice. Write all the run's documents in one round too; a write that
+returned no error is saved: don't list or read it back. `lessons` scoped to `weekly-review` or `all` override
+this skill's defaults, never `safety.md`. If a line of the newest `index` in
+`recipes/` matches this task, open only that recipe's newest version and follow
+its *Steps* and *Pitfalls*. No `lessons/` or `recipes/` folder → carry on
+without them.
 
 Afterwards, if the user corrected the result or a recipe was used, run the
 `learn` skill (it acts on its own and adds one line to the reply).

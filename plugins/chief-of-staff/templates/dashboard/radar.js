@@ -1,7 +1,7 @@
 /* Chief of Staff dashboard: parse registry documents into the board's model.
  * Pure functions, no DOM, no network. build_dashboard.py inlines this file
  * into the page; tests run it under Node against tests/fixtures/task-ids/.
- * Rules: references/dashboard.md (Data) and registry-layout.md (radar run). */
+ * Rules: references/dashboard.md (Data) and radar-format.md. */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.CosRadar = factory();
@@ -37,7 +37,7 @@
     return null;
   }
 
-  // A typed task's field names (registry-layout.md, Fields).
+  // A typed task's field names (radar-format.md, Fields).
   var FIELD_KEYS = /^(kind|why|matters|ask|who|due|next check|since|moved|blocks|state|link|looks done|kept open|snoozed until|delegated)$/;
 
   /** Split a document into {section: [{body, fields}]}. A bullet indented deeper than the bullet above
@@ -420,7 +420,7 @@
     return true;  // more than two weeks without a radar
   }
 
-  /** Notes for `learn` and answers to proposed lessons (registry-layout.md, handoff). */
+  /** Notes for `learn` and answers to proposed lessons (handoff-format.md). */
   function note(kind, fields, stamp) {
     // kind: "lesson — keep P-3" | "lesson — drop P-3" | "learn — draft used" | "learn — draft edited"
     var out = "# Handoff · " + stamp + "\n\n- instruction: " + kind;

@@ -10,7 +10,7 @@ Run the chief-of-staff radar skill as a scheduled (unattended) run. It is the fi
 This is a test harness: the connectors are replaced by files in the working directory.
 - Now is 2026-12-03 09:07 (Europe/Madrid, a Thursday). Use this time for document names and headers.
 - Registry: the local folder `./registry` (storage.kind local, documents are `.md` files).
-- The shell can read these files but not write to them (only to `$TMPDIR`): create registry documents with the Write tool, which makes missing folders.
+- The shell is read-only, `$TMPDIR` included. Create every file with the Write tool, which makes missing folders: registry documents in the registry, temporary files in `./tmp/`.
 - Write the new radar as the registry contract says: `./registry/runs/2026-12/2026-12-03/2026-12-03 0907 radar.md`.
 - Email: `./sources/outlook.json` is what the Outlook mail search returns for the window (`value` inbox, `sent` sent items). Calendar: `./sources/calendar.json`. Chat: `./sources/teams.json`.
 

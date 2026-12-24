@@ -1,11 +1,8 @@
 # Recipe categories
 
-A fixed vocabulary. Every recipe's `category` (in its `## Stats`) is exactly one identifier from this list.
-Pick the closest; use `other` only when nothing fits. Never invent a category:
-the list grows with plugin releases, not per user.
+A fixed vocabulary. Every recipe's `category` (in its `## Stats`) is exactly one identifier from this list. Pick the closest; use `other` only when nothing fits. Never invent a category: the list grows with plugin releases, not per user.
 
-The identifiers are in English and never translated; the descriptions are only
-to help choose.
+The identifiers are in English and never translated; the descriptions are only to help choose.
 
 - `client-proposal` — preparing a proposal, quote or offer for a client
 - `client-onboarding` — welcoming a new client and setting up the work

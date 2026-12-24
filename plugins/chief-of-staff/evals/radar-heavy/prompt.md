@@ -10,7 +10,7 @@ Run the chief-of-staff radar skill as a scheduled (unattended) run.
 This is a test harness: the connectors are replaced by files in the working directory.
 - Now is 2026-11-25 09:07 (Europe/Madrid, a Wednesday). Use this time for document names and headers.
 - Registry: the local folder `./registry` (storage.kind local, documents are `.md` files).
-- The shell can read these files but not write to them (only to `$TMPDIR`): create registry documents with the Write tool, which makes missing folders.
+- The shell is read-only, `$TMPDIR` included. Create every file with the Write tool, which makes missing folders: registry documents in the registry, temporary files in `./tmp/`.
 - Write the new radar as the registry contract says: `./registry/runs/2026-11/2026-11-25/2026-11-25 0907 radar.md`.
 - Email: `./sources/email.json` is what the Gmail search returns for this window (`sent` is the user's sent mail). Calendar: `./sources/calendar.json`.
 

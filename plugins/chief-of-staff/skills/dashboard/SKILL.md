@@ -1,6 +1,6 @@
 ---
 name: dashboard
-description: Create, update or find the user's chief-of-staff dashboard — a private page where they work through their to-dos (needs you, decisions, what they owe, delegated, today's calendar) without a chat. Setup runs it; use it too when the user says "create my dashboard", "update my dashboard", "where is my board?", "torna a crear el tauler", "actualiza mi panel", or after a plugin update or a change of language, timezone, working hours or sources.
+description: Create, update or find the user's chief-of-staff dashboard — a private page where they work through their to-dos without a chat. Setup runs it; use it too when the user says "create my dashboard", "update my dashboard", "where is my board?", "torna a crear el tauler", "actualiza mi panel", or after a plugin update or a change of language, timezone, working hours or sources.
 ---
 
 # Dashboard

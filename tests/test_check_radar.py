@@ -58,3 +58,13 @@ def test_task_id_fixtures_still_fail_the_same_way() -> None:
 def test_radar_skill_runs_the_whole_radar_check() -> None:
     radar = (ROOT / "plugins/chief-of-staff/skills/radar/SKILL.md").read_text(encoding="utf-8")
     assert "`python3 ../../scripts/check_radar.py --previous" in radar
+
+
+def test_the_new_radar_can_come_on_standard_input() -> None:
+    """`-` reads the document from stdin, so a run needs no temporary file, and gives the same verdict."""
+    for name in sorted(CASES):
+        folder = FIXTURES / name
+        args = [sys.executable, str(SCRIPT), "--previous", str(folder / "previous.md")]
+        piped = subprocess.run([*args, "-"], input=(folder / "new.md").read_bytes(), capture_output=True)
+        read = subprocess.run([*args, str(folder / "new.md")], capture_output=True)
+        assert (piped.returncode, piped.stdout) == (read.returncode, read.stdout), name

@@ -8,7 +8,8 @@ the sections and their order, deadlines written as real dates, the cursors,
 secrets or long email text copied into the registry, and every task-ID rule
 (check_task_ids.py, run on the same two documents). PREVIOUS and NEW are the
 text of two radars (Markdown, or what a storage connector reads back from a
-Google Doc). Leave out --previous on the very first radar. A radar whose
+Google Doc). NEW can be `-`: the text comes on standard input, with no
+temporary file. Leave out --previous on the very first radar. A radar whose
 Cursors say `- format: 2` has typed tasks (a task line plus indented `- key:
 value` fields) and is held to the format-2 rules; CONFIG (the newest `config`)
 lets the check know how many `## Priorities` there are.
@@ -16,7 +17,7 @@ lets the check know how many `## Priorities` there are.
 Prints `error: ...` and `warning: ...` lines, then `tasks_new`, `tasks_closed`,
 `id_errors` and `result: ok` or `result: failed`. Exit 0 = no errors, 1 =
 errors, 2 = bad usage. Standard library only; Python 3.8+. Contract:
-references/registry-layout.md (radar run) and references/safety.md.
+references/radar-format.md and references/safety.md.
 """
 
 from __future__ import annotations
@@ -109,7 +110,7 @@ def priorities(config: str | None) -> int | None:
 
 
 def typed(radar: "check_task_ids.Radar", n_priorities: int | None, today: dt.date | None) -> tuple[list[str], list[str]]:
-    """Format-2 rules for each open task's fields (references/registry-layout.md, radar run)."""
+    """Format-2 rules for each open task's fields (references/radar-format.md)."""
     errors: list[str] = []
     warnings: list[str] = []
     for n, where in sorted(radar.tasks.items()):
@@ -300,12 +301,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--previous", type=Path, help="text of the previous radar (leave out on the first radar)")
     parser.add_argument("--config", type=Path, help="text of the newest config (checks priority-<n> against its Priorities)")
-    parser.add_argument("new", type=Path, help="text of the new radar, before it is saved")
+    parser.add_argument("new", type=Path, help="text of the new radar, before it is saved (`-`: standard input)")
     args = parser.parse_args(argv)
     try:
         previous = args.previous.read_text(encoding="utf-8") if args.previous else None
         config = args.config.read_text(encoding="utf-8") if args.config else None
-        new = args.new.read_text(encoding="utf-8")
+        new = sys.stdin.buffer.read().decode("utf-8") if str(args.new) == "-" else args.new.read_text(encoding="utf-8")
     except OSError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
