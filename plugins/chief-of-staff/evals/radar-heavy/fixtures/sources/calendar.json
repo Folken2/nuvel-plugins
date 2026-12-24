@@ -1,0 +1,23 @@
+{
+ "timeZone": "Europe/Madrid",
+ "events": [
+  {
+   "id": "h1",
+   "summary": "Finance close",
+   "start": "2026-11-25T10:00:00+01:00",
+   "end": "2026-11-25T11:00:00+01:00"
+  },
+  {
+   "id": "h2",
+   "summary": "Agency review",
+   "start": "2026-11-25T10:30:00+01:00",
+   "end": "2026-11-25T11:30:00+01:00"
+  },
+  {
+   "id": "h3",
+   "summary": "Board meeting",
+   "start": "2026-11-26T10:00:00+01:00",
+   "end": "2026-11-26T13:00:00+01:00"
+  }
+ ]
+}

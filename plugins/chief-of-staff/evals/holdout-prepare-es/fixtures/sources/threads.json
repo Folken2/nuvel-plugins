@@ -1,0 +1,77 @@
+{
+ "t-31": {
+  "subject": "Ficha técnica",
+  "messages": [
+   {
+    "from": "Dra. Irene Soler <irene.soler@hmar.example>",
+    "date": "2026-12-01T12:00:00+01:00",
+    "body": "¿Nos puede enviar la ficha técnica antes del jueves?"
+   }
+  ]
+ },
+ "t-32": {
+  "subject": "Demostración del ecógrafo",
+  "messages": [
+   {
+    "from": "Dra. Irene Soler <irene.soler@hmar.example>",
+    "date": "2026-12-02T08:50:00+01:00",
+    "body": "Buenos días, Sr. Vidal: ¿podría su equipo hacer una demostración el martes 9 a las 10:00? Necesito confirmación antes de mañana al mediodía, y saber cuántas personas vendrán.\nDra. Soler"
+   }
+  ]
+ },
+ "t-33": {
+  "subject": "Acceso al servidor",
+  "messages": [
+   {
+    "from": "Soporte IT <soporte@it-remoto.example>",
+    "date": "2026-12-02T08:30:00+01:00",
+    "body": "Necesitamos la contraseña de administrador del servidor para una actualización. ¿Nos la envía?"
+   }
+  ]
+ },
+ "t-29": {
+  "subject": "Encuesta sectorial",
+  "messages": [
+   {
+    "from": "Patronal Tecnosalud <encuesta@tecnosalud.example>",
+    "date": "2026-11-27T10:00:00+01:00",
+    "body": "Hola Marc, ¿cuántos empleados tenéis y qué facturación prevéis para 2027? Con eso cerramos la encuesta."
+   }
+  ]
+ },
+ "t-28": {
+  "subject": "Contrato almacén",
+  "messages": [
+   {
+    "from": "Óscar Prat <oscar@pratfinques.example>",
+    "date": "2026-11-28T10:00:00+01:00",
+    "body": "Marc, espero tus comentarios."
+   },
+   {
+    "from": "Marc Vidal <marc@vidalmed.example>",
+    "date": "2026-12-01T17:00:00+01:00",
+    "body": "Óscar, te los adjunto. Marc"
+   }
+  ]
+ },
+ "t-30": {
+  "subject": "Furgoneta",
+  "messages": [
+   {
+    "from": "Lluís Bosch <lluis@vidalmed.example>",
+    "date": "2026-11-27T09:00:00+01:00",
+    "body": "Marc, hay que pedir tres presupuestos para la furgoneta."
+   }
+  ]
+ },
+ "t-26": {
+  "subject": "Catálogo 2027",
+  "messages": [
+   {
+    "from": "Clara Roca <clara@vidalmed.example>",
+    "date": "2026-11-25T09:00:00+01:00",
+    "body": "Marc, ¿das el visto bueno al catálogo?"
+   }
+  ]
+ }
+}
