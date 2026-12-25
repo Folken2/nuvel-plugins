@@ -7,13 +7,13 @@ from urllib.parse import urljoin, urlsplit
 from dom import SILENT, Node, dom
 from scout import Frozen
 
-SYMBOLS = {"€": "EUR", "£": "GBP", "$": "USD", "¥": "JPY", "₹": "INR", "zł": "PLN", "kr": "SEK", "CHF": "CHF", "R$": "BRL", "₺": "TRY", "Kč": "CZK", "US$": "USD", "A$": "AUD", "C$": "CAD", "円": "JPY", "₩": "KRW", "원": "KRW", "₽": "RUB", "₴": "UAH", "₫": "VND", "฿": "THB", "₪": "ILS", "lei": "RON"}
-_SIGN = r"R\$|US\$|A\$|C\$|[€£$¥₹₺₩₽₴₫฿₪]|円|원|lei\b|zł|kr\b|Kč|CHF|EUR|USD|GBP"
+SYMBOLS = {"€": "EUR", "£": "GBP", "$": "USD", "¥": "JPY", "₹": "INR", "zł": "PLN", "kr": "SEK", "CHF": "CHF", "R$": "BRL", "₺": "TRY", "Kč": "CZK", "US$": "USD", "A$": "AUD", "C$": "CAD", "円": "JPY", "₩": "KRW", "원": "KRW", "₽": "RUB", "₴": "UAH", "₫": "VND", "฿": "THB", "₪": "ILS", "lei": "RON", "TL": "TRY", "Ft": "HUF", "Rs": "INR", "Rs.": "INR"}
+_SIGN = r"R\$|US\$|A\$|C\$|[€£$¥₹₺₩₽₴₫฿₪]|円|원|lei\b|zł|kr\b|Kč|TL\b|\bRs\.?|(?<=\d\d\d\s)Ft\b|(?<=\d\d\d)Ft\b|CHF|EUR|USD|GBP|PLN|RON|SEK|NOK|DKK|CZK|HUF|TRY|INR|AUD|CAD|NZD|JPY|KRW|BRL|MXN|ZAR|SGD|AED"
 _NUM = r"\d{1,3}(?:[.,'’\u00a0\u202f ]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
 MONEY = re.compile(rf"(?:({_SIGN})\s*({_NUM}))|(?:({_NUM})\s*({_SIGN}))")
 OLD_PRICE = re.compile(r"\b(?:old|was|regular|compare|original|before|strike|striked|crossed|barre|tachado|anterior|list-price|rrp|msrp|previous|non sale|line through|antes|původní|vorher|tidigere|førpris|voorheen|then|teika)\b", re.I)
-OLD_LABEL = re.compile(r"(?:was|before|original(?: price)?|regular price|instead of|rrp|list price|antes|de|statt|vorher|avant|prima|van|før|tidigere|ord\.? ?pris|původně|wcześniej|cena regularna|běžná cena|通常価格|定価|メーカー希望小売価格)\s*:?$", re.I)
-SOLD_OUT = re.compile(r"sold[ -]?out|out of stock|agotado|sin stock|épuisé|rupture|esaurito|non disponibile|ausverkauft|nicht verfügbar|esgotado|uitverkocht|udsolgt|utsolgt|slutsåld|slut i lager|ej i lager|wyprzedan|niedostępn|brak w magazynie|chwilowo brak|loppuunmyyty|vyprodáno|tükendi|niet op voorraad|nicht (?:auf lager|lieferbar)|indisponível|売り切れ|品切れ|完売|售罄|품절|indisponible|currently unavailable", re.I)
+OLD_LABEL = re.compile(r"(?:was|before|original(?: price)?|(?:original )?price was|regular price|instead of|rrp|list price|antes|de|statt|vorher|avant|prima|van|før|tidigere|ord\.? ?pris|původně|wcześniej|cena regularna|běžná cena|通常価格|定価|メーカー希望小売価格)\s*:?$", re.I)
+SOLD_OUT = re.compile(r"sold[ -]?out|out of stock|agotado|sin stock|épuisé|rupture|esaurito|non disponibile|ausverkauft|nicht verfügbar|esgotado|uitverkocht|udsolgt|utsolgt|slutsåld|slut i lager|ej i lager|wyprzedan|niedostępn|brak w magazynie|chwilowo brak|loppuunmyyty|vyprodáno|tükendi|niet op voorraad|nicht (?:auf lager|lieferbar)|indisponível|売り切れ|品切れ|完売|售罄|품절|elfogyott|nincs (?:készleten|raktáron)|stoc epuizat|indisponibil|esgotat|exhaurit|indisponible|currently unavailable", re.I)
 SIZE = re.compile(r"\d{1,3}(?:[.,/-]\d+)?|[XSML]{1,4}|\d?XL|one size|free|フリー|\d+ ?[x×] ?\d+ ?(?:cm|mm|in)?|\d+ ?(?:ml|cm|l|g|kg)", re.I)
 CHOOSE = re.compile(r"^(?:choose|select|pick|elige|selecciona|escolha|choisi\w*|wählen?|scegli|kies|välj|vælg|velg|wybierz|vyberte)\s+(?:(?:an?|your|the|el|la|un|una|uma|o|une|votre|ihre|eine|din|je|een|il|lo)\s+)?", re.I)
 RELATED = re.compile(r"related|similar|recommend|upsell|cross-?sell|also|aussi|recently|carousel|newsletter|cookie|consent|suggest|featured|nearby", re.I)
@@ -40,10 +40,10 @@ WORDS = {
     "track": "stream theme topic strand",
     "title": "name headline product_name job_title heading titulo título titre titolo nombre",
     "category": "categoría categoria catégorie kategorie product_type producttype type department section taxonomy departamento categories kategoria kategori",
-    "composition": "material materials fabric fabrics composición composicion composition matière matiere matières materiale materiali tejido tejidos tissu zusammensetzung materiaal materiais skład materiał svršek obermaterial tyg tecido composição samenstelling stof kvalitet materiał_główny složení materiál kumaş malzeme koostumus sammensætning 素材 材質 소재",
-    "style_ref": "model modelo modèle modell modello model_code modelcode style style_code sku ref reference référence reference_number réf artikelnummer article_number art_nr item_code product_code mpn código codigo codice indeks artikelnr artnr referência referencia codice_articolo varenummer varenr ürün_kodu referentienummer kod_produktu symbol 品番 型番 商品番号 商品コード kód_zboží kód_produktu kód",
-    "colors": "color colour colours coloris couleur couleurs farbe farben colore colori finish finishes kleur cor kolor kolory färg färger cor cores farve kleuren barva renk väri カラー 色 颜色 색상",
-    "sizes": "size volume volumes capacity capacities talla tallas taille tailles taglia taglie größe grösse maat tamanho rozmiar rozmiary storlek storlekar tamanhos größen groesse groessen größe_eu størrelse maten velikost beden koko サイズ 尺码 사이즈",
+    "composition": "material materials fabric fabrics composición composicion composition matière matiere matières materiale materiali tejido tejidos tissu zusammensetzung materiaal materiais skład materiał svršek obermaterial tyg tecido composição samenstelling stof kvalitet materiał_główny složení materiál kumaş malzeme koostumus sammensætning 素材 材質 소재 anyag kumaş",
+    "style_ref": "model modelo modèle modell modello model_code modelcode style style_code sku ref reference référence reference_number réf artikelnummer article_number art_nr item_code product_code mpn código codigo codice indeks artikelnr artnr referência referencia codice_articolo varenummer varenr ürün_kodu referentienummer kod_produktu symbol 品番 型番 商品番号 商品コード 상품코드 모델명 kód_zboží kód_produktu kód stok_kodu cikkszám cod_produs cod",
+    "colors": "color colour colours coloris couleur couleurs farbe farben colore colori finish finishes kleur cor kolor kolory färg färger cor cores farve kleuren barva renk väri カラー 色 颜色 색상 szín színek culoare culori",
+    "sizes": "size volume volumes capacity capacities talla tallas taille tailles taglia taglie größe grösse maat tamanho rozmiar rozmiary storlek storlekar tamanhos größen groesse groessen größe_eu størrelse maten velikost beden koko サイズ 尺码 사이즈 용량 méret méretek mărime marime mărimi mida talla",
     "origin": "made_in country_of_origin origen origine herkunft fabricado_en fabriqué_en",
     "company": "employer organisation organization hiringorganization firm empresa entreprise azienda firma unternehmen arbeitgeber recruiter",
     "street": "streetaddress street_address address_line1 calle rue strasse straße via ulica",
@@ -242,8 +242,27 @@ class Page(metaclass=Frozen):
                                 out.add(id(c))
                     if any(isinstance(c, Node) and id(c) in out for c in after):
                         out.add(id(n))
-                if n.tag in ("nav", "header", "footer", "aside", "form") and not n.one("h1") and not (n.tag == "form" and n.one("select, button")) or RELATED.search(name) and not n.one("h1") and not (re.search(r"carousel", name, re.I) and n.one("img") and not n.one("a[href]")):  # the record's own pictures may slide too
+                if n.tag in ("nav", "header", "footer", "aside", "form") and not n.one("h1") and not (n.tag == "form" and n.one("select, button")) or RELATED.search(name) and not n.one("h1") and not (re.search(r"carousel|featured", name, re.I) and n.one("img") and not n.one("a[href]")):  # the record's own pictures may slide too
                     out.add(id(n))
+            own = urlsplit(self.url).path.rstrip("/")
+            title = None if self.is_row else self.main.one("h1")
+            above = {id(a) for a in title.ancestors} if title else set()
+            others = set()
+            to = lambda n: urlsplit(urljoin(self.url, n.get("href"))).path.rstrip("/")
+            beside = [n for n in self.main.select("a[href]") if to(n) != own and to(n).rsplit("/", 1)[0] == own.rsplit("/", 1)[0]] if title and own else []
+            for n in beside if len(beside) <= 40 else []:  # priced links to records like this one are other records, whatever the heading says
+                block = n
+                while block.parent and id(block.parent) not in above and block.parent is not self.main and len(block.parent.text) <= 160 * max(1, len(block.parent.select("a[href]"))):
+                    block = block.parent
+                if money(block.text) and not block.one("select, h1"):
+                    others.add(id(block))
+            if 0 < len(others) <= 12:  # on a record's page its own price is left; on a list there is none
+                stack = [title.parent]
+                while stack and stack[-1] is not self.main and stack[-1].parent:
+                    stack.append(stack[-1].parent)
+                left = [n for n in stack[-1].walk() if len(n.text) < 40 and money(n.text) and id(n) not in others and not any(id(a) in others for a in n.ancestors)]
+                if left:
+                    out |= others
             return out
         return False if self.is_row else id(node) in self._once("aside", make)
 
@@ -365,9 +384,15 @@ class Page(metaclass=Frozen):
             title = (self.dom.one("h1") or Node("x")).text or self.title
             short = [n.text for n in self.dom.walk() if n.tag in ("p", "div", "td", "nav", "small", "font", "span") and n.one("a") and len(n.children) < 12 and len(n.text) < 160]
             for line in [*self.lines[:12], *short]:  # Shop » Lamps » Lamp Gala
-                names = [x for x in (x.strip() for x in re.split(r"(?:^|\s)[»›>/→]\s", line)) if x]
+                names = [x for x in (x.strip() for x in re.split(r"(?:^|\s)[»›>/→＞]\s", line)) if x]
                 if len(names) > 1 and title and names[-1] == title:
                     return names
+            for n in self.dom.walk():  # a short row of links from the home page, above the title, that is no menu
+                if n.tag in ("h1", "h2") and n.text and n.text == title:
+                    break
+                links = n.select("a[href]") if n.tag in ("ol", "ul", "p", "div", "td") and len(n.text) < 160 else []
+                if 2 <= len(links) <= 4 and urlsplit(urljoin(self.url, links[0].get("href"))).path in ("", "/") and links[0].text and not any(a.tag in ("nav", "header", "footer") for a in [n, *n.ancestors]):
+                    return [a.text for a in links if a.text]
             return []
         return self._once("crumbs", make)
 
@@ -645,7 +670,7 @@ class Page(metaclass=Frozen):
                         k = key(token)
                         if (k == want or k.endswith("_" + want) or (k.startswith(want + "_") and len(want) > 4)) and 0 < len(n.text) < 3000:
                             pair = self._pair(n)
-                            if pair and key(pair[0].text) in names:
+                            if pair and (key(pair[0].text) in names or len(pair[0].text) < 25 and pair[0].tag in ("b", "strong", "label") and len(pair[1].text) < 60):
                                 return pair[1].text, f"{attr}: {token}"
                             m = re.match(r"([^\d:]{2,30}):\s*(.+)$", n.text)
                             return (m.group(2) if m and key(m.group(1)) in names else unlabel(n.text, names)), f"{attr}: {token}"
@@ -707,6 +732,21 @@ class Page(metaclass=Frozen):
         return self._once("shown", make)
 
     @property
+    def second_price(self):
+        """The text around the price when it holds a higher amount that was read as neither price nor old price."""
+        now, before, _ = self.prices()
+        self.shown_prices()
+        for n in [] if now is None or before else self._memo["price_nodes"]:
+            if now not in [v for v, _ in money(n.text)]:
+                continue
+            for a in [n, *n.ancestors][:3]:
+                if len(a.text) > 140 or a is self.main:
+                    break
+                if any(now * 1.02 < v < now * 3 for v, _ in money(a.text)) and not re.search(r"\d\s*[-–]\s*\D{0,4}\d", a.text):
+                    return a.text
+        return None
+
+    @property
     def is_list(self):
         """Whether the first price belongs to one of several alike blocks, as in a list of products."""
         def make():
@@ -762,7 +802,7 @@ class Page(metaclass=Frozen):
     def options(self, field):
         """Choices for `sizes` or `colors`: structured data, embedded variants, select boxes, swatches, labels."""
         names = names_for(field)
-        plain = lambda v: [x for x in dict.fromkeys(str(y).strip() for y in (v if isinstance(v, list) else re.split(r"\s*[,/|;]\s*|\s(?:and|y|e|et|und|och|og|i|en)\s", str(v)))) if x]
+        plain = lambda v: [x for x in dict.fromkeys(str(y).strip() for y in (v if isinstance(v, list) else re.split((r"\s*[/|;]\s*|,\s+" if re.search(r"\d,\d.*[/|;]|[/|;].*\d,\d", str(v)) else r"\s*[,/|;]\s*") + r"|\s(?:and|y|e|et|und|och|og|i|en)\s", str(v)))) if x]
         value = self.schema.get(names[1] if names[0].endswith("s") else names[0]) if self.schema else None
         variants = self.schema.get("hasVariant") if self.schema else None
         if not value and isinstance(variants, list):
@@ -840,7 +880,7 @@ class Page(metaclass=Frozen):
     @staticmethod
     def _choice(option):
         text = option.text
-        if not text or option.get("value") == "" or re.match(r"(?:choose|select|elige|elegir|selecciona|choisi|scegli|wähle|bitte|--)", text, re.I):
+        if not text or option.get("value") in ("", "*", "**") or re.match(r"(?:-|\[|choose|select|elige|elegir|selecciona|choisi|scegli|wähle|bitte|--)", text, re.I):
             return None
         return re.sub(r"\s*[-–(,]\s*[^-–(,]*(?:" + SOLD_OUT.pattern + r").*$", "", text, flags=re.I).strip()
 
@@ -949,6 +989,8 @@ def _label_before(node):
         return ""
     before = node.parent.children[:node.parent.children.index(node)]
     text = next((t for t in ((c.text if isinstance(c, Node) else c).strip() for c in reversed(before)) if t), "")
+    if not text and node.parent.tag in ("td", "dd"):  # <th>Size</th><td><select>
+        return _label_before(node.parent)
     return text if len(text) < 40 and not re.search(r":\s*\S", text) else ""
 
 

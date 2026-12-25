@@ -323,3 +323,40 @@ def test_records_under_headings_with_no_element_of_their_own(site: Site, tmp_pat
     site.pages["/lights"] = "<main><h1>Lights</h1><h2>North</h2>" + "".join(f"<h3>Light {i}</h3><p>First lit in <b>{1800 + i}</b>. Height: {i} m. Range: {i} miles.</p>" for i in range(1, 9)) + "</main>"
     code, out = run(tmp_path, "draft", f"{site.url}/lights", "--fields", "name,first lit,height,range")
     assert code == 0 and "ROWS = 'h3'" in out and "name: Light 1 | first_lit: 1801 | height: 1 m | range: 1 miles" in out, out
+
+
+def test_records_linked_from_records_prove_a_list_was_missed(site: Site, tmp_path: Path) -> None:
+    shop(site, "<p>Color: Red</p><p>Material: Brass</p><p>SKU: L1</p>", listed=12)
+    for i in range(12):
+        site.pages[f"/p/{i}-lamp"] += f'<div class="x"><a href="/p/{i + 12}-lamp">Lamp {i + 12}</a></div>'
+    code, out = run(tmp_path, "draft", f"{site.url}/shop")
+    assert code == 1 and "link to 12 records that the lists did not give" in out, out
+
+
+def test_a_count_on_the_list_is_compared_in_any_language(site: Site, tmp_path: Path) -> None:
+    shop(site, "<p>Color: Red</p><p>Material: Brass</p><p>SKU: L1</p>", listed=12, total="42 mahsulot")
+    _, out = run(tmp_path, "draft", f"{site.url}/shop")
+    assert "the list page says '42 mahsulot', and 12 were found" in out, out
+
+
+@pytest.mark.parametrize("here, link, url", [
+    ("/toote", '<a href="/toote?algus=12">Rohkem</a>', "/toote?algus=12"),
+    ("/toote/2-leht", '<a href="/toote/3-leht">Edasi</a>', "/toote/3-leht"),
+    ("/toote?cat=2", '<a href="/toote?cat=3">Kingad</a>', None),
+])
+def test_the_next_page_is_known_by_its_address(here: str, link: str, url: str | None) -> None:
+    found = next_page(Page("<main><h1>Tooted</h1>" + "".join(f'<a href="/p/{i}">P{i}</a>' for i in range(12)) + link + "</main>", "http://a.example" + here), set(), r"/p/[^/]+")
+    assert found == (url and "http://a.example" + url)
+
+
+def test_a_second_amount_by_the_price_is_pointed_out(site: Site, tmp_path: Path) -> None:
+    shop(site, "<p>Color: Red</p><p>Material: Brass</p><p>SKU: L1</p>")
+    for k in [k for k in site.pages if k.startswith("/p/")]:
+        site.pages[k] = site.pages[k].replace("</p><p>Color", " <span>olim €70.00</span></p><p>Color")
+    _, out = run(tmp_path, "draft", f"{site.url}/shop")
+    assert "price_original: 70.0" in out or "show a second amount by the price" in out, out
+
+
+def test_other_products_prices_are_not_this_ones() -> None:
+    p = page('<p class=price>€60.00</p><section><h2>Boshqalar</h2><div><a href="/p/2">Desk</a><del class=price>€90.00</del><b class=price>€70.00</b></div></section>')
+    assert p.prices() == (60, None, "EUR")

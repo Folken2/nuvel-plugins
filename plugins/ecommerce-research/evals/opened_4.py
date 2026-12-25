@@ -1,7 +1,5 @@
-"""Ten made-up websites the scraper has not been tuned on: five shops, four sites that sell nothing, one redesign.
-
-Written blind, from the format in stores.py alone. Once their results have been used to change the
-scraper they are no longer a holdout: move them to an opened file and write new ones.
+"""Made-up websites written by someone who had not seen the scraper: blind set 4, opened on 2026-12-25 and used for
+tuning since. Same format as `stores.py`.
 """
 
 from __future__ import annotations
@@ -106,7 +104,7 @@ def yunkapi() -> Store:
         pages[f"/triko?sayfa={n}"] = draw("Triko", f'<h1>Triko</h1><p>Toplam {len(items)} ürün</p><div class="urunListe">{"".join(card(p) for p in items[(n - 1) * 16:n * 16])}</div><div class="sayfalama">{pager}</div>')
     pages["/triko"] = pages["/triko?sayfa=1"]
     pages["/"] = draw("Ana Sayfa", '<div class="slider"><h2>Kış koleksiyonu geldi</h2><a href="/triko">Keşfet</a></div>')
-    return Store("yunkapi", host, "/triko", "holdout", items, pages)
+    return Store("yunkapi", host, "/triko", "dev", items, pages)
 
 
 def korongos() -> Store:
@@ -116,7 +114,7 @@ def korongos() -> Store:
                   [("samottos agyag", None), ("kőagyag, ólommentes máz", None), ("porcelán", None)], "HUF", 2900, 38000, 100, "KM{}", 10)
     draw, pages = shell("Korongos Műhely", "hu", {"/kinalat": "Kínálat", "/muhely": "A műhely", "/szallitas": "Szállítás és fizetés", "/kapcsolat": "Kapcsolat"},
                         "Az oldal sütiket használ a jobb élmény érdekében.", "Csomagjainkat futárral küldjük, a szállítás díja 1 990 Ft.", "Korongos Műhely © 2026", "div")
-    ft = lambda v: whole(v, "\u00a0") + " Ft"  # noqa: E731
+    ft = lambda v: whole(v, "\u00a0") + " Ft"  
     for i, p in enumerate(items):
         price = (f'<div class="ar-regi">Eredeti ár: <s>{ft(p["price_original"])}</s></div><div class="ar-akcios">Akciós ár: <strong>{ft(p["price"])}</strong></div>'
                  f'<div class="ar-30">Az elmúlt 30 nap legalacsonyabb ára: {ft(p["price"] + 100)}</div>') if p["price_original"] else f'<div class="ar">Ár: <strong>{ft(p["price"])}</strong></div>'
@@ -135,7 +133,7 @@ def korongos() -> Store:
         pages[f"/kinalat/{n}-oldal"] = draw("Kínálat", f'<h1>Kínálat</h1><table class="lista">{rows_html}</table><p class="lapozo">{nav}</p>')
     pages["/kinalat"] = pages["/kinalat/1-oldal"]
     pages["/"] = draw("Főoldal", '<h1>Kerámia a kemencéből</h1><p><a href="/kinalat">Nézze meg a kínálatot</a></p>')
-    return Store("korongos", host, "/kinalat", "holdout", items, pages)
+    return Store("korongos", host, "/kinalat", "dev", items, pages)
 
 
 def neemthread() -> Store:
@@ -147,7 +145,7 @@ def neemthread() -> Store:
     draw, pages = shell("Neem & Thread", "en-IN", {"/shop/kurtas/": "Kurtas", "/shop/dresses/": "Dresses", "/shop/dupattas/": "Dupattas", "/our-weavers/": "Our Weavers", "/returns/": "Returns", "/contact/": "Contact"},
                         "We use cookies to remember your bag. By browsing you agree to this.", "Free shipping within India on orders above ₹2,999. Returns are accepted within 10 days.", "Neem & Thread, handloom since 2011. All prices include GST.")
     rng, path = random.Random("bags"), lambda p: f"/shop/{plain(p['category'])}/{p['slug']}/"
-    rupees = lambda v: "₹" + whole(v, ",")  # noqa: E731
+    rupees = lambda v: "₹" + whole(v, ",")  
     for i, p in enumerate(items):
         pairs = [(c, s) for c in p["colors"] for s in p["sizes"]]
         live = [p["available"] and (k == 0 or rng.random() > 0.2) for k in range(len(pairs))]
@@ -168,12 +166,12 @@ def neemthread() -> Store:
             f'<fieldset><legend>Colour</legend>{swatches}</fieldset><fieldset><legend>Size</legend>{chips}</fieldset><button{"" if p["available"] else " disabled"}>{"Add to bag" if p["available"] else "Sold out"}</button>{ref}{fabric}'
             f'<details><summary>Shipping</summary><p>Dispatched in 2 to 4 days.</p></details></div><section class="also"><h2>Pairs well with</h2>{also}</section></main>'),
             f'<meta property="og:image" content="{base}/media/catalog/{p["image"]}"><script type="application/ld+json">{json.dumps(group)}</script>')
-    tile = lambda p: f'<article class="tile"><a href="{path(p)}"><img src="/media/catalog/{p["image"]}" loading="lazy" alt=""><h3>{E(p["title"])}</h3></a><span class="price__now">{rupees(p["price"])}</span></article>'  # noqa: E731
+    tile = lambda p: f'<article class="tile"><a href="{path(p)}"><img src="/media/catalog/{p["image"]}" loading="lazy" alt=""><h3>{E(p["title"])}</h3></a><span class="price__now">{rupees(p["price"])}</span></article>'  
     for name in ("Kurtas", "Dresses", "Dupattas"):
         pages[f"/shop/{plain(name)}/"] = draw(name, f'<main><h1>{name}</h1><div class="tiles">{"".join(tile(p) for p in items if p["category"] == name)}</div></main>')
     pages["/"] = draw("Handloom clothing", f'<main><section class="hero"><h2>The monsoon edit</h2><p>Up to 40% off</p></section><h2>New in</h2><div class="tiles">{"".join(tile(p) for p in items[:4])}</div></main>')
     pages["/sitemap.xml"] = sitemap([base + h for h in pages if h != "/sitemap.xml"])
-    return Store("neemthread", host, "/", "holdout", items, pages, robots=f"User-agent: *\nDisallow: /bag\nDisallow: /account\n\nSitemap: {base}/sitemap.xml\n")
+    return Store("neemthread", host, "/", "dev", items, pages, robots=f"User-agent: *\nDisallow: /bag\nDisallow: /account\n\nSitemap: {base}/sitemap.xml\n")
 
 
 def podgorie() -> Store:
@@ -184,7 +182,7 @@ def podgorie() -> Store:
                   "RON", 180, 1600, 10, "GP{}", 0.01, "{noun} {word}")
     draw, pages = shell("Ghete de Podgorie", "ro", {"/incaltaminte.html": "Încălțăminte", "/despre-noi": "Despre noi", "/livrare": "Livrare și retur", "/magazin": "Magazinul nostru"},
                         "Folosim cookie-uri pentru analiză și personalizare.", "Livrarea costă 19,99 lei și durează 2 zile lucrătoare.", "© Ghete de Podgorie SRL")
-    lei = lambda v: money(v) + " lei"  # noqa: E731
+    lei = lambda v: money(v) + " lei"  
 
     def box(p: dict, i: int) -> str:
         now = f'<span id="product-price-{i}" data-price-amount="{p["price"]}" data-price-type="finalPrice" class="price-wrapper"><span class="price">{lei(p["price"])}</span></span>'
@@ -198,7 +196,7 @@ def podgorie() -> Store:
         return f'<li class="item product product-item"><a class="product-item-link" href="{base}/{p["slug"]}.html">{E(p["title"])}</a>{box(p, i)}</li>'
 
     for i, p in enumerate(items):
-        options = lambda values, at: [{"id": str(at + k), "label": v, "products": [str(9000 + i * 20 + k)] if p["available"] else []} for k, v in enumerate(values)]  # noqa: E731, B023
+        options = lambda values, at: [{"id": str(at + k), "label": v, "products": [str(9000 + i * 20 + k)] if p["available"] else []} for k, v in enumerate(values)]
         swatch = {"[data-role=swatch-options]": {"Magento_Swatches/js/swatch-renderer": {"jsonConfig": {"attributes": {
             "93": {"id": "93", "code": "color", "label": "Culoare", "options": options(p["colors"], 50)}, "142": {"id": "142", "code": "marime", "label": "Mărime", "options": options(p["sizes"], 160)}},
             "currencyFormat": "%s lei", "productId": str(500 + i)}}}}
@@ -217,7 +215,7 @@ def podgorie() -> Store:
         pages[f"/incaltaminte.html?start={at}"] = draw("Încălțăminte", f'<main id="maincontent"><h1>Încălțăminte</h1><p>{len(items)} produse</p><ol class="products list items">{"".join(tile(p) for p in items[at:at + 12])}</ol>{more}</main>')
     pages["/incaltaminte.html"] = pages["/incaltaminte.html?start=0"]
     pages["/"] = draw("Acasă", f'<main><h2>Reduceri de iarnă</h2><a href="{base}/incaltaminte.html">Vezi colecția</a></main>')
-    return Store("podgorie", host, "/incaltaminte.html", "holdout", items, pages)
+    return Store("podgorie", host, "/incaltaminte.html", "dev", items, pages)
 
 
 def onbit() -> Store:
@@ -230,10 +228,10 @@ def onbit() -> Store:
     nav = {f"/product/list?cate={k}&page=1": v for k, v in kinds.items()}
     draw, pages = shell("온빛", "ko", {h.replace("&", "&amp;"): t for h, t in nav.items()} | {"/shopinfo/guide": "이용안내", "/shopinfo/company": "회사소개", "/board/faq": "자주 묻는 질문"},
                         "본 사이트는 쿠키를 사용합니다.", "배송비는 3,000원이며 50,000원 이상 구매 시 무료배송입니다.", "온빛 | 통신판매업신고 제2026-0000호", "div")
-    won = lambda v: whole(v, ",") + "원"  # noqa: E731
+    won = lambda v: whole(v, ",") + "원"  
     for i, p in enumerate(items):
         cate = next(k for k, v in kinds.items() if v == p["category"])
-        select = lambda label, values: f'<tr><th>{label}</th><td><select><option value="*">- [필수] 옵션을 선택해 주세요 -</option><option value="**">-------------------</option>{"".join(f"<option>{v}</option>" for v in values)}</select></td></tr>'  # noqa: E731
+        select = lambda label, values: f'<tr><th>{label}</th><td><select><option value="*">- [필수] 옵션을 선택해 주세요 -</option><option value="**">-------------------</option>{"".join(f"<option>{v}</option>" for v in values)}</select></td></tr>'  
         facts = [("소비자가", f'<span style="text-decoration:line-through">{won(p["price_original"])}</span>')] if p["price_original"] else []
         facts += [("판매가", f'<strong id="price_text">{won(p["price"])}</strong>'), ("상품코드", p["style_ref"])] + ([("소재", p["raw"])] if p["raw"] else []) + [("배송비", "3,000원 (50,000원 이상 구매 시 무료)")]
         table = "".join(f"<tr><th>{k}</th><td>{v}</td></tr>" for k, v in facts)
@@ -253,7 +251,7 @@ def onbit() -> Store:
             pages[f"/product/list?cate={cate}&page={n}"] = draw(name, f'<h2>{name}</h2><p>총 {len(mine)}개의 상품이 있습니다.</p><ul class="prdList">{cards}</ul><ol class="paginate">{pager}</ol>')
     pages = {k.replace("&amp;", "&"): v for k, v in pages.items() if "&amp;" not in k or k.replace("&amp;", "&") not in pages}
     pages["/"] = draw("향이 머무는 시간", '<div class="mainBanner"><h2>겨울 신상품</h2><p>신규회원 10% 할인</p></div>')
-    return Store("onbit", host, "/", "holdout", items, pages)
+    return Store("onbit", host, "/", "dev", items, pages)
 
 
 # --- sites that sell nothing -----------------------------------------------
@@ -282,7 +280,7 @@ def thornmere() -> Store:
         pages[f"/markets?p={n + 1}"] = draw("Find a market", f'<main><h1>Find a market</h1><p>{len(rows)} member markets, by county.</p>{body}{after}</main><aside><h2>Tip of the month</h2><p>Bring your own bags and come early for bread.</p></aside>')
     pages["/markets"] = pages["/markets?p=1"]
     pages["/"] = draw("Home", '<main><h1>Local food, sold by the people who make it</h1><a href="/markets">Find a market</a></main>')
-    return Store("thornmere", host, "/markets", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="farmers' market")
+    return Store("thornmere", host, "/markets", "dev", rows, pages, kind="records", columns=list(rows[0]), what="farmers' market")
 
 
 def huettenblick() -> Store:
@@ -294,7 +292,7 @@ def huettenblick() -> Store:
                      "phone": "" if i % 8 == 5 else f"+41 00 555 {rng.randrange(10, 99)} {rng.randrange(10, 99)}"})
     draw, pages = shell("Hüttenblick", "de-CH", {"/huetten/": "Alle Hütten", "/tourenplanung/": "Tourenplanung", "/hausregeln/": "Hausregeln", "/verein/": "Der Verein"},
                         "Wir verwenden Cookies. Mehr dazu in der Datenschutzerklärung.", "Bitte reservieren Sie Ihren Schlafplatz mindestens zwei Tage im Voraus.", "Verein Hüttenblick, Postfach, 6000 Musterdorf")
-    link = lambda r: f"/huette/{plain(r['hut'])}/"  # noqa: E731
+    link = lambda r: f"/huette/{plain(r['hut'])}/"  
     for i, r in enumerate(rows):
         facts = [("Kanton", r["canton"]), ("Höhe", r["altitude"]), ("Schlafplätze", r["beds"]), ("Bewartet", r["season"]), ("Hüttenwart/in", r["warden"]), ("Telefon", r["phone"])]
         text = "<br>\n".join(f"<strong>{k}:</strong> {v}" for k, v in facts if v)
@@ -306,7 +304,7 @@ def huettenblick() -> Store:
         older = f'<a class="next page-numbers" href="/huetten/seite/{n + 2}/">Weitere Hütten</a>' if n < 3 else ""
         pages["/huetten/" if n == 0 else f"/huetten/seite/{n + 1}/"] = draw("Alle Hütten", f'<h1 class="archive-title">Alle Hütten</h1>{teasers}<nav class="pagination">{older}</nav>')
     pages["/"] = draw("Start", '<h1>Übernachten in den Bergen</h1><p><a href="/huetten/">Zu den Hütten</a></p>')
-    return Store("huettenblick", host, "/huetten/", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="mountain hut")
+    return Store("huettenblick", host, "/huetten/", "dev", rows, pages, kind="records", columns=list(rows[0]), what="mountain hut")
 
 
 def kilbracken() -> Store:
@@ -318,7 +316,7 @@ def kilbracken() -> Store:
                      "weight": f"{rng.randrange(6, 38)} kg", "centre": rng.choice(["Kilbracken", "Lisnamore", "Port Eden"]), "good_with_cats": "" if i % 6 == 2 else rng.choice(["Yes", "No", "With training"]), "status": "Reserved" if i % 7 == 3 else "Looking for a home"})
     draw, pages = shell("Kilbracken Dog Rescue", "en-IE", {"/dogs": "Our dogs", "/how-to-adopt": "How to adopt", "/volunteer": "Volunteer", "/donate": "Donate"},
                         "Cookies help us see which dogs people look at.", "Every dog leaves us neutered, vaccinated and microchipped. The adoption fee is €180.", "Kilbracken Dog Rescue, registered charity.", "div")
-    link = lambda r: f"/dogs/{r['name'].lower()}"  # noqa: E731
+    link = lambda r: f"/dogs/{r['name'].lower()}"  
     for i, r in enumerate(rows):
         facts = [("Breed", r["breed"]), ("Sex", r["sex"]), ("Age", r["age"]), ("Weight", r["weight"]), ("Centre", r["centre"]), ("Good with cats", r["good_with_cats"])]
         grid = "".join(f'<div class="flex flex-col py-2"><span class="text-xs uppercase text-stone-500">{k}</span><span class="text-lg font-medium">{v}</span></div>' for k, v in facts if v)
@@ -330,7 +328,7 @@ def kilbracken() -> Store:
     cards = "".join(f'<a class="group rounded-2xl shadow" href="{link(r)}"><img src="/photos/{r["name"].lower()}.webp" alt=""><div class="p-4"><h2 class="font-bold">{r["name"]}</h2><p class="text-stone-500">{r["breed"]}</p></div></a>' for r in rows)
     pages["/dogs"] = draw("Our dogs", f'<main class="mx-auto"><h1 class="text-4xl">Our dogs</h1><p>{len(rows)} dogs are with us today.</p><div class="grid gap-6 md:grid-cols-3">{cards}</div></main>')
     pages["/"] = draw("Give a dog a home", '<main><h1>Give a dog a home</h1><a href="/dogs">Meet our dogs</a></main>')
-    return Store("kilbracken", host, "/dogs", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="dog for adoption")
+    return Store("kilbracken", host, "/dogs", "dev", rows, pages, kind="records", columns=list(rows[0]), what="dog for adoption")
 
 
 def aulavespre() -> Store:
@@ -342,7 +340,7 @@ def aulavespre() -> Store:
                      "room": rng.choice(["Aula 1", "Aula 2", "Taller", "Sala polivalent"]), "level": "" if i % 7 == 4 else rng.choice(["Inicial", "Mitjà", "Avançat"]), "places": rng.randrange(6, 25)})
     draw, pages = shell("Aula Vespre", "ca", {"/cursos": "Cursos", "/matricula": "Matrícula", "/professorat": "Professorat", "/on-som": "On som"},
                         "Fem servir galetes pròpies per recordar la vostra llengua.", "La matrícula es fa a secretaria, de dilluns a dijous de 16:00 h a 20:00 h.", "Aula Vespre, escola municipal d'adults")
-    link = lambda i: f"/curs/{plain(rows[i]['course'])}"  # noqa: E731
+    link = lambda i: f"/curs/{plain(rows[i]['course'])}"  
     for i, r in enumerate(rows):
         facts = [("docent", "Docent", r["teacher"]), ("inici", "Data d'inici", r["start_date"]), ("horari", "Hora", r["time"]), ("preu", "Preu", r["fee"]), ("espai", "Espai", r["room"]), ("nivell", "Nivell", r["level"]), ("places", "Places", r["places"])]
         fields = "\n".join(f'<div class="field field--name-field-{k} field--label-inline clearfix"><div class="field__label">{E(label)}</div><div class="field__item">{E(str(v))}</div></div>' for k, label, v in facts if v)
@@ -355,7 +353,7 @@ def aulavespre() -> Store:
         pages[f"/cursos?page={n}"] = draw("Cursos", f'<div role="main"><h1 class="page-header">Cursos</h1><div class="view-content">{lines}</div><nav class="pager"><ul>{pager}</ul></nav></div>')
     pages["/cursos"] = pages["/cursos?page=0"]
     pages["/"] = draw("Inici", '<div role="main"><h1>Aprendre no té edat</h1><a href="/cursos">Consulta els cursos</a></div>')
-    return Store("aulavespre", host, "/cursos", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="evening course")
+    return Store("aulavespre", host, "/cursos", "dev", rows, pages, kind="records", columns=list(rows[0]), what="evening course")
 
 
 # --- a redesign ------------------------------------------------------------
@@ -366,7 +364,7 @@ def tarnteasel() -> Store:
     base, items = f"http://{host}", moved_prices(old)
     draw, pages = shell("Tarn & Teasel", "en-GB", {"/shop/": "Shop", "/our-story/": "Our story", "/delivery/": "Delivery", "/stockists/": "Stockists"},
                         "We use cookies to keep your basket.", "UK delivery is £4.95, or free over £75.", "© 2026 Tarn & Teasel. Website refreshed in November 2026.")
-    amount = lambda v: f'<span class="woocommerce-Price-amount amount"><bdi><span class="woocommerce-Price-currencySymbol">&pound;</span>{money(v, ",", ".")}</bdi></span>'  # noqa: E731
+    amount = lambda v: f'<span class="woocommerce-Price-amount amount"><bdi><span class="woocommerce-Price-currencySymbol">&pound;</span>{money(v, ",", ".")}</bdi></span>'  
 
     def cost(p: dict) -> str:
         if not p["price_original"]:
@@ -377,7 +375,7 @@ def tarnteasel() -> Store:
         return f'<li class="wc-block-product"><a href="{base}/product/{p["slug"]}/"><img src="{base}/wp-content/uploads/{p["image"]}" alt=""><h3>{E(p["title"])}</h3></a><div class="wc-block-components-product-price">{cost(p)}</div></li>'
 
     for i, p in enumerate(items):
-        pick = lambda label, values: f'<div class="variation"><label for="pa_{label.lower()}">{label}</label><select id="pa_{label.lower()}"><option value="">Choose an option</option>{"".join(f"<option>{v}</option>" for v in values)}</select></div>'  # noqa: E731
+        pick = lambda label, values: f'<div class="variation"><label for="pa_{label.lower()}">{label}</label><select id="pa_{label.lower()}"><option value="">Choose an option</option>{"".join(f"<option>{v}</option>" for v in values)}</select></div>'  
         made = [("Material", p["raw"])] + ([("Cushion pad", "100% feather")] if p["category"] == "Cushions" else []) + [("Care", "Cool gentle wash")]
         spec = "".join(f'<li><span class="spec__name">{k}</span><span class="spec__value">{E(v)}</span></li>' for k, v in made)
         stock = '<p class="stock in-stock">In stock</p><button class="single_add_to_cart_button">Add to basket</button>' if p["available"] else '<p class="stock out-of-stock">Out of stock</p>'
@@ -395,7 +393,7 @@ def tarnteasel() -> Store:
     pages["/sitemap_index.xml"] = index([f"{base}/page-sitemap.xml", f"{base}/product-sitemap.xml"])
     pages["/page-sitemap.xml"] = sitemap([f"{base}{h}" for h in ("/", "/shop/", "/our-story/", "/delivery/", "/stockists/")])
     pages["/product-sitemap.xml"] = sitemap([f"{base}/product/{p['slug']}/" for p in items])
-    return Store("tarnteasel", host, "/", "holdout", items, pages, robots=f"User-agent: *\nDisallow: /basket/\nSitemap: {base}/sitemap_index.xml\n", kind="repair", old_parser=WOO_PARSER, old_truth=old,
+    return Store("tarnteasel", host, "/", "dev", items, pages, robots=f"User-agent: *\nDisallow: /basket/\nSitemap: {base}/sitemap_index.xml\n", kind="repair", old_parser=WOO_PARSER, old_truth=old,
                  correction={"slug": old[4]["slug"], "field": "composition", "value": old[4]["raw"], "why": "the cushion pad was read as the fabric"},
                  notes="Reads the product sitemap, JSON-LD and the attribute table; the cushion pad row is not the fabric.")
 

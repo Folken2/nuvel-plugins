@@ -281,6 +281,8 @@ def fibres(raw):
     # Drop labels such as 'FORRO:'. One word, or a run of capitals: a longer match would eat the fibre before it.
     raw = re.sub(r"(?:[A-ZÀ-Ý]+ )*[A-ZÀ-Ý]+\s*:|[^\W\d]+\s*:", " ", raw or "")
     raw = LABELS.sub(" . ", raw)
+    if re.search(r"(?:^|[^\d\s])\s*%\s?\d", raw):  # "%70 Pamuk %30 Akrilik"
+        raw = re.sub(r"%\s?(\d{1,3}(?:[.,]\d+)?)", r"\1%", raw)
     num, word = r"(\d{1,3}(?:[.,]\d+)?)\s*%", r"([^\W\d]+(?: [^\W\d]+)*)"
     lead = re.search(r"[^\W_]", raw)
     ways = [re.findall(num + r"\s*(?:de )?" + word, raw), [(n, w) for w, n in re.findall(word + r"\s*" + num, raw)]]
@@ -513,6 +515,25 @@ def cmd_test(a, workdir):
     return run_test(f, a, workdir)
 
 
+def linked_elsewhere(parser, items, sample, texts):
+    """Records that the sampled pages link to and no list gave, whatever the language: proof that a list was missed."""
+    from general import LIST_PAGE
+    from pages import dom
+    rx = getattr(parser, "LINKS", None)
+    if not rx:
+        return []
+    path = lambda u: urlsplit(u).path.rstrip("/")
+    known, seen, pages = {path(x["url"]) for x in items}, Counter(), 0
+    for x in sample:
+        if texts.get(x["url"], "").lstrip()[:1] != "<":
+            continue
+        pages += 1
+        links = {urljoin(x["url"], n.get("href")).split("#")[0] for n in dom(texts[x["url"]]).select("a[href]")}
+        seen.update({u for u in links if urlsplit(u).netloc == urlsplit(x["url"]).netloc and path(u) not in known
+                     and re.fullmatch(rx, urlsplit(u).path + (f"?{urlsplit(u).query}" if urlsplit(u).query else "")) and not LIST_PAGE.search(urlsplit(u).path)})
+    return [u for u, n in seen.most_common() if n <= max(2, pages / 3)]  # a link on most pages is a menu
+
+
 def run_test(f, a, workdir, total=None):
     from pages import MATERIALS, Page, group, key, names_for
     cls, sha, path = load_parser(f.key, workdir)
@@ -578,6 +599,19 @@ def run_test(f, a, workdir, total=None):
     unopened = getattr(parser, "unopened", [])
     if unopened and not partial and not sure:
         failures.append(f"{len(unopened)} numbered list pages were not opened, such as {unopened[0]}. Put them in LISTS")
+    if not partial and not sure:
+        told = linked_elsewhere(parser, items, sample, f.pages)
+        if len(told) >= 2 and len(told) > .05 * len(items):
+            failures.append(f"the sampled records link to {len(told)} records that the lists did not give, such as {told[0]}. Some lists or their next pages were not read: find them (`look {a.url} --html a`) and put them in LISTS. "
+                            "Only if the user asked for one part of the site: `--sure \"other parts of the site\"`")
+    if not total and not partial and a.url in f.pages:
+        counts = [(int(re.sub(r"\D", "", m.group(1))), l) for l in Page(f.pages[a.url], a.url).lines[:40] for m in [re.fullmatch(r"\D{0,25}?(\d{1,3}(?:[.,]\d{3})+|\d{1,6})\s+[^\d%€$£]{3,45}", l)] if m]
+        if not any(abs(n - len(items)) <= .02 * n for n, _ in counts):
+            notes += [f"CHECK: the list page says {l!r}, and {len(items)} were found. Are some missing?" for n, l in counts if len(items) * 1.1 < n and not 1900 <= n <= 2100][:1]
+    if not columns:
+        double = [(p["url"], t) for p in products if not p.get("price_original") and f.pages.get(p["url"], "").lstrip()[:1] == "<" for t in [Page(f.pages[p["url"]], p["url"]).second_price] if t]
+        if double:
+            notes.append(f"CHECK: price_original is blank on {len(double)} pages that show a second amount by the price, such as {brief(double[0][1], 140)!r} on {double[0][0]}. Is it the old price?")
     extra = {} if columns else next((x for x in (Page(f.pages[p["url"]], p["url"]).unread(p) for p in products[:5] if p["url"] in f.pages) if x), {})
     notice = ""
     if absent or failures or not before:  # what one page says that the parser did not read: the reader can't know every wording

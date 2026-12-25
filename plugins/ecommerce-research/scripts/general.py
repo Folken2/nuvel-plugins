@@ -10,6 +10,8 @@ from scout import Frozen, HttpError, ScoutError
 NEXT = re.compile(r"(?:next|siguiente|suivante?|successiv[ao]|weiter|nächste|próxim[ao]|volgende|older|oudere|ältere|äldre|次へ|次の|次ページ|下一页|下一頁|다음|show more|load more|ver más|voir plus|afficher plus|mehr anzeigen|meer (?:tonen|laden)|carregar mais|mostra altri|vis flere|visa fler|næste|neste|nästa|následující|další|następna|więcej|sonraki|seuraava|»|›|→|>)", re.I)
 
 
+# Numbers in an address that are not pages: another category, another order
+NOT_PAGES = re.compile(r"(?:.*cat.*|kat.*|c|id|.*_id|tag|brand|sort|order|lang|year|month|date|size|limit|per_?page|view|filter.*|store|shop|type|.*color.*|min.*|max.*)$", re.I)
 LIST_PAGE = re.compile(r"/(?:page|pagina|página|pag|seite|strona|sida|side)[/_-]?\d+(?:\.\w+)?/?$", re.I)
 
 
@@ -75,7 +77,26 @@ def next_page(page, seen, records=None):
     told = re.search(r"(?:\bof|\bin|\bde|\bsur|\bvon|\bdi|/)\s*(\d+)(?:\s*(?:pages?|páginas?|seiten|pagine))?\b", " ".join(x for x in page.lines if re.search(r"pages?\b|página|seite|pagina", x, re.I) and len(x) < 80)[-80:], re.I)
     if m and told and number_now < int(told.group(1)):
         return fresh(here[:m.start(2)] + str(number_now + 1) + here[m.end(2):])
-    return None
+    return _numbered(page, here, fresh, records)
+
+
+def _numbered(page, here, fresh, records):
+    """The next page whatever its link is called: this address with a number added or raised, linked from below the list."""
+    links = page.nodes("a[href]")
+    last = max((i for i, n in enumerate(links) if records and re.fullmatch(records, path_of(urljoin(page.url, n.get("href"))))), default=len(links) - 9)
+    now, found = re.split(r"(\d+)", here), []
+    for n in links[max(0, last + 1):]:
+        u = path_of(urljoin(page.url, n.get("href")))
+        if not fresh(u) or len(n.text.split()) > 6 or records and re.fullmatch(records, u):
+            continue
+        added = re.fullmatch(re.escape(here.rstrip("/")) + r"(?:/?[?&]([\w\[\]]+)=|/([^\W\d]+)[/_-])(\d{1,5})/?", u) or re.fullmatch(re.escape(here.rstrip("/")) + r"/()()(\d{1,3})[/_-]?[^\W\d]+/?", u)
+        then = re.split(r"(\d+)", u)
+        moved = [i for i in range(len(now)) if now[i] != then[i]] if len(now) == len(then) else []
+        if added and int(added.group(3)) and not NOT_PAGES.fullmatch(added.group(1) or added.group(2) or ""):
+            found.append((int(added.group(3)), u))
+        elif len(moved) == 1 and moved[0] % 2 and int(then[moved[0]]) > int(now[moved[0]]) and not NOT_PAGES.search((re.findall(r"[^\W\d]+", now[moved[0] - 1]) or [""])[-1]):
+            found.append((int(then[moved[0]]), u))
+    return fresh(min(found)[1]) if found else None
 
 
 def biggest_list(data):
@@ -146,7 +167,7 @@ class PageParser(metaclass=Frozen):
                     return list(out.values())
         shape = lambda u: re.sub(r"\d+", "#", path_of(u))
         paged = {shape(u) for u in seen if "#" in shape(u)}  # numbered lists found and never opened: records are missing
-        self.unopened = sorted({u for u in self.offered if u not in seen and u not in out and shape(u) in paged and not re.search(r"\D[01]$", u)})
+        self.unopened = sorted({u for u in self.offered if u not in seen and u not in out and shape(u) in paged and not re.search(r"\D[01]\D*$", u)})
         return [r for u, r in out.items() if u not in seen]  # /shop/page2.html may look like a record
 
     def record_links(self, page):

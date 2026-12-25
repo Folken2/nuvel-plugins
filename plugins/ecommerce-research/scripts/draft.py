@@ -356,6 +356,8 @@ def one_step_away(fetch, page, url, best, names):
             deeper = [x for x in dict.fromkeys(inner) if x.startswith(u.rstrip("/") + "/") and x not in own and not re.fullmatch(best[1], path_of(x))]
             own += deeper  # /computers lists a few, /computers/laptops all of them
             queue += deeper[:3]
+    if best[1] and names:  # a record links to a few others: that does not make it a list
+        good, own = ([u for u in x if not re.fullmatch(best[1], path_of(u))] for x in (good, own))
     shape = next((g for g in patterns(own) if len(set(g[1]) & set(good)) >= 2), None)
     return best, [path_of(u) for u in dict.fromkeys(good + [u for u in (shape[1] if shape else []) if u not in tried])][:200]
 
