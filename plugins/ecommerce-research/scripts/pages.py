@@ -390,7 +390,7 @@ class Page(metaclass=Frozen):
             for n in self.dom.walk():  # a short row of links from the home page, above the title, that is no menu
                 if n.tag in ("h1", "h2") and n.text and n.text == title:
                     break
-                links = n.select("a[href]") if n.tag in ("ol", "ul", "p", "div", "td") and len(n.text) < 160 else []
+                links = n.select("a[href]") if n.tag in ("ol", "ul") and len(n.text) < 160 else []
                 if 2 <= len(links) <= 4 and urlsplit(urljoin(self.url, links[0].get("href"))).path in ("", "/") and links[0].text and not any(a.tag in ("nav", "header", "footer") for a in [n, *n.ancestors]):
                     return [a.text for a in links if a.text]
             return []
