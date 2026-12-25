@@ -483,3 +483,8 @@ def test_numbers_and_money_of_more_countries() -> None:
 
 def test_a_list_says_how_many_it_holds() -> None:
     assert scout.stated(Page("<main><h1>Shop</h1><p>12 produits affichés sur 45</p></main>", "http://a.example/"))[0][0] == 45
+
+
+def test_a_logo_as_main_heading_is_not_the_title() -> None:
+    p = Page('<body><h1><a href="/">Shop</a></h1><div class=path><ol><li><a href="/">Home</a></li><li><a href="/list">Coats</a></li></ol></div><h2>Nuri</h2><b class=price>€7.00</b></body>'.replace("<body>", "<head><title>Nuri - Shop</title></head><body>"), "http://a.example/p/1")
+    assert (p.title, p.category) == ("Nuri", "Coats")

@@ -41,7 +41,7 @@ WORDS = {
     "title": "name headline product_name job_title heading titulo título titre titolo nombre",
     "category": "categoría categoria catégorie kategorie product_type producttype type department section taxonomy departamento categories kategoria kategori κατηγορία категория категорія danh_mục kategorija kategória カテゴリ 분류 分类",
     "composition": "material materials fabric fabrics composición composicion composition matière matiere matières materiale materiali tejido tejidos tissu zusammensetzung materiaal materiais skład materiał svršek obermaterial tyg tecido composição samenstelling stof kvalitet materiał_główny složení materiál kumaş malzeme koostumus sammensætning 素材 材質 소재 anyag kumaş υλικό σύνθεση ύφασμα материал состав ткань матеріал склад материя material_principal chất_liệu bahan gewebe materijal sastav materiales matériaux materialien",
-    "style_ref": "model modelo modèle modell modello model_code modelcode style style_code sku ref reference référence reference_number réf artikelnummer article_number art_nr item_code product_code mpn código codigo codice indeks artikelnr artnr art_nr varenummer produktkode tuotenumero referência referencia codice_articolo varenummer varenr ürün_kodu referentienummer kod_produktu symbol 品番 型番 商品番号 商品コード 상품코드 모델명 kód_zboží kód_produktu kód stok_kodu cikkszám cod_produs cod κωδικός κωδικός_προϊόντος μοντέλο артикул код код_товара модель код_товару mã_sản_phẩm kode_produk šifra kataložka",
+    "style_ref": "model modelo modèle modell modello model_code modelcode style style_code sku ref reference référence reference_number réf artikelnummer article_number art_nr item_code product_code mpn código codigo codice indeks artikelnr artnr art_nr varenummer produktkode tuotenumero referência referencia codice_articolo varenummer varenr ürün_kodu referentienummer kod_produktu symbol 品番 型番 商品番号 商品コード 상품코드 모델명 품번 kód_zboží kód_produktu kód stok_kodu cikkszám cod_produs cod κωδικός κωδικός_προϊόντος μοντέλο артикул код код_товара модель код_товару mã_sản_phẩm kode_produk šifra kataložka",
     "colors": "color colour colours coloris couleur couleurs farbe farben farge farger farver colore colori finish finishes kleur cor kolor kolory färg färger cor cores farve kleuren barva renk väri カラー 色 颜色 색상 szín színek culoare culori χρώμα χρώματα цвет цвета колір кольори цвят màu màu_sắc warna boja boje barva farba värit culori",
     "sizes": "size volume volumes capacity capacities talla tallas taille tailles taglia taglie größe grösse maat tamanho rozmiar rozmiary storlek storlekar tamanhos größen groesse groessen größe_eu størrelse maten velikost beden koko サイズ 尺码 사이즈 용량 méret méretek mărime marime mărimi mida talla μέγεθος μεγέθη размер размеры розмір розміри kích_thước kích_cỡ ukuran veličina veľkosť velikost tamaño tamaños medida medidas koot misura misure",
     "origin": "made_in country_of_origin origen origine herkunft fabricado_en fabriqué_en",
@@ -295,12 +295,18 @@ class Page(metaclass=Frozen):
             return [x for x in (" ".join(l.split()) for l in text.split("\n")) if x]
         return self._once("lines", make)
 
+    @staticmethod
+    def _logo(n):
+        """Whether a main heading is only the shop's name, linking home."""
+        link = n.one("a[href]")
+        return link is not None and link.text == n.text and urlsplit(link.get("href")).path in ("", "/")
+
     @property
     def title(self):
         def make():
             for css in ("h1", "h2", "h3", "h4", "a") if self.is_row else ("h1",):
                 for n in self.nodes(css):
-                    if n.text:
+                    if n.text and (self.is_row or not self._logo(n)):
                         return n.text
             named = flat(self.schema.get("name") or self.schema.get("headline")) if self.schema else None
             if named or self.is_row or self.meta("og:title"):
@@ -386,7 +392,7 @@ class Page(metaclass=Frozen):
                 if CRUMBS.search(f"{n.get('class') or ''} {n.get('id') or ''} {n.get('aria-label') or ''}") and n.one("a"):
                     leaves = [x.text for x in n.walk() if x.tag in ("a", "span", "li") and x.text and not any(c.tag in ("a", "span", "li") for c in x.walk() if c is not x)]
                     return [x for x in dict.fromkeys(leaves) if re.search(r"\w", x)]
-            title = (self.dom.one("h1") or Node("x")).text or self.title
+            title = next((n.text for n in self.dom.select("h1") if n.text and not self._logo(n)), None) or self.title
             short = [n.text for n in self.dom.walk() if n.tag in ("p", "div", "td", "nav", "small", "font", "span") and n.one("a") and len(n.children) < 12 and len(n.text) < 160]
             for line in [*self.lines[:12], *short]:  # Shop » Lamps » Lamp Gala
                 names = [x for x in (x.strip() for x in re.split(r"(?:^|\s)[»›>/→＞]\s", line)) if x]

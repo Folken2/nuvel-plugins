@@ -329,6 +329,9 @@ def tables(page):
 def product(page):
     now, before, currency = page.prices()
     ref = page.fact("style_ref") or (page._named(names_for("style_ref")[1:]) or [None])[0]
+    code = page.data.get("key") if isinstance(page.data, dict) else None  # what some shop systems call it
+    if not ref and isinstance(code, str) and re.fullmatch(r"(?=.*\d)(?=.*[A-Z])[A-Z0-9._-]{4,24}", code):
+        ref = code
     if ref and len(str(ref)) < 4 and not re.search(r"\d", str(ref)):  # a currency's "symbol"
         ref = None
     for source in (page.schema, page.data):
