@@ -15,6 +15,8 @@ All notable changes to the plugins in this repo. Versions are per plugin.
   many languages. Claude corrects only what the test shows wrong.
 - **It repairs itself.** When a site changes, a new parser is written and kept
   only if every known record still reads the same.
+- **Two readings before a site is saved.** Claude reads two pages itself, without
+  seeing what the parser said. If the two differ, the site isn't saved.
 - Sites that build their pages with JavaScript, through the JSON they load, or
   in Chrome if it is installed (macOS and Linux).
 
@@ -22,7 +24,8 @@ All notable changes to the plugins in this repo. Versions are per plugin.
 
 - The skill `scrape-store` is now `scrape-site`. Stores saved before still work.
 - The test is stricter: it shows page text nobody read, compares the number of
-  records with what the site says, and fails when list pages were left unopened.
+  records with what the site says, and fails when list pages were left unopened
+  or when other pages in the menu hold more of the same list.
 
 ## chief-of-staff 0.17.0 - 2026-12-24
 

@@ -27,6 +27,15 @@ def text_of(node):
     return [x for x in out if x]
 
 
+def _brief(v):
+    """Site data without addresses, empty values and long texts."""
+    if isinstance(v, dict):
+        return {k: x for k, x in ((k, _brief(x)) for k, x in v.items()) if x not in (None, "", [], {})}
+    if isinstance(v, list):
+        return [x for x in map(_brief, v[:12]) if x not in (None, "", [], {})]
+    return None if isinstance(v, str) and (len(v) > 200 or re.match(r"(?:https?:)?//|/\S+\.\w{3,4}$", v)) else v
+
+
 def shown(product, pages, parser, items):
     """The text around one record: its page from a little above its name, or its row in the list. None when the site gave JSON."""
     text = pages.get(product["url"])
@@ -36,6 +45,12 @@ def shown(product, pages, parser, items):
         spots = [i for i, x in enumerate(lines) if name and name.lower() in x.lower()]
         start = max(0, (spots[1] if len(spots) > 1 and spots[1] - spots[0] < 8 else spots[0] if spots else 0) - 14)
         out = " | ".join(lines[start:start + 90])
+        values = [str(x) for k, v in product.items() if k not in ("url", "image", "currency", "fibres") for x in (v if isinstance(v, list) else [v]) if x not in (None, "", True, False)][1:]
+        amounts = {v for v, _ in money(out)}
+        seen = sum(_plain(x) in _plain(out) or bool(re.fullmatch(r"\d+(?:\.\d+)?", x)) and float(x) in amounts for x in values)
+        data = Page(text, product["url"]).data if seen < .5 * len(values) else None
+        if data:  # a page that its scripts fill: the record as the site sends it is all there is to read
+            out = out[-300:] + " | (from the page's script; whole amounts may be in cents) " + json.dumps(_brief(data), ensure_ascii=False)[:1150]
     else:
         rows, base = getattr(parser, "ROWS", None), product["url"].split("#")[0]
         if not rows or "#" not in product["url"] or base not in pages:

@@ -7,7 +7,7 @@
 If it does not:
 
 1. `check URL` lists what broke and saves affected pages. `look PAGE_URL WORD`, with a value the check expected, says where it is now. Did the layout change, or did the site really stop publishing this?
-2. Layout: correct the field the message names, usually with one `SELECT` line ([parsers.md](parsers.md)), in `scout-data/parsers/<site>.py`, then `test URL` and `save URL --notes "what changed"`. `save` makes the same comparison.
+2. Layout: correct the field the message names, usually with one `SELECT` line ([parsers.md](parsers.md)), in `scout-data/parsers/<site>.py`, then `test URL` and `save URL --notes "what changed"`. `save` compares with the known records again. If it asks for your own reading of two pages, add `--seen`, as when a site is first saved.
 3. After three failed attempts, or if the site really changed its data: stop and show the user old and new values side by side. Only if they agree, `save URL --accept-changes`. It picks new known records and keeps the corrections.
 
 Never change a check to make a repair pass. The previous parser stays as `parser.previous.py`.

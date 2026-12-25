@@ -518,3 +518,12 @@ def test_other_pages_with_the_same_rows_are_pointed_out() -> None:
     f = type("F", (), {"pages": served, "robots": None, "get": lambda self, u: served[u]})()
     parser = type("P", (), {"ROWS": "li.spot", "read_lists": ["http://a.example/"]})()
     assert scout.other_lists(f, parser, "http://a.example/") == ["http://a.example/east/"]
+
+
+def test_a_page_filled_by_its_scripts_shows_its_data_to_the_reader() -> None:
+    import witness
+    html = '<main><h1>Lamp</h1></main><script id="__NEXT_DATA__" type="application/json">{"props": {"pageProps": {"product": {"name": "Lamp", "sku": "LM-20", "amount": 4500, "image": "http://a.example/x.jpg"}}}}</script>'
+    text = witness.shown({"url": "u", "title": "Lamp", "price": 45.0, "style_ref": "LM-20"}, {"u": html}, None, [])
+    assert "LM-20" in text and "4500" in text and "x.jpg" not in text
+    html = "<main><h1>Lamp</h1><p>€45.00</p><p>LM-20</p></main>" + html[html.index("<script"):]
+    assert "script" not in witness.shown({"url": "u", "title": "Lamp", "price": 45.0, "style_ref": "LM-20"}, {"u": html}, None, [])
