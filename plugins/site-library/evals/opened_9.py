@@ -1,4 +1,6 @@
-"""Held-out sites: written blind, without seeing the scraper. Read the results, not this file, while tuning."""
+"""Made-up websites written by someone who had not seen the scraper: blind set 9, opened on 2026-12-25 and used for
+tuning since. Same format as `stores.py`.
+"""
 
 from __future__ import annotations
 
@@ -82,7 +84,7 @@ def f1() -> Store:
         pager = "".join(f'<strong class="current">{k}</strong>' if k == n else f'<a href="{where(k)}">{k}</a>' for k in range(1, len(parts) + 1))
         pager += f'<a href="{where(n + 1)}" class="next">Další</a>' if n < len(parts) else ""
         pages[where(n)] = shell("E-shop", f'<h1>E-shop</h1><div id="products">{tiles}</div><div class="pagination">{pager}</div><p>{len(items)} položek celkem</p>')
-    return Store("lipka", host, "/e-shop/", "holdout", items, pages)
+    return Store("lipka", host, "/e-shop/", "dev", items, pages)
 
 
 def f2() -> Store:
@@ -128,7 +130,7 @@ def f2() -> Store:
         after = f'<li class="item pages-item-next"><a class="action next" title="Următorul" href="{base}/tricotaje.html?p={n + 1}"><span>Pagina următoare</span></a></li>' if n < len(parts) else ""
         pages[f"/tricotaje.html?p={n}"] = shell("Tricotaje", f'<h1>Tricotaje</h1><p class="toolbar-amount">Produsele {n * 12 - 11}-{n * 12 - 12 + len(part)} din {len(items)}</p><ol class="products list items">{tiles}</ol><div class="pages"><ul class="items pages-items">{after}</ul></div>')
     pages["/tricotaje.html"] = pages["/tricotaje.html?p=1"]
-    return Store("bucovina", host, "/tricotaje.html", "holdout", items, pages)
+    return Store("bucovina", host, "/tricotaje.html", "dev", items, pages)
 
 
 def f3() -> Store:
@@ -166,7 +168,7 @@ def f3() -> Store:
         more = f'<div class="text-center"><a class="underline" href="/vorur?sida={n + 1}">Sýna fleiri</a></div>' if n < len(parts) else ""
         pages[f"/vorur?sida={n}"] = shell("Vörur", f'<h1>Allar vörur</h1><p>{len(items)}<!-- --> vörur</p><div class="grid grid-cols-2 md:grid-cols-4">{cards}</div>{more}', {"total": len(items), "page": n})
     pages["/vorur"] = pages["/vorur?sida=1"]
-    return Store("holtheidi", host, "/vorur", "holdout", items, pages)
+    return Store("holtheidi", host, "/vorur", "dev", items, pages)
 
 
 def f4() -> Store:
@@ -204,7 +206,7 @@ def f4() -> Store:
     pages["/sitemap_products_1.xml"] = sitemap([f"{base}/products/{p['slug']}" for p in items])
     pages["/sitemap_pages_1.xml"] = sitemap([f"{base}/hang-moi", f"{base}/pages/cua-hang"])
     pages["/sitemap_blogs_1.xml"] = sitemap([f"{base}/blogs/tin-tuc/cach-giat-lanh"])
-    return Store("suoimay", host, "/", "holdout", items, pages, robots=f"User-agent: *\nDisallow: /cart\nDisallow: /search\nSitemap: {base}/sitemap.xml\n")
+    return Store("suoimay", host, "/", "dev", items, pages, robots=f"User-agent: *\nDisallow: /cart\nDisallow: /search\nSitemap: {base}/sitemap.xml\n")
 
 
 def f5() -> Store:
@@ -249,7 +251,7 @@ def f5() -> Store:
             ahead = f'<link rel="next" href="{base}/{plain(c)}/?page={n + 1}">' if n < len(parts) else ""
             pages[f"/{plain(c)}/?page={n}"] = shell(c, f'<h1 class="page-heading">{c}</h1><ul class="productGrid">{"".join(f"<li>{card(p)}</li>" for p in part)}</ul><ul class="pagination-list">{links}</ul>', ahead)
         pages[f"/{plain(c)}/"] = pages[f"/{plain(c)}/?page=1"]
-    return Store("tidalfork", host, "/", "holdout", items, pages)
+    return Store("tidalfork", host, "/", "dev", items, pages)
 
 
 # --- sites that sell nothing ----------------------------------------------
@@ -275,7 +277,7 @@ def f6() -> Store:
             '<div id="side"><h3>Classes in short</h3><ul><li>H, L, LL: ordinary chondrites</li><li>Iron: metal throughout</li></ul></div><address>Kept by volunteers</address></body>'))
     pages["/"] = doc("en", "<title>Skyfall Catalogue</title>", '<body><h1>Skyfall Catalogue</h1><p>Stones and irons that fell from the sky.</p><a href="/list/index.html">Full list</a> <a href="/about.html">About</a></body>')
     pages["/about.html"] = doc("en", "<title>About</title>", '<body><h1>About</h1><p>Started in 1998 as a card index.</p><a href="/">Home</a></body>')
-    return Store("skyfall", host, "/list/index.html", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="meteorite")
+    return Store("skyfall", host, "/list/index.html", "dev", rows, pages, kind="records", columns=list(rows[0]), what="meteorite")
 
 
 def f7() -> Store:
@@ -310,7 +312,7 @@ def f7() -> Store:
         after = f'<a href="/studies?start={start + 10}">Next 10</a>' if start + 10 < 52 else ""
         pages[f"/studies?start={start}"] = shell("Browse studies", f'<h1>Browse studies</h1><p>Showing {start + 1} to {min(52, start + 10)} of 52</p>{found}<nav aria-label="Results">{before} {after}</nav>')
     pages["/studies"] = pages["/studies?start=0"]
-    return Store("lowmark", host, "/studies", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="clinical trial")
+    return Store("lowmark", host, "/studies", "dev", rows, pages, kind="records", columns=list(rows[0]), what="clinical trial")
 
 
 def f8() -> Store:
@@ -341,7 +343,7 @@ def f8() -> Store:
             f'<ul class="fiche"><li>{r["country"]}</li><li>{r["year"]}</li><li>{r["length"]}</li><li>VO sous-titrée français</li></ul><div class="synopsis"><p>Dans un port hors saison, une rencontre change le cours de l\'hiver.</p></div>'
             f'<h2>Séances</h2><table><tr><td>{4 + i % 6} mai</td><td>{14 + i % 7} h 30</td><td>Salle {i % 3 + 1}</td></tr><tr><td>9 mai</td><td>10 h</td><td>Le Môle</td></tr></table></main>'
             f'<aside><h2>À voir aussi</h2><a href="/film/{plain(near["title"])}">{E(near["title"])}</a><p>{near["director"]}, {near["country"]}, {near["length"]}</p></aside>'))
-    return Store("embruns", host, "/films", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="film")
+    return Store("embruns", host, "/films", "dev", rows, pages, kind="records", columns=list(rows[0]), what="film")
 
 
 def f9() -> Store:
@@ -371,7 +373,7 @@ def f9() -> Store:
                 f'<div class="h-card"><h1 class="p-name">{r["name"]}</h1><p class="lead"><span class="p-job-title">{r["role"]}</span>, <span class="p-org">{u}</span></p><ul class="contact">'
                 f'<li><svg class="icon"><use href="#pin"/></svg><span class="visually-hidden">Office</span> <span class="p-locality">{r["office"]}</span></li>{phone}</ul><h2>About</h2><p>Joined the college in {1995 + k * 3}. Office hours by appointment.</p></div>'
                 f'<div class="colleagues"><h2>Colleagues</h2><p><a href="/people/{plain(u)}/{plain(mate["name"])}">{mate["name"]}</a>, {mate["role"]}</p></div>'))
-    return Store("harrowmere", host, "/people", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="staff member")
+    return Store("harrowmere", host, "/people", "dev", rows, pages, kind="records", columns=list(rows[0]), what="staff member")
 
 
 # --- a store that changed its look ----------------------------------------
@@ -404,7 +406,7 @@ def f10() -> Store:
     pages["/sitemap_index.xml"] = index([f"{base}/page-sitemap.xml", f"{base}/product-sitemap.xml"])
     pages["/page-sitemap.xml"] = sitemap([f"{base}/", f"{base}/shop/", f"{base}/journal/"])
     pages["/product-sitemap.xml"] = sitemap([f"{base}/product/{p['slug']}/" for p in new])
-    return Store("wickweft", host, "/", "holdout", new, pages, kind="repair", robots=f"User-agent: *\nDisallow: /cart/\nSitemap: {base}/sitemap_index.xml\n", old_parser=WOO_PARSER, old_truth=old,
+    return Store("wickweft", host, "/", "dev", new, pages, kind="repair", robots=f"User-agent: *\nDisallow: /cart/\nSitemap: {base}/sitemap_index.xml\n", old_parser=WOO_PARSER, old_truth=old,
                  correction={"slug": old[4]["slug"], "field": "composition", "value": old[4]["raw"], "why": "the cushion pad was read as the fabric"},
                  notes="Reads the product table; the cushion pad row is not the fabric.")
 

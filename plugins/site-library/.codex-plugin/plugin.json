@@ -1,12 +1,12 @@
 {
-  "name": "ecommerce-research",
+  "name": "site-library",
   "version": "0.3.0",
   "description": "Read any website that lists things (stores, jobs, events, properties, tables) into a spreadsheet, politely, and save the way to do it so any later session or agent reuses it. It repairs itself when a site changes, and compares stores on pricing, sales, new products, fabrics and colors.",
   "author": {
     "name": "nuvel",
     "url": "https://github.com/Folken2/nuvel"
   },
-  "homepage": "https://github.com/Folken2/nuvel-plugins/tree/main/plugins/ecommerce-research",
+  "homepage": "https://github.com/Folken2/nuvel-plugins/tree/main/plugins/site-library",
   "repository": "https://github.com/Folken2/nuvel-plugins",
   "license": "MIT",
   "keywords": [
@@ -21,9 +21,9 @@
   ],
   "skills": "./skills/",
   "interface": {
-    "displayName": "Ecommerce Research",
+    "displayName": "Site Library",
     "shortDescription": "Reads any website into a table, once and for all",
-    "longDescription": "Ecommerce Research reads online stores and other sites that list things, within the rules each one publishes. It drafts a parser by itself, tests it on 20 records, and crawls the rest once you approve the sample. A solved site is saved with known-good records, so any later session or agent on the computer reuses it, and it repairs itself after a redesign. It also compares stores on pricing, sales, new products, fabrics and colors, with photos and links.",
+    "longDescription": "Site Library reads online stores and other sites that list things, within the rules each one publishes. It drafts a parser by itself, tests it on 20 records, and crawls the rest once you approve the sample. A solved site is saved with known-good records, so any later session or agent on the computer reuses it, and it repairs itself after a redesign. It also compares stores on pricing, sales, new products, fabrics and colors, with photos and links.",
     "developerName": "nuvel",
     "category": "Productivity",
     "capabilities": [

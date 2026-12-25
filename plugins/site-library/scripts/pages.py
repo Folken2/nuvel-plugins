@@ -46,7 +46,7 @@ WORDS = {
     "track": "stream theme topic strand",
     "title": "name headline product_name job_title heading titulo título titre titolo nombre",
     "category": "categoría categoria catégorie kategorie product_type producttype type department section taxonomy departamento categories kategoria kategori κατηγορία категория категорія danh_mục kategorija kategória カテゴリ 분류 分类",
-    "composition": "material materials fabric fabrics composición composicion composition matière matiere matières materiale materiali tejido tejidos tissu zusammensetzung materiaal materiais skład materiał svršek obermaterial tyg tecido composição samenstelling stof kvalitet materiał_główny složení materiál kumaş malzeme koostumus sammensætning 素材 材質 소재 anyag kumaş υλικό σύνθεση ύφασμα материал состав ткань матеріал склад материя material_principal chất_liệu bahan gewebe materijal sastav materiales matériaux materialien materiaali materjal bahan gornji_deo extérieur",
+    "composition": "material materials fabric fabrics composición composicion composition matière matiere matières materiale materiali tejido tejidos tissu zusammensetzung materiaal materiais skład materiał svršek obermaterial tyg tecido composição samenstelling stof kvalitet materiał_główny složení materiál kumaş malzeme koostumus sammensætning 素材 材質 소재 anyag kumaş υλικό σύνθεση ύφασμα материал состав ткань матеріал склад материя material_principal chất_liệu bahan gewebe materijal sastav materiales matériaux materialien materiaali materjal bahan gornji_deo extérieur efni efnisinnihald áklæði",
     "style_ref": "model modelo modèle modell modello model_code modelcode style style_code sku ref reference référence reference_number réf artikelnummer article_number art_nr item_code product_code mpn código codigo codice indeks artikelnr artnr art_nr varenummer produktkode tuotenumero referência referencia codice_articolo varenummer varenr ürün_kodu referentienummer kod_produktu symbol 品番 型番 商品番号 商品コード 상품코드 모델명 품번 kód_zboží kód_produktu kód stok_kodu cikkszám cod_produs cod κωδικός κωδικός_προϊόντος μοντέλο артикул код код_товара модель код_товару mã_sản_phẩm kode_produk šifra kataložka",
     "colors": "color colour colours coloris couleur couleurs farbe farben farge farger farver colore colori finish finishes kleur cor kolor kolory färg färger cor cores farve kleuren barva renk väri カラー 色 颜色 색상 szín színek culoare culori χρώμα χρώματα цвет цвета колір кольори цвят màu màu_sắc warna boja boje barva farba värit culori warna boja",
     "sizes": "size volume volumes capacity capacities talla tallas taille tailles taglia taglie größe grösse maat tamanho rozmiar rozmiary storlek storlekar tamanhos größen groesse groessen größe_eu størrelse maten velikost beden koko サイズ 尺码 사이즈 용량 méret méretek mărime marime mărimi mida talla μέγεθος μεγέθη размер размеры розмір розміри kích_thước kích_cỡ ukuran veličina veľkosť velikost tamaño tamaños medida medidas koot misura misure ebat ebatlar mitat mõõdud ukuran veličina veličinu",
@@ -248,7 +248,7 @@ class Page(metaclass=Frozen):
                                 out.add(id(c))
                     if any(isinstance(c, Node) and id(c) in out for c in after):
                         out.add(id(n))
-                if n.tag in ("nav", "header", "footer", "aside", "form") and not n.one("h1") and not (n.tag == "form" and n.one("select, button")) or RELATED.search(name) and not n.one("h1") and not (re.search(r"carousel|featured", name, re.I) and n.one("img") and not n.one("a[href]")):  # the record's own pictures may slide too
+                if n.tag in ("nav", "header", "footer", "aside", "form") and not n.one("h1") and not (n.tag == "form" and n.one("select, button, input[type=radio]")) or RELATED.search(name) and not n.one("h1") and not (re.search(r"carousel|featured", name, re.I) and n.one("img") and not n.one("a[href]")):  # the record's own pictures may slide too
                     out.add(id(n))
             own = urlsplit(self.url).path.rstrip("/")
             window, title = self.dom.one("title"), None
@@ -765,6 +765,9 @@ class Page(metaclass=Frozen):
                     where.append(n)
                     up = [n, *[a for a in n.ancestors][:3]]
                     struck = any(a.tag in ("del", "s", "strike") or OLD_PRICE.search(re.sub(r"[_-]|(?<=[a-z])(?=[A-Z])", " ", f"{a.get('class') or ''} {a.get('data-price-type') or ''}")) or "line-through" in (a.get("style") or "") for a in up[:3]) or any(a.tag in ("del", "s", "strike") for a in [*n.ancestors][:6]) or bool(OLD_LABEL.match(_label_before(n)))
+                    if re.search(r"\bstandard|\blist\b", own_ := f"{n.get('class') or ''} {n.parent.get('class') if n.parent and n.parent.tag == 'span' else ''}".replace("-", " ")) and re.search(r"pri[cx]", own_):  # price-standard beside price-final
+                        box = next((a for a in list(n.ancestors)[:4] if a.one("[class*=final], [class*=sale-price], [class*=special]")), None)
+                        struck = struck or any(money(x.text) and x is not n and n not in x.walk() for x in (box.select("[class*=final], [class*=sale-price], [class*=special]") if box else []))
                     named = any(re.search(r"pri[cx]|prec|prei|prez|preço|amount", f"{a.get('class') or ''} {a.get('itemprop') or ''} {a.get('id') or ''}", re.I) for a in up)
                     said, last = own if money(own) else whole, 0
                     for (v, c), m in zip(found, MONEY.finditer(said)):  # "Was £90.00", "De: R$ 90,00"
@@ -818,6 +821,12 @@ class Page(metaclass=Frozen):
                 spots = self._memo["price_spots"]
                 if h1 and id(h1) in order and len(spots) == len(shown):
                     live = [x for x, n in zip(shown, spots) if not x[2] and order.get(id(n), 0) > order[id(h1)]] or live
+            h1_, spots_ = self.dom.one("h1"), self._memo["price_spots"]
+            if h1_ and live and len(spots_) == len(shown) and not any(x[2] for x in shown):  # only "Free delivery from 500.000" above the title: no price
+                order_ = {id(n): i for i, n in enumerate(self.nodes())}
+                in_banner = lambda x, n: not x[3] and order_.get(id(n), 10**9) < order_.get(id(h1_), -1) and len(re.findall(r"[^\W\d_]{2,}", MONEY.sub("", n.text))) >= 3
+                if all(in_banner(x, n) for x, n in zip(shown, spots_)):
+                    live = []
             now = before = currency = None
             offers = self.schema.get("offers") if self.schema else None
             for o in offers if isinstance(offers, list) else [offers]:

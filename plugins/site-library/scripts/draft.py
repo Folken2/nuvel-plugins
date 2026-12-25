@@ -366,7 +366,7 @@ def one_step_away(fetch, page, url, best, names):
             queue += deeper[:3]
     if best[1] and best[1].count("/") > 1:  # /pillows/a, /blankets/b: each list has records under its own name
         mine = best[1].split("/")
-        twins = [(u, rx.split("/")) for u, rx in others if rx != best[1] and rx.count("/") == best[1].count("/") and path_of(u).strip("/") == "/".join(rx.split("/")[1:]).split("/[^")[0].strip("/")]
+        twins = [(u, rx.split("/")) for u, rx in others if rx != best[1] and rx.count("/") == best[1].count("/") and path_of(u).strip("/") == re.sub(r"\\(.)", r"\1", rx.split("/[^")[0]).strip("/")]
         spots = {i for u, rx in twins for i, (x, y) in enumerate(zip(rx, mine)) if x != y and "[" not in x + y}
         twins = [(u, rx) for u, rx in twins if len(spots) == 1 and all(x == y or i in spots for i, (x, y) in enumerate(zip(rx, mine)))]
         if len(spots) == 1 and twins:

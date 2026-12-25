@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 E = html.escape
-AGENT = "EcommerceResearch"
+AGENT = "SiteLibrary"
 
 
 @dataclass
@@ -510,7 +510,8 @@ def build(split: str | None = None) -> list[Store]:
         import opened_6
         import opened_7
         import opened_8
-        builders += [*BUILDERS, *opened_1.BUILDERS, *opened_2.BUILDERS, *opened_3.BUILDERS, *opened_4.BUILDERS, *opened_5.BUILDERS, *opened_6.BUILDERS, *opened_7.BUILDERS, *opened_8.BUILDERS]
+        import opened_9
+        builders += [*BUILDERS, *opened_1.BUILDERS, *opened_2.BUILDERS, *opened_3.BUILDERS, *opened_4.BUILDERS, *opened_5.BUILDERS, *opened_6.BUILDERS, *opened_7.BUILDERS, *opened_8.BUILDERS, *opened_9.BUILDERS]
     if split != "dev":
         import holdout  # its sites use the helpers above
         builders += holdout.BUILDERS

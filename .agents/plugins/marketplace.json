@@ -17,10 +17,10 @@
       "category": "Productivity"
     },
     {
-      "name": "ecommerce-research",
+      "name": "site-library",
       "source": {
         "source": "local",
-        "path": "./plugins/ecommerce-research"
+        "path": "./plugins/site-library"
       },
       "policy": {
         "installation": "AVAILABLE",

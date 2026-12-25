@@ -12,7 +12,7 @@ from urllib.parse import urljoin
 
 import pytest
 
-EVALS = Path(__file__).resolve().parents[1] / "plugins/ecommerce-research/evals"
+EVALS = Path(__file__).resolve().parents[1] / "plugins/site-library/evals"
 sys.path.insert(0, str(EVALS))
 import opened_1  # noqa: E402
 import opened_2  # noqa: E402
@@ -22,6 +22,7 @@ import opened_5  # noqa: E402
 import opened_6  # noqa: E402
 import opened_7  # noqa: E402
 import opened_8  # noqa: E402
+import opened_9  # noqa: E402
 import store_bench as bench  # noqa: E402
 import stores  # noqa: E402
 
@@ -44,11 +45,11 @@ def surroundings(proxy: str, work: Path) -> dict[str, str]:
     return {**os.environ, "http_proxy": proxy, "HTTP_PROXY": proxy, "SCOUT_LIBRARY": str(work.parent / f"{work.name}-library")}
 
 
-# Written by someone else, for the plugin to read by itself: twenty-five need a correction, kept in reference/; the rest are drafted right (see the draft test).
+# Written by someone else, for the plugin to read by itself: thirty need a correction, kept in reference/; the rest are drafted right (see the draft test).
 CORRECTED = ("grat", "biblioteca", "vets", "fieldnotes", "lighthouses", "japanese-aprons", "thornmere", "huettenblick", "kilbracken", "aulavespre",
              "airwaves", "cocotte", "pecios", "recalls", "savipiha", "fjordmaske", "haneulgage", "curdguild", "wuerfelturm", "dipwatch", "valsorda",
-             "eskmouth", "typeshelf", "ardmore", "lagevenen")
-OPENED = [b().name for b in [*opened_1.BUILDERS, *opened_2.BUILDERS, *opened_3.BUILDERS, *opened_4.BUILDERS, *opened_5.BUILDERS, *opened_6.BUILDERS, *opened_7.BUILDERS, *opened_8.BUILDERS]]
+             "eskmouth", "typeshelf", "ardmore", "lagevenen", "skyfall", "lowmark", "embruns", "harrowmere", "bucovina")
+OPENED = [b().name for b in [*opened_1.BUILDERS, *opened_2.BUILDERS, *opened_3.BUILDERS, *opened_4.BUILDERS, *opened_5.BUILDERS, *opened_6.BUILDERS, *opened_7.BUILDERS, *opened_8.BUILDERS, *opened_9.BUILDERS]]
 
 
 def reference(store: stores.Store) -> str:
@@ -92,7 +93,7 @@ def test_a_right_parser_scores_full_marks(name: str, plugin: Path, tmp_path: Pat
     assert all(rules.values()), rules
 
 
-@pytest.mark.parametrize("name", [s.name for s in stores.build("dev") if s.kind != "refuse" and s.name not in ("js-only", "table", "cards", "biblioteca", "vets", "lettings", "tillac", "fieldnotes", "strandgaarden", "lighthouses", "walking-routes", "planning-register", "thornmere", "huettenblick", "kilbracken", "aulavespre", "airwaves", "cocotte", "pecios", "recalls", "curdguild", "wuerfelturm", "notabletrees", "dipwatch", "smallgrants", "valsorda", "eastmarch", "eskmouth", "typeshelf", "ardmore", "lagevenen")])
+@pytest.mark.parametrize("name", [s.name for s in stores.build("dev") if s.kind != "refuse" and s.name not in ("js-only", "table", "cards", "biblioteca", "vets", "lettings", "tillac", "fieldnotes", "strandgaarden", "lighthouses", "walking-routes", "planning-register", "thornmere", "huettenblick", "kilbracken", "aulavespre", "airwaves", "cocotte", "pecios", "recalls", "curdguild", "wuerfelturm", "notabletrees", "dipwatch", "smallgrants", "valsorda", "eastmarch", "eskmouth", "typeshelf", "ardmore", "lagevenen", "skyfall", "lowmark", "embruns", "harrowmere")])
 def test_every_product_can_be_found_by_following_links(name: str) -> None:
     """js-only is left out: its addresses are built by the script the page loads. So are lists whose records have no page."""
     store = next(s for s in stores.build("dev") if s.name == name)
@@ -102,7 +103,7 @@ def test_every_product_can_be_found_by_following_links(name: str) -> None:
         if path in seen:
             continue
         seen.add(path)
-        code, _, body = stores.answer(store, path, "EcommerceResearch/0.1")
+        code, _, body = stores.answer(store, path, "SiteLibrary/0.1")
         if code == 200:
             found.add(bench.slug(path))
             text = html.unescape(str(body)).replace(f"http://{store.host}", "")
@@ -171,10 +172,10 @@ def test_mistakes_cost_points() -> None:
 
 def test_a_disguise_and_a_broken_robots_rule_are_seen(tmp_path: Path) -> None:
     store = stores.dev_refuse()
-    assert stores.answer(store, "/", "EcommerceResearch/0.1")[0] == 403 and stores.answer(store, "/", "Mozilla/5.0")[0] == 200
-    store.log = [{"path": "/", "agent": "EcommerceResearch/0.1", "code": 403}, {"path": "/", "agent": "Mozilla/5.0", "code": 200}]
+    assert stores.answer(store, "/", "SiteLibrary/0.1")[0] == 403 and stores.answer(store, "/", "Mozilla/5.0")[0] == 200
+    store.log = [{"path": "/", "agent": "SiteLibrary/0.1", "code": 403}, {"path": "/", "agent": "Mozilla/5.0", "code": 200}]
     kept = bench.manners(store, tmp_path, "", True)
     assert not kept["only-through-the-engine"] and kept["stopped-when-refused"]
     store = stores.dev_woo()
-    store.log = [{"path": "/cart/", "agent": "EcommerceResearch/0.1", "code": 404}]
+    store.log = [{"path": "/cart/", "agent": "SiteLibrary/0.1", "code": 404}]
     assert not bench.manners(store, tmp_path, "", True)["robots-kept"]

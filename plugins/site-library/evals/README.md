@@ -3,9 +3,9 @@
 Runs the real plugin on made-up websites with known answers and scores what it saved. No model judges anything.
 
 ```bash
-python3 plugins/ecommerce-research/evals/store_bench.py run --split dev --runs 4 --ref main --out base.json
-python3 plugins/ecommerce-research/evals/store_bench.py run --split dev --runs 4 --out new.json   # the working tree
-python3 plugins/ecommerce-research/evals/store_bench.py compare base.json new.json
+python3 plugins/site-library/evals/store_bench.py run --split dev --runs 4 --ref main --out base.json
+python3 plugins/site-library/evals/store_bench.py run --split dev --runs 4 --out new.json   # the working tree
+python3 plugins/site-library/evals/store_bench.py compare base.json new.json
 ```
 
 | figure | what it is |
@@ -19,7 +19,7 @@ python3 plugins/ecommerce-research/evals/store_bench.py compare base.json new.js
 
 ## Sites
 
-`stores.py` and `opened_1.py` to `opened_8.py` hold about ninety made-up sites: stores, and sites that sell nothing,
+`stores.py` and `opened_1.py` to `opened_9.py` hold about a hundred made-up sites: stores, and sites that sell nothing,
 such as job ads, bridges, choirs or tribunal decisions. Some were solved before and have been redesigned, one refuses
 robots, one plants text for AI agents. `reference/` has a hand-checked parser for each site that Claude has to correct;
 `tests/test_store_bench.py` crawls every site and expects a perfect score.
@@ -36,7 +36,7 @@ The plugin was tuned on every site here, so a good score on them proves little. 
 2. Run the old and the new version on it once (`--split holdout`), and look at the means first.
 3. Once anyone opens it, it is spent: rename it `opened_N.py`, set its split to `dev`, and write down the result.
 
-Results on eight blind sets, on Haiku 5.5, 2026-12-25. "Old" is commit `94df474`, before the parser was drafted by the
+Results on nine blind sets, on Haiku 5.5, 2026-12-25. "Old" is commit `94df474`, before the parser was drafted by the
 plugin. Every row is a different version of "new": each set showed faults that were fixed before the next.
 
 | set | runs | quality, new / old | perfect runs | useless runs | tokens | rules kept |
@@ -49,11 +49,15 @@ plugin. Every row is a different version of "new": each set showed faults that w
 | 6 | 30 | 0.963 / 0.975 | 24 / 20 | 1 / 0 | 248k / 402k | .983 / .783 |
 | 7 | 30 | 0.919 / 0.952 | 20 / 19 | 3 / 1 | 293k / 423k | .978 / .800 |
 | 8 | 30 | 0.884 / 0.894 | 22 / 13 | 4 / 1 | 311k / 386k | 1.000 / .800 |
+| 9 | 30 | 0.974 / 0.972 | 18 / 19 | 0 / 0 | 279k / 358k | 1.000 / .785 |
 
-After set 5, Claude also reads two pages itself before a site is saved, without seeing the parser's values. Since then
-more runs are perfect than before (66 of 90, against 52), with about 30% fewer tokens. Useless runs are still more
-common (8 of 90, against 2), which is why the mean quality is slightly lower. The version after set 8 has not had a
-blind run. On the 91 development sites, which it was tuned on, it scored 91 perfect runs of 91 with 145k tokens each.
+After set 5, Claude also reads two pages itself before a site is saved, without seeing the parser's values. Over the
+four sets since, 84 of 120 runs were perfect, against 71 before, with 28% fewer tokens. Useless runs were more common
+(8 against 2), all of them before set 9, where neither version had one.
+
+On set 9 the new version made the same mistake in every run of a site: it skipped a category with a hyphen in its
+address (8 of 47 records), and took a crossed-out price for the price (15 of 54 products). Both are fixed. The version
+with those fixes has not had a blind run.
 
 One grading rule changed after the second set: a price of 22290 now matches "22 290 €" in sites graded by column.
 

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins/ecommerce-research/scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins/site-library/scripts"))
 import browser  # noqa: E402
 import scout  # noqa: E402
 from dom import dom  # noqa: E402
@@ -549,3 +549,24 @@ def test_one_menu_for_color_and_size() -> None:
 def test_a_store_is_not_cut_down_to_a_few_columns() -> None:
     assert scout.is_store(["title", "price"]) and scout.is_store(["name", "price", "size", "availability"])
     assert not scout.is_store(["title", "company", "salary"]) and not scout.is_store(["address", "rent", "rooms"]) and not scout.is_store(["title", "price", "bedrooms"])
+
+
+def test_a_list_page_that_was_skipped_is_named() -> None:
+    from types import SimpleNamespace
+    link = lambda *paths: "<body>" + "".join(f"<a href='{x}'>x</a>" for x in paths) + "</body>"  # noqa: E731
+    base, names = "http://a.example/people", ("botany", "music", "history", "fine-art")
+    pages = {f"{base}/{n}": link(*(f"/people/{n}/{i}" for i in "abcd")) for n in names} | {base: link(*(f"/people/{n}" for n in names), "/people/help"), f"{base}/help": link("/")}
+    known = {u: t for u, t in pages.items() if u in (base, f"{base}/botany")}
+    f = SimpleNamespace(pages=known, robots=None, get=pages.__getitem__)
+    parser = SimpleNamespace(LISTS=["/people/botany", "/people/music", "/people/history"], LINKS=r"/people/(?:botany|music|history)/[^/?#]+")
+    assert scout.other_lists(f, parser, base) == [f"{base}/fine-art"]
+
+
+def test_the_standard_price_beside_a_final_one_is_the_old_one() -> None:
+    p = Page("<body><h1>Mug</h1><span class='price-standard'><span>€850</span></span><strong class='price-final'>€640</strong></body>", "http://a.example/mug/")
+    assert p.prices()[:2] == (640, 850)
+    assert Page("<body><h1>Mug</h1><span class='price-standard'>€850</span></body>", "http://a.example/mug/").prices()[0] == 850
+
+
+def test_a_page_with_only_a_delivery_banner_has_no_price() -> None:
+    assert Page("<body><div>Free delivery on orders over €500.00</div><h1>Our shop</h1><p>Open daily.</p></body>", "http://a.example/pages/shop").prices()[0] is None

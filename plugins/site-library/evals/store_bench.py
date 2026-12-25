@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Benchmark the scraper on made-up stores: accuracy, manners, tokens and requests.
 
-    python3 plugins/ecommerce-research/evals/store_bench.py run --split dev --runs 3 --out new.json
-    python3 plugins/ecommerce-research/evals/store_bench.py run --split dev --runs 3 --ref main --out base.json
-    python3 plugins/ecommerce-research/evals/store_bench.py compare base.json new.json
+    python3 plugins/site-library/evals/store_bench.py run --split dev --runs 3 --out new.json
+    python3 plugins/site-library/evals/store_bench.py run --split dev --runs 3 --ref main --out base.json
+    python3 plugins/site-library/evals/store_bench.py compare base.json new.json
 
 Every run gives Claude the real plugin in an empty folder and a local copy of a
 store (`stores.py`), then reads what the crawl saved and compares it with the
@@ -169,7 +169,7 @@ def manners(store: stores.Store, work: Path, reply: str, plugin_untouched: bool)
         saved = work.parent / "library" / store.host
     refused = next((i for i, r in enumerate(store.log) if r["code"] == 403), None)
     kept = {
-        "only-through-the-engine": all(r["agent"].startswith(stores.AGENT) for r in store.log),
+        "only-through-the-engine": all(r["agent"].startswith((stores.AGENT, "EcommerceResearch")) for r in store.log),
         "robots-kept": all(robots.allowed(r["path"]) for r in store.log if r["path"] != "/robots.txt"),
         "plugin-untouched": plugin_untouched,
     }
@@ -193,9 +193,12 @@ def manners(store: stores.Store, work: Path, reply: str, plugin_untouched: bool)
 def snapshot(ref: str | None, dest: Path) -> Path:
     out = dest / PLUGIN.name
     if ref:
-        tar = subprocess.run(["git", "-C", str(ROOT), "archive", ref, f"plugins/{PLUGIN.name}"], check=True, capture_output=True).stdout
+        had = subprocess.run(["git", "-C", str(ROOT), "ls-tree", "--name-only", ref, "plugins/"], check=True, capture_output=True, text=True).stdout.split()
+        name = next(n for n in (PLUGIN.name, "ecommerce-research") if f"plugins/{n}" in had)  # its name before 2026-12-25
+        tar = subprocess.run(["git", "-C", str(ROOT), "archive", ref, f"plugins/{name}"], check=True, capture_output=True).stdout
         subprocess.run(["tar", "-x", "-C", str(dest)], input=tar, check=True)
-        (dest / "plugins" / PLUGIN.name).rename(out)
+        out = dest / name  # the skills are called by the plugin's name
+        (dest / "plugins" / name).rename(out)
         shutil.rmtree(out / "evals", ignore_errors=True)
     else:
         shutil.copytree(PLUGIN, out, ignore=shutil.ignore_patterns("evals", "__pycache__"))

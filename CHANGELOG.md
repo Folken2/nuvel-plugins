@@ -2,7 +2,7 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
-## ecommerce-research 0.3.0 - 2026-12-25
+## site-library 0.3.0 - 2026-12-25
 
 ### Added
 
@@ -22,6 +22,8 @@ All notable changes to the plugins in this repo. Versions are per plugin.
 
 ### Changed
 
+- The plugin is now called `site-library`; it was `ecommerce-research`. The name it
+  gives websites is now `SiteLibrary`, also in `robots.txt`.
 - The skill `scrape-store` is now `scrape-site`. Stores saved before still work.
 - The test is stricter: it shows page text nobody read, compares the number of
   records with what the site says, and fails when list pages were left unopened

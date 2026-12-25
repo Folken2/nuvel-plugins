@@ -18,14 +18,14 @@
       "homepage": "https://github.com/Folken2/nuvel-plugins/tree/main/plugins/chief-of-staff"
     },
     {
-      "name": "ecommerce-research",
+      "name": "site-library",
       "description": "Read any website that lists things (stores, jobs, events, properties, tables) into a spreadsheet, politely, and save the way to do it so any later session or agent reuses it. It repairs itself when a site changes, and compares stores on pricing, sales, new products, fabrics and colors.",
       "author": {
         "name": "nuvel"
       },
-      "source": "./plugins/ecommerce-research",
+      "source": "./plugins/site-library",
       "category": "productivity",
-      "homepage": "https://github.com/Folken2/nuvel-plugins/tree/main/plugins/ecommerce-research"
+      "homepage": "https://github.com/Folken2/nuvel-plugins/tree/main/plugins/site-library"
     }
   ]
 }

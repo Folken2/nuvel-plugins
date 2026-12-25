@@ -1,4 +1,4 @@
-# Ecommerce Research
+# Site Library
 
 Reads websites into tables, politely, and keeps every solution so nobody solves the same site twice. It also compares online stores.
 
@@ -23,4 +23,4 @@ Sites that need JavaScript are read through the JSON they load, or in Chrome if 
 
 Needs Python 3.9 or newer and open internet access. The comparison page also needs Pillow, which Claude installs in a local `.venv`. Results stay in `scout-data/`.
 
-Install: `claude plugin marketplace add Folken2/nuvel-plugins`, then `claude plugin install ecommerce-research@nuvel`.
+Install: `claude plugin marketplace add Folken2/nuvel-plugins`, then `claude plugin install site-library@nuvel`.

@@ -1,12 +1,13 @@
 {
-  "name": "ecommerce-research",
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "site-library",
   "version": "0.3.0",
   "description": "Read any website that lists things (stores, jobs, events, properties, tables) into a spreadsheet, politely, and save the way to do it so any later session or agent reuses it. It repairs itself when a site changes, and compares stores on pricing, sales, new products, fabrics and colors.",
   "author": {
     "name": "nuvel",
     "url": "https://github.com/Folken2/nuvel"
   },
-  "homepage": "https://github.com/Folken2/nuvel-plugins/tree/main/plugins/ecommerce-research",
+  "homepage": "https://github.com/Folken2/nuvel-plugins/tree/main/plugins/site-library",
   "repository": "https://github.com/Folken2/nuvel-plugins",
   "license": "MIT",
   "keywords": [
@@ -18,6 +19,5 @@
     "pricing",
     "fashion",
     "nuvel"
-  ],
-  "skills": "./skills/"
+  ]
 }

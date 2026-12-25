@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ecommerce Research: robots-aware crawler with reusable site solutions. Standard library only, Python 3.9+."""
+"""Site Library: robots-aware crawler with reusable site solutions. Standard library only, Python 3.9+."""
 from __future__ import annotations
 
 import argparse, csv, glob, gzip, hashlib, html, io, json, os, re, shutil, sqlite3, statistics, sys, time
@@ -12,8 +12,8 @@ from urllib.parse import urljoin, urlsplit
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-AGENT = "EcommerceResearch"
-USER_AGENT = f"{AGENT}/0.1 (agent-initiated; read-only catalog research)"
+AGENT = "SiteLibrary"
+USER_AGENT = f"{AGENT}/0.1 (agent-initiated; read-only)"
 MIN_DELAY = 1.0
 MAX_WAIT = 120
 MAX_BYTES = 15_000_000
@@ -558,8 +558,28 @@ def other_lists(f, parser, url):
     from general import path_of
     from pages import Page
     rows, read = getattr(parser, "ROWS", None), {u.rstrip("/") for u in getattr(parser, "read_lists", [])}
-    if not rows or url not in f.pages or getattr(parser, "RENDER", False):
+    if url not in f.pages or getattr(parser, "RENDER", False):
         return []
+    if not rows:  # /people/botany and /people/music were read, and the same page links to /people/fine-art
+        lists = [path_of(u).split("?")[0].strip("/") for u in getattr(parser, "LISTS", None) or [] if "?" not in u]
+        ups = {u.rpartition("/")[0] for u in lists}
+        links = getattr(parser, "LINKS", None)
+        if len(lists) < 3 or len(ups) != 1 or not links or not ("/" in lists[0] and urlsplit(url).path.strip("/") == lists[0].rpartition("/")[0]):
+            return []
+        left = [u for u in dict.fromkeys(urljoin(url, n.get("href")).split("#")[0].split("?")[0].rstrip("/") for n in Page(f.pages[url], url).dom.select("a[href]"))
+                if urlsplit(u).netloc == urlsplit(url).netloc and urlsplit(u).path.strip("/").rpartition("/")[0] in ups and urlsplit(u).path.strip("/") not in lists and u not in read
+                and not re.fullmatch(links, path_of(u)) and (not f.robots or f.robots.allowed(u))]
+        out = []
+        for u in left[:8]:  # it is a list when it links to three pages below itself, as the ones that were read do
+            try:
+                below = {x for x in (urljoin(u, n.get("href")).split("#")[0].split("?")[0] for n in Page(f.get(u), u).dom.select("a[href]")) if x.startswith(u + "/")}
+            except Blocked:
+                raise
+            except (HttpError, ScoutError):
+                continue
+            if len(below - set(f.pages)) >= 3:
+                out.append(u)
+        return out
     here, out, tried = Page(f.pages[url], url), [], 0
     names, build = {n.text for n in here.dom.select(rows)}, lambda n: {(x.tag, x.get("class") or "") for x in n.walk()}
     usual = Counter(p for n in here.dom.select(rows) for p in build(n))
@@ -697,7 +717,7 @@ def run_test(f, a, workdir, total=None):
     if not partial and not sure:
         others = other_lists(f, parser, a.url)
         if others:
-            failures.append(f"{len(others)} other pages hold rows of the same kind that were not read: {', '.join(urlsplit(u).path + ('?' + urlsplit(u).query if urlsplit(u).query else '') for u in others)}. Put them in LISTS. Only if the user asked for this page alone: `--sure \"only this page\"`")
+            failures.append(f"{len(others)} other pages hold rows of the same kind that were not read: {', '.join(urlsplit(u).path + ('?' + urlsplit(u).query if urlsplit(u).query else '') for u in others)}. Put them in LISTS, and see that LINKS matches their records too. Only if the user asked for this page alone: `--sure \"only this page\"`")
     if not total and not partial:
         counts = [(n, l) for u in getattr(parser, "read_lists", [a.url])[:40] if u in f.pages for n, l in stated(Page(f.pages[u], u), getattr(parser, "ROWS", None))] if not getattr(parser, "TABLE", None) else []
         if not any(abs(n - len(items)) <= .02 * n for n, _ in counts):
