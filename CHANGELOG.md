@@ -2,6 +2,28 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## ecommerce-research 0.3.0 - 2026-12-25
+
+### Added
+
+- **Read any site that lists things**, not only stores: job ads, events,
+  properties, directories, tables. Name the columns you want.
+- **Solve a site once, reuse it everywhere.** Solved sites go to a library on
+  your computer, `~/.agents/site-library`, that every later session, folder and
+  agent with this plugin reads. Share it by copying or versioning the folder.
+- **It drafts the parser by itself** from the page's structure and labels, in
+  many languages. Claude corrects only what the test shows wrong.
+- **It repairs itself.** When a site changes, a new parser is written and kept
+  only if every known record still reads the same.
+- Sites that build their pages with JavaScript, through the JSON they load, or
+  in Chrome if it is installed (macOS and Linux).
+
+### Changed
+
+- The skill `scrape-store` is now `scrape-site`. Stores saved before still work.
+- The test is stricter: it shows page text nobody read, compares the number of
+  records with what the site says, and fails when list pages were left unopened.
+
 ## chief-of-staff 0.17.0 - 2026-12-24
 
 ### Changed

@@ -19,7 +19,7 @@ class Parser(PageParser):
 |---|---|
 | `FIELDS = {"company": .8}` | Columns of a site that isn't a store, and the share of records that must have each. Lower it for a column that is often empty |
 | `LINKS`, `SITEMAPS`, `LISTS` | Which addresses are records; the sitemaps, or more list pages, that name them. Following pages are found by themselves |
-| `ROWS = "div.card"`, `TABLE = ["Club", "City"]`, `ITEMS = True` | The list itself has everything: repeated blocks, the table with these headings, or JSON in a script. No request per record |
+| `ROWS = "div.card"`, `TABLE = ["Club", "City"]`, `ITEMS = True` | The list itself has everything: repeated blocks, the table with these headings, or JSON in a script. `ROWS = "h3"` is each such heading with what follows it. No request per record |
 | `DATA = "/api/items?page={page}"`, `RECORD = "/api/items/{slug}"`, `ADDRESS = "/p/{slug}"` | The site's JSON: the list (`{page}` or `{offset}`), one record if the list lacks fields, and the address people see. `draft URL --data ADDRESS` sets these |
 | `CENTS = True` | Prices in the site's JSON are in cents |
 | `RENDER = True` | Run the page's JavaScript in Chrome first. Slow: prefer `DATA` |
