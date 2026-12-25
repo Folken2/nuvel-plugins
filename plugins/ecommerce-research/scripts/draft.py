@@ -446,10 +446,13 @@ def draft(fetch, robots, url, fields, data=None, rendered=False):
         if not found and here[0] < .99 and "SITEMAPS" not in settings and (best[0] < .5 or (home or len(best[2]) < 10) and not next_page(page, {url}, best[1])):
             best, lists = one_step_away(fetch, page, url, best, names)
             settings["LISTS"] = lists
-        if not found and info["total"] and best[0] >= .1 and "SITEMAPS" not in settings and here[0] < .99 and len(best[2]) < .9 * info["total"] and not next_page(page, {url}, best[1]) and not settings.get("LISTS"):
+        from scout import stated
+        says = max([info["total"] or 0, *(n for n, _ in stated(page) if not 1900 <= n <= 2100)])
+        if not found and says and best[0] >= .1 and "SITEMAPS" not in settings and here[0] < .99 and len(best[2]) < .9 * says and not next_page(page, {url}, best[1]) and not settings.get("LISTS"):
             maps = read_sitemaps(fetch, robots, url)  # the list shows only its first records: the sitemap may name them all
             named = [(s, sum(bool(re.fullmatch(best[1], path_of(u))) for u in urls)) for s, urls in maps]
-            if .9 * info["total"] <= sum(n for _, n in named) <= 1.1 * info["total"]:
+            if .9 * says <= sum(n for _, n in named) <= 1.1 * says:
+                settings["START"] = path_of(url)
                 settings["SITEMAPS"] = [path_of(s) for s, n in named if n]
         if found:
             data = True

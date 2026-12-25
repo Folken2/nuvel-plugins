@@ -113,6 +113,7 @@ class PageParser(metaclass=Frozen):
     FIELDS = {}      # {"company": .8}: the columns of a site that isn't a store, and the share of records that must have each
     LINKS = None     # regular expression: path of a record's page
     SITEMAPS = []    # sitemap addresses that list them; used when the crawl starts at the home page
+    START = None     # a deeper list page, such as "/fr/shop", that shows only its first records: there the sitemaps stand for it too
     LISTS = []       # further list pages to read besides the start address
     ROWS = None      # selector of one record on a list page, for records read without opening a page each
     ITEMS = False    # or: True when a list page carries its records as JSON in a script
@@ -139,7 +140,7 @@ class PageParser(metaclass=Frozen):
     def discover(self, url):
         if self.DATA:
             return self._from_data(url)
-        if self.SITEMAPS and urlsplit(url).path.count("/") < 2 and not urlsplit(url).query:
+        if self.SITEMAPS and (urlsplit(url).path.count("/") < 2 and not urlsplit(url).query or path_of(url) == self.START):
             return self._from_sitemaps(url)
         out, seen, lists, read_pages, self.used = {}, set(), set(), 0, {}
         self.offered, self.unopened, self.read_lists = set(), [], []

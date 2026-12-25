@@ -1,6 +1,5 @@
-"""Ten sites nobody tuned the scraper on: five stores, four sites that sell nothing, one redesign.
-
-Written without looking at the scraper, its rules or its tests. Open it only to score a finished version.
+"""Made-up websites written by someone who had not seen the scraper: blind set 6, opened on 2026-12-25 and used for
+tuning since. Same format as `stores.py`.
 """
 
 from __future__ import annotations
@@ -97,7 +96,7 @@ def f1() -> Store:
     for url, name in service.items():
         pages[url] = frame(name, f"<h1>{name}</h1><p>Skriv til os på hverdage mellem 9 og 15.</p>")
     pages["/"] = frame("Dansk strik", f'<div class="forsidebanner"><h2>Vinterudsalg</h2><p>Spar 25% på udvalgte varer</p></div><h2>Populært lige nu</h2>{"".join(map(tile, items[4:8]))}')
-    return Store("bregnholm", host, "/", "holdout", items, pages, robots="User-agent: *\nDisallow: /kurv\nDisallow: /kasse\n")
+    return Store("bregnholm", host, "/", "dev", items, pages, robots="User-agent: *\nDisallow: /kurv\nDisallow: /kasse\n")
 
 
 def f2() -> Store:
@@ -155,7 +154,7 @@ def f2() -> Store:
     for url in ("/our-weavers", "/shipping-policy", "/contact"):
         pages[url] = frame(menu[url], f"<h1>{menu[url]}</h1><p>Handloom, made to order by families we know.</p>", "cms-page-view")
     pages["/"] = frame("Indigo Verandah", '<div class="banner"><h2>The wedding edit</h2><a href="/new-in.html">Shop now</a></div>', "cms-index-index")
-    return Store("verandah", host, "/new-in.html", "holdout", items, pages, robots="User-agent: *\nDisallow: /checkout/\nDisallow: /customer/\nDisallow: /catalogsearch/\n")
+    return Store("verandah", host, "/new-in.html", "dev", items, pages, robots="User-agent: *\nDisallow: /checkout/\nDisallow: /customer/\nDisallow: /catalogsearch/\n")
 
 
 def f3() -> Store:
@@ -198,7 +197,7 @@ def f3() -> Store:
     for url in ("/ergastiri", "/apostoles", "/epikoinonia"):
         pages[url] = frame(menu[url], f"<h1>{menu[url]}</h1><p>Ανοιχτά Τρίτη με Σάββατο.</p>")
     pages["/"] = frame("Πηλός & Φως", '<div class="slideshow"><img src="/image/banner.jpg" alt="Καλοκαιρινή συλλογή"></div><p><a href="/keramika">Δείτε τα κεραμικά</a></p>')
-    return Store("pilosfos", host, "/keramika", "holdout", items, pages)
+    return Store("pilosfos", host, "/keramika", "dev", items, pages)
 
 
 def f4() -> Store:
@@ -241,7 +240,7 @@ def f4() -> Store:
     pages["/sitemaps/pages.xml"] = sitemap([base + u for u in ["/fr", *menu]])
     for n, some in enumerate(parts(items, 30), 1):
         pages[f"/sitemaps/produits-{n}.xml"] = sitemap([f"{base}/fr/produits/{p['slug']}" for p in some])
-    return Store("portage", host, "/fr/boutique", "holdout", items, pages, robots=f"User-agent: *\nDisallow: /fr/panier\nSitemap: {base}/sitemap.xml\n")
+    return Store("portage", host, "/fr/boutique", "dev", items, pages, robots=f"User-agent: *\nDisallow: /fr/panier\nSitemap: {base}/sitemap.xml\n")
 
 
 def f5() -> Store:
@@ -286,7 +285,7 @@ def f5() -> Store:
     for url, text in list(menu.items())[1:]:
         pages[url] = frame(text, f'<h1 class="py-8 text-3xl">{text}</h1><p>Tejemos en Yucatán desde 1987.</p>', {})
     pages["/"] = frame("Hamacas Xibal", '<section class="py-24 text-center"><h1 class="text-5xl">La siesta perfecta</h1><a href="/catalogo">Ver catálogo</a></section>', {})
-    return Store("xibal", host, "/catalogo", "holdout", items, pages)
+    return Store("xibal", host, "/catalogo", "dev", items, pages)
 
 
 # --- sites that sell nothing ----------------------------------------------
@@ -319,7 +318,7 @@ def f6() -> Store:
         pages[files[n]] = frame("The cheese list", f"<h1>The cheese list</h1><p>52 cheeses from nine regions, as entered by our members.</p>{body}<p class='pages'>Pages: {nav}</p>")
     pages["/join.html"], pages["/judging.html"] = frame("Join", "<h1>Join the guild</h1><p>£24 a year.</p>"), frame("Judging", "<h1>Judging rules</h1><p>Rind, paste, aroma, taste.</p>")
     pages["/"] = frame("Home", '<h1>Welcome</h1><p>See <a href="/cheeses.html">the cheese list</a>.</p>')
-    return Store("curdguild", host, "/cheeses.html", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="cheese")
+    return Store("curdguild", host, "/cheeses.html", "dev", rows, pages, kind="records", columns=list(rows[0]), what="cheese")
 
 
 def f7() -> Store:
@@ -351,7 +350,7 @@ def f7() -> Store:
     for url, text in list(links.items())[1:]:
         pages[url] = frame(text, f"<h1>{text}</h1><p>Geöffnet mittwochs von 16 bis 19 Uhr.</p>", "page")
     pages["/"] = frame("Start", '<h1>43 Spiele zum Ausleihen</h1><a href="/spiele/">Alle Spiele</a>', "home")
-    return Store("wuerfelturm", host, "/spiele/", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="board game")
+    return Store("wuerfelturm", host, "/spiele/", "dev", rows, pages, kind="records", columns=list(rows[0]), what="board game")
 
 
 def f8() -> Store:
@@ -380,7 +379,7 @@ def f8() -> Store:
     pages["/measure.htm"] = frame("How we measure", "<H2>How we measure</H2><P>Girth is taken at 1.5 m above the ground.</P>", "")
     pages["/report.htm"] = frame("Report a tree", "<H2>Report a tree</H2><P>Write to the registrar with a photograph.</P>", "")
     pages["/index.htm"] = pages["/"] = frame("Register of Notable Trees", "<P>There are 46 trees on the register. Choose a county:</P><UL>" + "".join(f'<LI><A HREF="county/{c.lower()}.htm">{c}</A>' for c in counties) + "</UL>", "")
-    return Store("notabletrees", host, "/index.htm", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="tree")
+    return Store("notabletrees", host, "/index.htm", "dev", rows, pages, kind="records", columns=list(rows[0]), what="tree")
 
 
 def f9() -> Store:
@@ -411,7 +410,7 @@ def f9() -> Store:
     pages["/episodes"] = pages["/episodes?e1f0a2b3_page=1"]
     pages["/about"], pages["/support"] = frame("About", "<h1>About</h1><p>Two people and a microphone.</p>"), frame("Support", "<h1>Support the show</h1><p>Thank you.</p>")
     pages["/"] = frame("Home", '<h1>Listen slowly</h1><a href="/episodes" class="w-button">All episodes</a>')
-    return Store("slowsignal", host, "/episodes", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="podcast episode")
+    return Store("slowsignal", host, "/episodes", "dev", rows, pages, kind="records", columns=list(rows[0]), what="podcast episode")
 
 
 # --- a redesign -----------------------------------------------------------
@@ -451,7 +450,7 @@ def f10() -> Store:
     pages["/sitemap_index.xml"] = index([f"{base}/page-sitemap.xml", f"{base}/product-sitemap.xml"])
     pages["/page-sitemap.xml"] = sitemap([base + u for u in ["/", *links]])
     pages["/product-sitemap.xml"] = sitemap([f"{base}/product/{p['slug']}/" for p in new])
-    return Store("brackenhythe", host, "/", "holdout", new, pages, robots=f"User-agent: *\nDisallow: /basket/\nSitemap: {base}/sitemap_index.xml\n", kind="repair", old_parser=WOO_PARSER, old_truth=old,
+    return Store("brackenhythe", host, "/", "dev", new, pages, robots=f"User-agent: *\nDisallow: /basket/\nSitemap: {base}/sitemap_index.xml\n", kind="repair", old_parser=WOO_PARSER, old_truth=old,
                  correction={"slug": old[4]["slug"], "field": "composition", "value": old[4]["raw"], "why": "the cushion pad was read as the fabric"},
                  notes="Reads the product table; the cushion pad row is not the fabric.")
 

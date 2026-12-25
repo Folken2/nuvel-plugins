@@ -9,11 +9,11 @@ from scout import Frozen
 
 SYMBOLS = {"€": "EUR", "£": "GBP", "$": "USD", "¥": "JPY", "₹": "INR", "zł": "PLN", "kr": "SEK", "CHF": "CHF", "R$": "BRL", "₺": "TRY", "Kč": "CZK", "US$": "USD", "A$": "AUD", "C$": "CAD", "円": "JPY", "₩": "KRW", "원": "KRW", "₽": "RUB", "₴": "UAH", "₫": "VND", "฿": "THB", "₪": "ILS", "lei": "RON", "TL": "TRY", "Ft": "HUF", "Rs": "INR", "R": "ZAR", "Rs.": "INR"}
 _SIGN = r"R\$|US\$|A\$|C\$|[€£$¥₹₺₩₽₴₫฿₪]|円|원|lei\b|zł|kr\b|Kč|TL\b|\bRs\.?|(?<=\d\d\d\s)Ft\b|(?<=\d\d\d)Ft\b|CHF|EUR|USD|GBP|PLN|RON|SEK|NOK|DKK|CZK|HUF|TRY|INR|AUD|CAD|NZD|JPY|KRW|BRL|MXN|ZAR|SGD|AED|\bR(?=\s?\d)"
-_NUM = r"\d{1,3}(?:[.,'’\u00a0\u202f ]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
+_NUM = r"\d{1,2}(?:,\d\d)+,\d{3}(?:\.\d{1,2})?(?!\d)|\d{1,3}(?:[.,'’\u00a0\u202f ]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
 MONEY = re.compile(rf"(?:({_SIGN})\s*({_NUM}))|(?:({_NUM})\s*({_SIGN}))")
 OLD_PRICE = re.compile(r"\b(?:old|was|regular|compare|original|before|strike|striked|crossed|barre|tachado|anterior|list-price|rrp|msrp|previous|non sale|line through|antes|původní|vorher|tidigere|førpris|voorheen|then|teika)\b", re.I)
 OLD_LABEL = re.compile(r"(?:was|before|original(?: price)?|(?:original )?price was|regular price|instead of|rrp|list price|antes|de|statt|vorher|avant|prima|van|før|tidigere|ord\.? ?pris|původně|wcześniej|cena regularna|běžná cena|通常価格|定価|メーカー希望小売価格)\s*:?$", re.I)
-SOLD_OUT = re.compile(r"sold[ -]?out|out of stock|agotado|sin stock|épuisé|rupture|esaurito|non disponibile|ausverkauft|nicht verfügbar|esgotado|uitverkocht|udsolgt|utsolgt|slutsåld|slut i lager|ej i lager|wyprzedan|niedostępn|brak w magazynie|chwilowo brak|loppuunmyyty|vyprodáno|tükendi|niet op voorraad|nicht (?:auf lager|lieferbar)|indisponível|売り切れ|品切れ|完売|售罄|품절|elfogyott|nincs (?:készleten|raktáron)|stoc epuizat|indisponibil|esgotat|exhaurit|indisponible|currently unavailable", re.I)
+SOLD_OUT = re.compile(r"sold[ -]?out|out of stock|agotado|sin stock|épuisé|rupture|esaurito|non disponibile|ausverkauft|nicht verfügbar|esgotado|uitverkocht|udsolgt|utsolgt|slutsåld|slut i lager|ej i lager|wyprzedan|niedostępn|brak w magazynie|chwilowo brak|loppuunmyyty|vyprodáno|tükendi|niet op voorraad|nicht (?:auf lager|lieferbar)|indisponível|売り切れ|品切れ|完売|售罄|품절|elfogyott|nincs (?:készleten|raktáron)|stoc epuizat|indisponibil|esgotat|exhaurit|εξαντλ|нет в наличии|распродано|немає в наявності|rasprodano|razprodano|vypredan|изчерпан|hết hàng|habis|stokta yok|indisponible|currently unavailable", re.I)
 SIZE = re.compile(r"\d{1,3}(?:[.,/-]\d+)?|[XSML]{1,4}|\d?XL|one size|free|フリー|\d+ ?[x×] ?\d+ ?(?:cm|mm|in)?|\d+ ?(?:ml|cm|l|g|kg)", re.I)
 CHOOSE = re.compile(r"^(?:choose|select|pick|elige|selecciona|escolha|choisi\w*|wählen?|scegli|kies|välj|vælg|velg|wybierz|vyberte)\s+(?:(?:an?|your|the|el|la|un|una|uma|o|une|votre|ihre|eine|din|je|een|il|lo)\s+)?", re.I)
 RELATED = re.compile(r"related|similar|recommend|upsell|cross-?sell|also|aussi|recently|carousel|newsletter|cookie|consent|suggest|featured|nearby", re.I)
@@ -39,11 +39,11 @@ WORDS = {
     "start_time": "time starts hora heure uhrzeit ora tid",
     "track": "stream theme topic strand",
     "title": "name headline product_name job_title heading titulo título titre titolo nombre",
-    "category": "categoría categoria catégorie kategorie product_type producttype type department section taxonomy departamento categories kategoria kategori",
-    "composition": "material materials fabric fabrics composición composicion composition matière matiere matières materiale materiali tejido tejidos tissu zusammensetzung materiaal materiais skład materiał svršek obermaterial tyg tecido composição samenstelling stof kvalitet materiał_główny složení materiál kumaş malzeme koostumus sammensætning 素材 材質 소재 anyag kumaş",
-    "style_ref": "model modelo modèle modell modello model_code modelcode style style_code sku ref reference référence reference_number réf artikelnummer article_number art_nr item_code product_code mpn código codigo codice indeks artikelnr artnr art_nr varenummer produktkode tuotenumero referência referencia codice_articolo varenummer varenr ürün_kodu referentienummer kod_produktu symbol 品番 型番 商品番号 商品コード 상품코드 모델명 kód_zboží kód_produktu kód stok_kodu cikkszám cod_produs cod",
-    "colors": "color colour colours coloris couleur couleurs farbe farben farge farger farver colore colori finish finishes kleur cor kolor kolory färg färger cor cores farve kleuren barva renk väri カラー 色 颜色 색상 szín színek culoare culori",
-    "sizes": "size volume volumes capacity capacities talla tallas taille tailles taglia taglie größe grösse maat tamanho rozmiar rozmiary storlek storlekar tamanhos größen groesse groessen größe_eu størrelse maten velikost beden koko サイズ 尺码 사이즈 용량 méret méretek mărime marime mărimi mida talla",
+    "category": "categoría categoria catégorie kategorie product_type producttype type department section taxonomy departamento categories kategoria kategori κατηγορία категория категорія danh_mục kategorija kategória カテゴリ 분류 分类",
+    "composition": "material materials fabric fabrics composición composicion composition matière matiere matières materiale materiali tejido tejidos tissu zusammensetzung materiaal materiais skład materiał svršek obermaterial tyg tecido composição samenstelling stof kvalitet materiał_główny složení materiál kumaş malzeme koostumus sammensætning 素材 材質 소재 anyag kumaş υλικό σύνθεση ύφασμα материал состав ткань матеріал склад материя material_principal chất_liệu bahan gewebe materijal sastav materiales matériaux materialien",
+    "style_ref": "model modelo modèle modell modello model_code modelcode style style_code sku ref reference référence reference_number réf artikelnummer article_number art_nr item_code product_code mpn código codigo codice indeks artikelnr artnr art_nr varenummer produktkode tuotenumero referência referencia codice_articolo varenummer varenr ürün_kodu referentienummer kod_produktu symbol 品番 型番 商品番号 商品コード 상품코드 모델명 kód_zboží kód_produktu kód stok_kodu cikkszám cod_produs cod κωδικός κωδικός_προϊόντος μοντέλο артикул код код_товара модель код_товару mã_sản_phẩm kode_produk šifra kataložka",
+    "colors": "color colour colours coloris couleur couleurs farbe farben farge farger farver colore colori finish finishes kleur cor kolor kolory färg färger cor cores farve kleuren barva renk väri カラー 色 颜色 색상 szín színek culoare culori χρώμα χρώματα цвет цвета колір кольори цвят màu màu_sắc warna boja boje barva farba värit culori",
+    "sizes": "size volume volumes capacity capacities talla tallas taille tailles taglia taglie größe grösse maat tamanho rozmiar rozmiary storlek storlekar tamanhos größen groesse groessen größe_eu størrelse maten velikost beden koko サイズ 尺码 사이즈 용량 méret méretek mărime marime mărimi mida talla μέγεθος μεγέθη размер размеры розмір розміри kích_thước kích_cỡ ukuran veličina veľkosť velikost tamaño tamaños medida medidas koot misura misure",
     "origin": "made_in country_of_origin origen origine herkunft fabricado_en fabriqué_en",
     "company": "employer organisation organization hiringorganization firm empresa entreprise azienda firma unternehmen arbeitgeber recruiter",
     "street": "streetaddress street_address address_line1 calle rue strasse straße via ulica",
@@ -540,6 +540,11 @@ class Page(metaclass=Frozen):
                         if n.tag in ("strong", "b") or "," in t and len(items) > 1 and t == ", ".join(items):
                             break
                 add(n.text, "\n".join(value)[:2000].lstrip(": \n"))
+            for n in self.nodes("img[alt]"):  # an icon that names what follows it: <li><img alt="Players"> 2-5</li>
+                near = n.parent
+                if near and near.tag in ("li", "p", "div", "span", "td") and len(near.select("img")) == 1 and near.text and len(near.text) < 40 and len(n.get("alt")) < 30 and not near.one("a, button") and near.text != n.get("alt") and sum(
+                        isinstance(c, Node) and c.tag == near.tag and c.one("img[alt]") is not None for c in (near.parent.children if near.parent else [])) > 1:
+                    add(n.get("alt"), near.text)
             for n in self.nodes():  # <div>SKU <span>1234</span></div>
                 inner = [c for c in n.children if isinstance(c, Node)]
                 own = " ".join(" ".join(c for c in n.children if isinstance(c, str)).split())
@@ -581,6 +586,10 @@ class Page(metaclass=Frozen):
             for k, v in facts:
                 if len(want) > 2 and (k.startswith(want + "_") or k.endswith("_" + want)):
                     return v
+        for n in self.nodes():  # <div>Season 4</div>
+            words = n.text.split() if len(n.text) < 30 else []
+            if len(words) == 2 and key(words[0]) in names and re.fullmatch(r"\d{1,6}", words[1]) and not self._aside(n) and not n.one("a"):
+                return words[1]
         return None
 
     # --- finding a field by name
@@ -812,7 +821,8 @@ class Page(metaclass=Frozen):
                     currency = told or next((c for c in ("NOK", "DKK", "ISK") if re.search(rf"\b{c}\b", self.dom.text)), None) or KRONER.get(site) or KRONER.get(lang) or currency
                 if currency == "USD" or not currency:
                     said = self.dom.text if currency else ""
-                    currency = told or next((c for w, c in DOLLARS if re.search(w, said, re.I)), None) or next((c for t, c in DOLLAR_SITES if (urlsplit(self.url).hostname or "").endswith(t)), currency)
+                    region = (self.dom.one("html").get("lang") or "").lower().replace("_", "-") if self.dom.one("html") else ""  # fr-CA
+                    currency = told or next((c for w, c in DOLLARS if re.search(w, said, re.I)), None) or next((c for t, c in DOLLAR_SITES if (urlsplit(self.url).hostname or "").endswith(t)), None) or next((c for t, c in DOLLAR_SITES if region.endswith("-" + t[1:])), currency)
             return now, before if before and now is not None and before > now else None, currency
         return self._once("prices", make)
 
@@ -869,18 +879,22 @@ class Page(metaclass=Frozen):
             if tokens & set(names) or (field == "sizes" and letters and not re.search(r"qty|quant|cantidad|menge", label, re.I)):
                 return choices
         groups = {}
-        for n in self.nodes("input[type=radio]"):
+        for n in self.nodes("input[type=radio]"):  # each name is one choice
             groups.setdefault(n.get("name"), []).append(n)
         for name, inputs in groups.items():
             box = next((a for a in inputs[0].ancestors if len([x for x in a.select("input[type=radio]") if x.get("name") == name]) == len(inputs)), None)
             legend = box and (box.one("legend") or next((a.one("legend") for a in [*box.ancestors][:2] if a.tag == "fieldset"), None))
             said = [legend.text if legend else "", name or "", *[_label_before(x) for x in ([box, *[*box.ancestors][:2]] if box else [])]]
+            own = next((c.text if isinstance(c, Node) else c.strip() for c in box.children if (c.text if isinstance(c, Node) else c.strip())), "") if box else ""
+            first = next((c for c in box.children if isinstance(c, Node)), None) if box else None
+            if own and first is not None and first.text == own and not first.one("input") and len(own) < 40:
+                said = [own, name or ""]  # the group's own label, not the one of the group before it
             if {key(t) for x in said for t in (x, *re.split(r"[^\w]+|_", x)) if t} & set(names):
                 got = []
                 for n in inputs:
                     label = next((a for a in n.ancestors if a.tag == "label"), None) or (self.dom.one(f'label[for="{n.get("id")}"]') if n.get("id") and '"' not in n.get("id") else None)
                     got.append(n.get("title") or (label.text or label.get("aria-label") or label.get("title") if label else None) or n.get("aria-label") or n.get("value"))
-                return plain([x for x in got if x])
+                return [y for x in got if x for y in [self._extra(x)] if y]
         for n in self.nodes():
             name = {key(t) for t in re.split(r"[^\w]+|_", f"{n.get('class') or ''} {n.get('id') or ''} {n.get('aria-label') or ''} {n.get('data-option-name') or ''}")}
             if name & set(names) and n.tag in ("ul", "ol", "div", "fieldset"):
@@ -905,7 +919,13 @@ class Page(metaclass=Frozen):
         text = option.text
         if not text or option.get("value") in ("", "*", "**") or re.match(r"(?:-|\[|choose|select|elige|elegir|selecciona|choisi|scegli|wähle|bitte|--)", text, re.I):
             return None
-        return re.sub(r"\s*[-–(,\[]\s*[^-–(,\[]*(?:" + SOLD_OUT.pattern + r").*$", "", text, flags=re.I).strip()
+        return Page._extra(re.sub(r"\s*[-–(,\[]\s*[^-–(,\[]*(?:" + SOLD_OUT.pattern + r").*$", "", text, flags=re.I).strip())
+
+    @staticmethod
+    def _extra(choice):
+        """"Large (+€6.00)" is the size Large."""
+        cut = re.search(r"\s*[(\[]?\s*[+-]\s*(?:(?:" + _SIGN + r")\s?(?:" + _NUM + r")|(?:" + _NUM + r")\s?(?:" + _SIGN + r"))\s*[)\]]?\s*$", choice)
+        return choice[:cut.start()].strip() if cut and cut.start() else choice.strip()
 
     @staticmethod
     def _one_choice(n):
@@ -1028,8 +1048,9 @@ def _label_before(node):
 
 
 KRONER = {"no": "NOK", "nb": "NOK", "nn": "NOK", "dk": "DKK", "da": "DKK", "is": "ISK"}
-DOLLARS = ((r"australian dollar|\bAUD\b", "AUD"), (r"canadian dollar|\bCAD\b", "CAD"), (r"new zealand dollar|\bNZD\b", "NZD"), (r"singapore dollar|\bSGD\b", "SGD"), (r"hong kong dollar|\bHKD\b", "HKD"))
-DOLLAR_SITES = ((".au", "AUD"), (".ca", "CAD"), (".nz", "NZD"), (".sg", "SGD"), (".hk", "HKD"), (".mx", "MXN"))
+DOLLARS = ((r"australian dollar|\bAUD\b", "AUD"), (r"canadian dollar|\bCAD\b", "CAD"), (r"new zealand dollar|\bNZD\b", "NZD"), (r"singapore dollar|\bSGD\b", "SGD"), (r"hong kong dollar|\bHKD\b", "HKD"),
+           (r"pesos? mexican|\bMXN\b", "MXN"), (r"pesos? argentin|\bARS\b", "ARS"), (r"pesos? chilen|\bCLP\b", "CLP"), (r"pesos? colombian|\bCOP\b", "COP"), (r"pesos? uruguay|\bUYU\b", "UYU"))
+DOLLAR_SITES = ((".au", "AUD"), (".ca", "CAD"), (".nz", "NZD"), (".sg", "SGD"), (".hk", "HKD"), (".mx", "MXN"), (".ar", "ARS"), (".cl", "CLP"), (".co", "COP"), (".uy", "UYU"))
 ZERO_DECIMAL = {"JPY", "KRW", "CLP", "VND", "ISK", "IDR", "COP", "HUF", "PYG"}
 
 

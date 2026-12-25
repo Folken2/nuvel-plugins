@@ -556,7 +556,7 @@ def cut_short(products, pages, columns):
             v = p.get(c)
             if not isinstance(v, str) or len(v) < 2 or v in parts or any(x.endswith((v, v + ".")) for x in parts):
                 continue
-            whole = next((x for x in parts if re.search(rf"(?<!\w){re.escape(v)} ?[\w.,/-]{{1,12}}$", x) and len(x) < len(v) + 40), None)
+            whole = next((x for x in parts if re.search(rf"(?<!\w){re.escape(v)} ?[\w.,/-]{{1,12}}$", x) and x != p.get("title") and len(x) < len(v) + 40), None)
             if whole:
                 n, *first = out.get(c, (0, v, whole, p["url"]))
                 out[c] = (n + 1, *first)
@@ -570,7 +570,7 @@ def stated(page, rows=None):
     out = []
     for l in page.lines:
         m = re.search(r"(?<![\d.,])(\d{1,3}(?:[.,]\d{3})+|\d{2,6})\s+[^\W\d]{3,}", l)
-        m = max(re.finditer(r"(?<![\d.,])\d{1,6}(?![\d.,]*\d)", l), key=lambda x: int(x.group()), default=None) if m and re.search(r"\d\D{1,8}\d", l) and not re.search(r"\d[.,]\d{3}", l) else m
+        m = max(re.finditer(r"(?<![\d.,])\d{1,6}(?![\d.,]*\d)", l), key=lambda x: int(x.group()), default=None) if m and re.search(r"\d\D{1,8}\d|\d\D{1,30}\s(?:of|de|sur|von|av|af|van|di|su|z|out of|από|из|з)\s+\d", l) and not re.search(r"\d[.,]\d{3}", l) else m
         if m and len(l) < 60 and l not in skip and not money(l) and not re.search(r"[%()]|\b(?:19|20)\d\d\b|\d:\d|\d{4}-\d\d", l):
             out.append((int(re.sub(r"\D", "", m.group())), l))
     return out[:6]
@@ -656,6 +656,16 @@ def run_test(f, a, workdir, total=None):
         double = [(p["url"], t) for p in products if not p.get("price_original") and f.pages.get(p["url"], "").lstrip()[:1] == "<" for t in [Page(f.pages[p["url"]], p["url"]).second_price] if t]
         if double:
             notes.append(f"CHECK: price_original is blank on {len(double)} pages that show a second amount by the price, such as {brief(double[0][1], 140)!r} on {double[0][0]}. Is it the old price?")
+    if not columns and len(products) > 4 and all(p.get("available") for p in products):  # sold out may be said in words nobody foresaw
+        says = defaultdict(Counter)
+        for p in products:
+            if f.pages.get(p["url"], "").lstrip()[:1] == "<":
+                for k, v in Page(f.pages[p["url"]], p["url"]).facts.items():
+                    if len(v) < 40 and not re.search(r"\d", v):
+                        says[k][v] += 1
+        used = {str(x).lower() for p in products for v in p.values() for x in (v if isinstance(v, list) else [v])}
+        two = [(k, c) for k, c in says.items() if len(c) == 2 and sum(c.values()) == len(products) and not {v.lower() for v in c} & used]
+        notes += [f"CHECK: available is true on every record, and {k!r} says " + " or ".join(f"{v!r} ({n})" for v, n in c.most_common()) + ". Does one mean sold out?" for k, c in two[:2]]
     for c, (n, value, line, u) in cut_short(products, f.pages, columns).items():
         notes.append(f"CHECK: {c} looks cut short on {n} of {len(products)}: {value!r} where {u} says {line!r}")
     extra = {} if columns else next((x for x in (Page(f.pages[p["url"]], p["url"]).unread(p) for p in products[:5] if p["url"] in f.pages) if x), {})

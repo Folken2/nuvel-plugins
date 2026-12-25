@@ -459,3 +459,27 @@ def test_a_trail_of_links_and_a_label_before_a_span() -> None:
     assert p.category == "Mugs"
     p = page("<p>Colors: Sand, Moss<br>Sizes: 3 dl / 5 dl<br>Model: <span>SP-2140</span></p>")
     assert (p.fact("colors"), p.fact("style_ref")) == ("Sand, Moss", "SP-2140")
+
+
+def test_choices_as_pages_write_them() -> None:
+    p = page('<div class=o><span>Farve</span><a href="#" title="Rust"><img src=r.png alt="Rust"></a><a href="#" title="Lyng"><img src=l.png alt="Lyng"></a></div>'
+             '<div class=o><span>Størrelse</span><label><input type=radio name=s value=1>S</label><label><input type=radio name=s value=2>M (+6,00 €)</label></div>')
+    assert (p.options("colors"), p.options("sizes")) == (["Rust", "Lyng"], ["S", "M"])
+    p = page('<p>Tamaño</p><div><button>King</button><button disabled>Individual</button></div>')
+    assert p.options("sizes") == ["King", "Individual"]
+
+
+def test_icons_and_short_lines_can_be_labels() -> None:
+    p = page('<ul><li><img src=a.svg alt="Players"> 2–5</li><li><img src=b.svg alt="Length"> 40 min</li></ul><div>Season 4</div>')
+    assert (p.fact("players"), p.fact("length"), p.fact("season")) == ("2–5", "40 min", "4")
+
+
+def test_numbers_and_money_of_more_countries() -> None:
+    assert [number(x) for x in ("1,04,499", "12,34,567.50", "1,299.00", "104,499")] == [104499, 1234567.5, 1299, 104499]
+    html = '<html lang="{}"><body><main><h1>Bag</h1><b class=price>$1,020.00</b></main><footer>{}</footer></body></html>'
+    read = lambda lang, foot="": Page(html.format(lang, foot), "http://a.example/p/1").prices()[2]
+    assert [read("fr-CA"), read("es-MX"), read("en"), read("es", "Precios en pesos mexicanos")] == ["CAD", "MXN", "USD", "MXN"]
+
+
+def test_a_list_says_how_many_it_holds() -> None:
+    assert scout.stated(Page("<main><h1>Shop</h1><p>12 produits affichés sur 45</p></main>", "http://a.example/"))[0][0] == 45

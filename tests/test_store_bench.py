@@ -19,6 +19,7 @@ import opened_2  # noqa: E402
 import opened_3  # noqa: E402
 import opened_4  # noqa: E402
 import opened_5  # noqa: E402
+import opened_6  # noqa: E402
 import store_bench as bench  # noqa: E402
 import stores  # noqa: E402
 
@@ -41,10 +42,10 @@ def surroundings(proxy: str, work: Path) -> dict[str, str]:
     return {**os.environ, "http_proxy": proxy, "HTTP_PROXY": proxy, "SCOUT_LIBRARY": str(work.parent / f"{work.name}-library")}
 
 
-# Written by someone else, for the plugin to read by itself: seventeen need a correction, kept in reference/; the rest are drafted right (see the draft test).
+# Written by someone else, for the plugin to read by itself: nineteen need a correction, kept in reference/; the rest are drafted right (see the draft test).
 CORRECTED = ("grat", "biblioteca", "vets", "fieldnotes", "lighthouses", "japanese-aprons", "thornmere", "huettenblick", "kilbracken", "aulavespre",
-             "airwaves", "cocotte", "pecios", "recalls", "savipiha", "fjordmaske", "haneulgage")
-OPENED = [b().name for b in [*opened_1.BUILDERS, *opened_2.BUILDERS, *opened_3.BUILDERS, *opened_4.BUILDERS, *opened_5.BUILDERS]]
+             "airwaves", "cocotte", "pecios", "recalls", "savipiha", "fjordmaske", "haneulgage", "curdguild", "wuerfelturm")
+OPENED = [b().name for b in [*opened_1.BUILDERS, *opened_2.BUILDERS, *opened_3.BUILDERS, *opened_4.BUILDERS, *opened_5.BUILDERS, *opened_6.BUILDERS]]
 
 
 def reference(store: stores.Store) -> str:
@@ -88,7 +89,7 @@ def test_a_right_parser_scores_full_marks(name: str, plugin: Path, tmp_path: Pat
     assert all(rules.values()), rules
 
 
-@pytest.mark.parametrize("name", [s.name for s in stores.build("dev") if s.kind != "refuse" and s.name not in ("js-only", "table", "cards", "biblioteca", "vets", "lettings", "tillac", "fieldnotes", "strandgaarden", "lighthouses", "walking-routes", "planning-register", "thornmere", "huettenblick", "kilbracken", "aulavespre", "airwaves", "cocotte", "pecios", "recalls")])
+@pytest.mark.parametrize("name", [s.name for s in stores.build("dev") if s.kind != "refuse" and s.name not in ("js-only", "table", "cards", "biblioteca", "vets", "lettings", "tillac", "fieldnotes", "strandgaarden", "lighthouses", "walking-routes", "planning-register", "thornmere", "huettenblick", "kilbracken", "aulavespre", "airwaves", "cocotte", "pecios", "recalls", "curdguild", "wuerfelturm", "notabletrees")])
 def test_every_product_can_be_found_by_following_links(name: str) -> None:
     """js-only is left out: its addresses are built by the script the page loads. So are lists whose records have no page."""
     store = next(s for s in stores.build("dev") if s.name == name)
