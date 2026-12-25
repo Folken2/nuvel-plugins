@@ -9,45 +9,66 @@ from scout import Frozen
 
 SYMBOLS = {"€": "EUR", "£": "GBP", "$": "USD", "¥": "JPY", "₹": "INR", "zł": "PLN", "kr": "SEK", "CHF": "CHF", "R$": "BRL", "₺": "TRY", "Kč": "CZK", "US$": "USD", "A$": "AUD", "C$": "CAD"}
 _SIGN = r"R\$|US\$|A\$|C\$|[€£$¥₹₺]|zł|kr\b|Kč|CHF|EUR|USD|GBP"
-_NUM = r"\d{1,3}(?:[.,'\u00a0\u202f ]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
+_NUM = r"\d{1,3}(?:[.,'’\u00a0\u202f ]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
 MONEY = re.compile(rf"(?:({_SIGN})\s*({_NUM}))|(?:({_NUM})\s*({_SIGN}))")
-OLD_PRICE = re.compile(r"\b(?:old|was|regular|compare|original|before|strike|striked|crossed|barre|tachado|anterior|list-price|rrp|msrp)\b", re.I)
-SOLD_OUT = re.compile(r"sold[ -]?out|out of stock|agotado|sin stock|épuisé|rupture|esaurito|non disponibile|ausverkauft|nicht verfügbar|esgotado|uitverkocht|udsolgt|slutsåld|currently unavailable", re.I)
-RELATED = re.compile(r"related|similar|recommend|upsell|cross-?sell|also|aussi|recently|carousel|newsletter|cookie|suggest", re.I)
-CRUMBS = re.compile(r"breadcrumb|crumb|\bfil\b|fil-ariane|migas|briciole|brotkrumen", re.I)
+OLD_PRICE = re.compile(r"\b(?:old|was|regular|compare|original|before|strike|striked|crossed|barre|tachado|anterior|list-price|rrp|msrp|previous|non sale|line through|antes|původní|vorher|tidigere|førpris|voorheen)\b", re.I)
+OLD_LABEL = re.compile(r"(?:was|before|original(?: price)?|regular price|instead of|rrp|list price|antes|de|statt|vorher|avant|prima|van|før|tidigere|ord\.? ?pris|původně|wcześniej)\s*:?$", re.I)
+SOLD_OUT = re.compile(r"sold[ -]?out|out of stock|agotado|sin stock|épuisé|rupture|esaurito|non disponibile|ausverkauft|nicht verfügbar|esgotado|uitverkocht|udsolgt|utsolgt|slutsåld|slut i lager|ej i lager|wyprzedan|niedostępn|brak w magazynie|chwilowo brak|loppuunmyyty|vyprodáno|tükendi|niet op voorraad|nicht (?:auf lager|lieferbar)|indisponível|indisponible|currently unavailable", re.I)
+RELATED = re.compile(r"related|similar|recommend|upsell|cross-?sell|also|aussi|recently|carousel|newsletter|cookie|consent|suggest|featured|nearby", re.I)
+# The heading over other records: "You may also like", "Kunden kauften auch"
+OTHERS = re.compile(r"^(?:\W*)(?:you (?:may|might)|(?:customers?|people|others?) (?:also|who)|more (?:like|from)|other \w+|related|similar|recommended|recently|goes well|pairs|frequently|complete the|"
+                    r"te puede|también|otros|relacionad|vous aimerez|à découvrir|autres|dans la même|passt|passend|ähnlich|kunden|das könnte|weitere|potrebbe|altri|ti potrebbe|correlati|"
+                    r"veja também|você também|outros|relacionados|klienci|podobne|zobacz|może ci|andra|liknande|du kanske|kunder|andre|lignende|anderen|vergelijkbare|ook)\b", re.I)
+CRUMBS = re.compile(r"breadcrumb|crumb|\bfil\b|fil-ariane|migas|briciole|brotkrumen|\btrail\b", re.I)
 MATERIALS = re.compile(r"\b(?:cotton|wool|linen|silk|cashmere|viscose|polyester|polyamide|nylon|elastane|spandex|lyocell|modal|acrylic|leather|suede|feather|down|hemp|jute|alpaca|mohair|"
+                       r"bawełn\w*|wełn\w*|wiskoz\w*|poliester|jedwab|kaszmir|skóra|bavlna|vlna|hedvábí|rindsleder|kalbsleder|kaschmir|linho|poliéster|uld|silke|hør|skinn|läder|siden|zijde|pamuk|yün|keten|"
                        r"algod[oó]n|lana|lino|seda|viscosa|poli[eé]ster|poliamida|elast[aá]no?|piel|cuero|c[aá]ñamo|alpaca|pluma|coton|laine|lin|soie|cuir|élasthanne|cotone|seta|pelle|cuoio|"
                        r"poliestere|poliammide|baumwolle|wolle|leinen|seide|leder|viskose|elasthan|polyacryl|algodão|lã|couro|katoen|wol|leer|bomull|ull)\b", re.I)
 
 # What sites call the things people ask for. First the general name, then its synonyms.
 WORDS = {
+    "mileage": "kilométrage kilometraje kilometerstand chilometraggio quilometragem przebieg kilometer odometer km miltal",
+    "fuel": "fuel_type énergie carburant kraftstoff combustible carburante combustível paliwo brandstof brændstof drivmedel",
+    "gearbox": "transmission boîte_de_vitesses boîte getriebe cambio caja_de_cambios skrzynia_biegów versnellingsbak gearkasse växellåda",
+    "maker": "manufacturer artist made_by creator ophavsmand fremstillet_af kunstner tilverkare konstnär hersteller künstler fabricante artista fabricant artiste twórca",
+    "accession_number": "inventory_number object_number inventarnummer inventarienummer numéro_d_inventaire número_de_inventario numero_di_inventario numer_inwentarzowy",
+    "room": "gallery hall placering sala salle raum saal zaal sal",
+    "speaker": "presenter speakers with ponente conférencier referent relatore",
+    "start_time": "time starts hora heure uhrzeit ora tid",
+    "track": "stream theme topic strand",
     "title": "name headline product_name job_title heading titulo título titre titolo nombre",
-    "category": "categoría categoria catégorie kategorie product_type producttype type department section taxonomy departamento",
-    "composition": "material materials fabric fabrics composición composicion composition matière matiere matières materiale materiali tejido tejidos tissu zusammensetzung materiaal materiais",
-    "style_ref": "model modelo modèle modell modello model_code modelcode style style_code sku ref reference référence reference_number réf artikelnummer article_number art_nr item_code product_code mpn código codigo codice",
-    "colors": "color colour colours coloris couleur couleurs farbe farben colore colori finish finishes kleur cor",
-    "sizes": "size talla tallas taille tailles taglia taglie größe grösse maat tamanho",
+    "category": "categoría categoria catégorie kategorie product_type producttype type department section taxonomy departamento categories kategoria kategori",
+    "composition": "material materials fabric fabrics composición composicion composition matière matiere matières materiale materiali tejido tejidos tissu zusammensetzung materiaal materiais skład materiał svršek obermaterial tyg tecido composição samenstelling stof kvalitet materiał_główny složení materiál kumaş malzeme koostumus sammensætning",
+    "style_ref": "model modelo modèle modell modello model_code modelcode style style_code sku ref reference référence reference_number réf artikelnummer article_number art_nr item_code product_code mpn código codigo codice indeks artikelnr artnr referência referencia codice_articolo varenummer varenr ürün_kodu referentienummer kod_produktu kód_zboží kód_produktu kód",
+    "colors": "color colour colours coloris couleur couleurs farbe farben colore colori finish finishes kleur cor kolor kolory färg färger cor cores farve kleuren barva renk väri",
+    "sizes": "size talla tallas taille tailles taglia taglie größe grösse maat tamanho rozmiar rozmiary storlek storlekar tamanhos größen groesse groessen größe_eu størrelse maten velikost beden koko",
     "origin": "made_in country_of_origin origen origine herkunft fabricado_en fabriqué_en",
     "company": "employer organisation organization hiringorganization firm empresa entreprise azienda firma unternehmen arbeitgeber recruiter",
-    "location": "place city town joblocation address ubicación ubicacion lieu ville luogo ort standort ciudad venue",
+    "street": "streetaddress street_address address_line1 calle rue strasse straße via ulica",
+    "town": "city locality addresslocality municipality village ciudad ville ort stadt città miasto",
+    "county": "region state province addressregion provincia département bundesland",
+    "postcode": "postalcode postal_code zip zipcode zip_code código_postal code_postal plz cap",
+    "country": "addresscountry país pays land paese",
+    "rent": "price monthly_rent alquiler loyer miete affitto",
+    "location": "place city town joblocation address ubicación ubicacion lieu ville luogo ort standort ciudad venue miejscowość lokalizacja plats sted plaats localização",
     "venue": "location place hall stage lugar lieu sala",
     "salary": "basesalary pay wage compensation salario sueldo salaire stipendio gehalt",
     "contract": "contract_type employment_type employmenttype job_type tipo_de_contrato contrat vertragsart",
     "closing_date": "apply_by deadline closes closing validthrough valid_through application_deadline fecha_límite date_limite bewerbungsfrist scadenza",
-    "date": "startdate start_date datepublished date_published published posted date_posted dateposted fecha data datum day when published_at",
+    "date": "startdate start_date datepublished date_published published posted date_posted dateposted fecha data datum day when published_at kiedy dato datum_van dia datering datierung datation datación",
     "end_date": "enddate ends hasta until",
-    "author": "by byline writer autor auteur autore creator verfasser",
+    "author": "by byline writer autor auteur autore creator verfasser szerző författare auteurs schrijver",
     "teacher": "instructor tutor lecturer trainer profesor professeur docente dozent kursleitung insegnante",
     "level": "difficulty nivel niveau livello stufe schwierigkeit dificultad",
     "language": "idioma langue lingua sprache inlanguage",
     "duration": "length runtime duración durée durata dauer",
-    "publisher": "publishing_house editorial éditeur editore verlag herausgeber",
+    "publisher": "publishing_house editorial éditeur editore verlag herausgeber wydawnictwo förlag uitgever editora",
     "licence": "license licencia lizenz licenza",
-    "year": "año année anno jahr",
+    "year": "año année anno jahr anio ano rok år jaar yearpublished",
     "text": "articlebody article_body body content quote description",
     "summary": "description abstract excerpt resumen résumé",
     "description": "summary details about descripción beschreibung descrizione",
-    "price": "cost lowprice precio prix preis prezzo preço amount rent",
+    "price": "cost lowprice precio prix preis prezzo preço amount rent cena pris prijs",
     "status": "availability state estado statut disponibilidad eventstatus",
     "availability": "status stock disponibilidad disponibilité verfügbarkeit",
     "rating": "ratingvalue stars score puntuación note bewertung",
@@ -63,16 +84,21 @@ WORDS = {
 }
 
 
+def _known():
+    return {w for k, v in WORDS.items() for w in (k, *v.split())}
+
+
 def key(text):
     return re.sub(r"[^\w]+", "_", re.sub(r"(?<=[a-z])(?=[A-Z])", "_", str(text))).strip("_").lower()
 
 
-PRICES = ("price", "cost", "precio", "prix", "preis", "prezzo", "preço")
+KNOWN = _known()
+PRICES = ("price", "cost", "rent", "precio", "prix", "preis", "prezzo", "preço")
 
 
 def names_for(field):
     k = key(field)
-    base = k if k in WORDS else k[:-1] if k.endswith("s") and k[:-1] in WORDS else k + "s" if k + "s" in WORDS else k
+    base = k if k in WORDS else k[:-1] if k.endswith("s") and k[:-1] in WORDS else k + "s" if k + "s" in WORDS else next((b for b, v in WORDS.items() if k in v.split()[:4]), k)
     return [k, *([base] if base != k else []), *WORDS.get(base, "").split()]
 
 
@@ -83,7 +109,7 @@ def number(text):
     m = re.search(_NUM, str(text or ""))
     if not m:
         return None
-    s = re.sub(r"['\u00a0\u202f ]", "", m.group())
+    s = re.sub(r"['’\u00a0\u202f ]", "", m.group())
     last = max(s.rfind("."), s.rfind(","))
     if last >= 0 and (len(s) - last - 1 != 3 or (s.count(".") and s.count(","))):
         s = re.sub(r"[.,]", "", s[:last]) + "." + s[last + 1:]
@@ -94,7 +120,7 @@ def number(text):
 
 def unlabel(value, names):
     """"Modelo 1200" is 1200 when looking for a model."""
-    first, _, rest = str(value).partition(" ")
+    first, _, rest = " ".join(str(value).split()).partition(" ")
     return rest.strip(" :") if rest and key(first) in names else value
 
 
@@ -184,6 +210,8 @@ class Page(metaclass=Frozen):
                 return self.dom
             h1 = self.dom.one("h1")
             for css in ("main", "[role=main]", "article", "body"):
+                if css == "article" and not h1:  # a list page: each of its records may be one
+                    continue
                 for n in self.dom.select(css):
                     if not h1 or h1 in n.walk():
                         return n
@@ -197,7 +225,18 @@ class Page(metaclass=Frozen):
                 if n is self.main:
                     continue
                 name = f"{n.get('class') or ''} {n.get('id') or ''}"
-                if n.tag in ("nav", "header", "footer", "aside", "form") and not n.one("h1") and not (n.tag == "form" and n.one("select, button")) or RELATED.search(name) and not n.one("h1"):
+                if n.tag in ("h2", "h3", "h4", "h5", "b", "strong", "p") and len(n.text) < 60 and OTHERS.match(n.text) and n.parent:
+                    after = n.parent.children[n.parent.children.index(n) + 1:]
+                    level = n.tag if n.tag[0] == "h" else None
+                    for c in after:  # what follows the heading, up to the next one like it
+                        if isinstance(c, Node):
+                            if level and c.tag == level:
+                                break
+                            if c.one("a[href]") or c.tag == "a":
+                                out.add(id(c))
+                    if any(isinstance(c, Node) and id(c) in out for c in after):
+                        out.add(id(n))
+                if n.tag in ("nav", "header", "footer", "aside", "form") and not n.one("h1") and not (n.tag == "form" and n.one("select, button")) or RELATED.search(name) and not n.one("h1") and not (re.search(r"carousel", name, re.I) and n.one("img") and not n.one("a[href]")):  # the record's own pictures may slide too
                     out.add(id(n))
             return out
         return False if self.is_row else id(node) in self._once("aside", make)
@@ -314,6 +353,12 @@ class Page(metaclass=Frozen):
                 if CRUMBS.search(f"{n.get('class') or ''} {n.get('id') or ''} {n.get('aria-label') or ''}") and n.one("a"):
                     leaves = [x.text for x in n.walk() if x.tag in ("a", "span", "li") and x.text and not any(c.tag in ("a", "span", "li") for c in x.walk() if c is not x)]
                     return [x for x in dict.fromkeys(leaves) if re.search(r"\w", x)]
+            title = (self.dom.one("h1") or Node("x")).text or self.title
+            short = [n.text for n in self.dom.walk() if n.tag in ("p", "div", "td", "nav", "small", "font", "span") and n.one("a") and len(n.children) < 12 and len(n.text) < 160]
+            for line in [*self.lines[:12], *short]:  # Shop » Lamps » Lamp Gala
+                names = [x for x in (x.strip() for x in re.split(r"(?:^|\s)[»›>/→]\s", line)) if x]
+                if len(names) > 1 and title and names[-1] == title:
+                    return names
             return []
         return self._once("crumbs", make)
 
@@ -326,7 +371,7 @@ class Page(metaclass=Frozen):
             for n in self.dom.walk():
                 if n.tag == "script" and "ld+json" not in (n.get("type") or ""):
                     raw = n.raw
-                    if "json" in (n.get("type") or ""):
+                    if "json" in (n.get("type") or "") or raw.lstrip()[:1] in ("{", "["):
                         out.append(_loads(raw))
                         continue
                     for m in re.finditer(r"(?:=|\bpush\(|JSON\.parse\()\s*(?=[\[{])", raw[:3_000_000]):
@@ -335,12 +380,18 @@ class Page(metaclass=Frozen):
                         except ValueError:
                             continue
                         if end - m.end() > 60:
+                            for text in data if isinstance(data, list) else []:  # Next.js sends JSON inside strings: 5:["$","$L9",null,{...}]
+                                for part in re.finditer(r"(?m)^\w+:(?=[\[{])", text) if isinstance(text, str) else []:
+                                    try:
+                                        out.append(decode(text, part.end())[0])
+                                    except ValueError:
+                                        continue
                             out.append(data)
                 else:
                     for k, v in n.attrs.items():
                         if k.startswith((("data-", ":", "x-data"))) and v and v[:1] in "[{" and len(v) > 40:
                             out.append(_loads(v))
-            return [x for x in out if isinstance(x, (dict, list))]
+            return [_devalue(x) if isinstance(x, list) else x for x in out if isinstance(x, (dict, list))]
         return self._once("blobs", make)
 
     @property
@@ -363,6 +414,25 @@ class Page(metaclass=Frozen):
                         best, score = v, points
             return best
         return self._once("data", make)
+
+    def left_over(self, record):
+        """What the record's part of the page says and `record` does not hold: lines and choices, in reading order."""
+        have = " ".join(str(x) for v in record.values() for x in (v if isinstance(v, list) else [v]) if v not in (None, "")).lower()
+        have += " " + " ".join(str(v) for v in record.values() if isinstance(v, float)).replace(".", ",")
+        out, words = [], set(re.findall(r"\w+", have))
+        used = {str(k).strip(" :").lower() for k, v in self.facts.items() if str(v).lower() in have}  # a label whose value was read
+        for line in self.lines:
+            text = " ".join(x for x in re.split(r"\s+", line) if x)
+            value = re.sub(r"^[^\d:]{2,40}:\s*(?=\S)", "", text).lower()
+            if len(value) > 1 and value in have:
+                continue
+            if len(text) > 1 and text.lower() not in have and sum(w not in words for w in re.findall(r"\w+", text.lower())) > .34 * len(text.split()) and text.strip(" :").lower() not in used and not (money(text) and len(text) < 25) and text not in out:
+                out.append(text if len(text) < 90 else text[:88] + "…")
+        for n in self.nodes("input"):
+            v = n.get("title") or n.get("value")
+            if n.get("type") in ("radio", "checkbox") and v and v.lower() not in have and v not in out:
+                out.append(v)
+        return out
 
     def unread(self, record):
         """{name: value} of what the page's JSON says about the record and `record` lacks: fields under names nobody foresaw."""
@@ -403,7 +473,7 @@ class Page(metaclass=Frozen):
             for n in self.nodes():
                 if n.tag in ("p", "li", "div", "span", "td", "h3", "h4", "dd") and not any(isinstance(c, Node) and c.tag in ("p", "li", "div", "ul", "table", "dl", "section") for c in n.children):
                     if len(re.findall(r"[^\W\d][\w )]*\s*:\s", n.text)) > 1:  # several pairs in one element: its parts are read below, or line by line
-                        for l in "\n".join(n.parts()).split("\n"):
+                        for l in re.split(r"\n|\s[·•|]\s", "\n".join(n.parts())):
                             m = re.match(r"\s*([^\d:|]{2,40}?)\s*:\s*(\S.*)$", l)
                             if m and "//" not in m.group(2)[:2]:
                                 add(m.group(1), " ".join(m.group(2).split()))
@@ -426,9 +496,14 @@ class Page(metaclass=Frozen):
                         if n.tag in ("strong", "b"):
                             break
                 add(n.text, "\n".join(value)[:2000].lstrip(": \n"))
+            for n in self.nodes():  # <div>SKU <span>1234</span></div>
+                inner = [c for c in n.children if isinstance(c, Node)]
+                own = " ".join(" ".join(c for c in n.children if isinstance(c, str)).split())
+                if len(inner) == 1 and own and len(own) < 30 and inner[0].text and len(inner[0].text) < 60 and key(own) in KNOWN and n.children[0] is not inner[0] and not inner[0].one("a, button, input"):
+                    add(own, inner[0].text)
             for n in self.nodes():  # <div><span>Label</span><span>Value</span></div>, several in a row
                 pair = self._pair(n)
-                if pair and sum(self._pair(c) is not None for c in n.parent.children if isinstance(c, Node)) > 1:
+                if pair and (key(pair[0].text) in KNOWN or sum(self._pair(c) is not None for c in n.parent.children if isinstance(c, Node)) > 1):
                     add(pair[0].text, pair[1].text)
             for blob in (self.data, self.schema):
                 for _, v in walk(blob or {}):
@@ -444,8 +519,8 @@ class Page(metaclass=Frozen):
 
     @staticmethod
     def _pair(n):
-        parts = [c for c in n.children if isinstance(c, Node) or c.strip()]
-        if len(parts) == 2 and all(isinstance(c, Node) and c.tag in ("span", "div", "p", "b", "strong", "em") for c in parts) and n.parent:
+        parts = [c for c in n.children if (c.tag not in ("img", "svg", "i", "br") and not re.search(r"\bicon", f"{c.tag} {c.get('class') or ''}") if isinstance(c, Node) else c.strip())]
+        if len(parts) == 2 and all(isinstance(c, Node) and c.tag in ("span", "div", "p", "b", "strong", "em", "label", "h6") for c in parts) and n.parent:
             a, b = parts
             if a.text and b.text and len(a.text) < 40 and not re.search(r"\d", a.text) and not a.one("a[href]"):
                 return a, b
@@ -470,6 +545,14 @@ class Page(metaclass=Frozen):
         kind, _, rest = spec.partition(":")
         if kind in ("json", "schema") and rest:
             return flat(dig(self.data if kind == "json" else self.schema, rest.strip()))
+        if kind == "before" and rest and self.is_row:  # a heading above a group of rows
+            top, found, wanted = [*self.dom.ancestors][-1], None, set()
+            wanted = {id(n) for n in top.select(rest.strip())}
+            for n in top.walk():
+                if n is self.dom:
+                    return found.text if found else None
+                if id(n) in wanted:
+                    found = n
         if kind == "crumb" and re.fullmatch(r"\s*-?\d+\s*", rest):
             return next(iter(self.crumbs[int(rest):][:1]), None)
         if kind == "label" and rest:
@@ -532,7 +615,7 @@ class Page(metaclass=Frozen):
     def _data_field(self, field):
         """A field of the embedded JSON by its name, the least nested first."""
         for want in names_for(field):
-            hits = [(path.count("."), flat(v)) for path, v in walk(self.data) if path and key(re.split(r"[.\]]", path)[-1]) == want and v not in (None, "", [], {})]
+            hits = [(path.count("."), flat(v)) for path, v in walk(self.data) if path and not re.search(r"pric|variant|image|related|recommend", path, re.I) and key(re.split(r"[.\]]", path)[-1]) == want and v not in (None, "", [], {})]
             hits = [h for h in hits if h[1] not in (None, "", [])]
             if hits:
                 return min(hits, key=lambda h: h[0])[1]
@@ -548,6 +631,9 @@ class Page(metaclass=Frozen):
                     for token in (n.get(attr) or "").split():
                         k = key(token)
                         if (k == want or k.endswith("_" + want) or (k.startswith(want + "_") and len(want) > 4)) and 0 < len(n.text) < 3000:
+                            pair = self._pair(n)
+                            if pair and key(pair[0].text) in names:
+                                return pair[1].text, f"{attr}: {token}"
                             m = re.match(r"([^\d:]{2,30}):\s*(.+)$", n.text)
                             return (m.group(2) if m and key(m.group(1)) in names else unlabel(n.text, names)), f"{attr}: {token}"
         return None
@@ -565,8 +651,13 @@ class Page(metaclass=Frozen):
             for path, v in walk(self.data):
                 if isinstance(v, str) and re.search(r"image|img|photo|picture|gallery|media|thumb", path, re.I) and re.search(r"\.(?:jpe?g|png|webp|avif)|^https?://|^/", v):
                     return urljoin(self.url, v)
+            for blob in self.blobs if not self.is_row else []:  # a gallery's own settings
+                for path, v in walk(blob):
+                    if isinstance(v, str) and re.search(r"gallery", path, re.I) and re.search(r"^(?:https?:/)?/\S+\.(?:jpe?g|png|webp|avif)\b", v):
+                        return urljoin(self.url, v)
             shown = [n for n in self.nodes("img") if not re.search(r"logo|icon|flag|badge|sprite|payment", f"{n.get('class') or ''} {n.get('src') or ''} {n.get('alt') or ''}", re.I)]
-            for n in shown:
+            home = lambda n: any(a.tag == "a" and re.fullmatch(r"/?(?:index\.\w+)?", urlsplit(urljoin(self.url, a.get("href") or "x")).path) for a in n.ancestors)
+            for n in sorted(shown, key=home):  # the site's banner links to its home page
                 src = n.get("data-src") or n.get("data-original") or n.get("src") or (n.get("srcset") or "").split(" ")[0]
                 if src and not src.startswith("data:"):
                     return urljoin(self.url, src)
@@ -575,7 +666,7 @@ class Page(metaclass=Frozen):
 
     @property
     def category(self):
-        names = [c for c in self.crumbs if not same(c, self.title) and not (len(c) > 8 and c.lower() in (self.title or "").lower()) and not re.fullmatch(r"(?:home|inicio|accueil|start|startseite|início|hem|hjem|\W+|all.*|todos?|tout.*|shop|tienda|boutique|products?|productos?)", c.strip(), re.I)]
+        names = [c for c in self.crumbs if not same(c, self.title) and not (len(c) > .7 * len(self.title or "") and c.lower() in (self.title or "").lower()) and not re.fullmatch(r"(?:home|inicio|accueil|start|startseite|início|hem|hjem|úvod|domů|etusivu|strona główna|főoldal|ana sayfa|forside|\W+|all.*|todos?|tout.*|shop|tienda|boutique|products?|productos?)", c.strip(), re.I)]
         return names[-1] if names else None
 
     def shown_prices(self):
@@ -593,7 +684,7 @@ class Page(metaclass=Frozen):
                     seen.add(id(n))
                     where.append(n)
                     up = [n, *[a for a in n.ancestors][:3]]
-                    struck = any(a.tag in ("del", "s", "strike") or OLD_PRICE.search(re.sub(r"[_-]", " ", a.get("class") or "")) or "line-through" in (a.get("style") or "") for a in up[:2]) or up[-1].tag in ("del", "s")
+                    struck = any(a.tag in ("del", "s", "strike") or OLD_PRICE.search(re.sub(r"[_-]|(?<=[a-z])(?=[A-Z])", " ", f"{a.get('class') or ''} {a.get('data-price-type') or ''}")) or "line-through" in (a.get("style") or "") for a in up[:3]) or any(a.tag in ("del", "s", "strike") for a in [*n.ancestors][:6]) or bool(OLD_LABEL.match(_label_before(n)))
                     named = any(re.search(r"pri[cx]|prec|prei|prez|preço|amount", f"{a.get('class') or ''} {a.get('itemprop') or ''} {a.get('id') or ''}", re.I) for a in up)
                     out += [(v, c, struck, named) for v, c in found]
             return out
@@ -618,6 +709,11 @@ class Page(metaclass=Frozen):
         def make():
             shown = self.shown_prices()
             live = [x for x in shown if not x[2] and x[3]] or [x for x in shown if not x[2]]
+            if len(live) > 1 and not any(x[3] for x in live):  # "Shipping 25.00" in a menu comes before the title, the price after it
+                h1, order = self.dom.one("h1"), {id(n): i for i, n in enumerate(self.nodes())}
+                spots = [n for n in self._memo["price_nodes"] for _ in money(" ".join(c for c in n.children if isinstance(c, str))) or money(n.text)]
+                if h1 and id(h1) in order and len(spots) == len(shown):
+                    live = [x for x, n in zip(shown, spots) if not x[2] and order.get(id(n), 0) > order[id(h1)]] or live
             now = before = currency = None
             offers = self.schema.get("offers") if self.schema else None
             for o in offers if isinstance(offers, list) else [offers]:
@@ -635,17 +731,22 @@ class Page(metaclass=Frozen):
             if now is None and self.data:
                 now, before, currency = _json_prices(self.data, [x[0] for x in shown], self.cents)
             if now is None and live:
-                now, currency = live[0][0], live[0][1]
+                now, currency = live[0][0], live[0][1] if live[0][1] != "USD" else None
             if now is not None and not before:
                 before = next((x[0] for x in shown if x[2] and x[0] > now and x[0] < now * 20), None)
-            currency = currency or next((x[1] for x in shown), None) or self.meta("og:price:currency")
+            told = self.meta("product:price:currency") or self.meta("og:price:currency") or self.meta("priceCurrency")
+            if not currency:  # "$" is the dollar of whoever the shop is
+                currency = next((x[1] for x in shown), None)
+                if currency == "USD" or not currency:
+                    said = self.dom.text if currency else ""
+                    currency = told or next((c for w, c in DOLLARS if re.search(w, said, re.I)), None) or next((c for t, c in DOLLAR_SITES if (urlsplit(self.url).hostname or "").endswith(t)), currency)
             return now, before if before and now is not None and before > now else None, currency
         return self._once("prices", make)
 
     def options(self, field):
         """Choices for `sizes` or `colors`: structured data, embedded variants, select boxes, swatches, labels."""
         names = names_for(field)
-        plain = lambda v: [x for x in dict.fromkeys(str(y).strip() for y in (v if isinstance(v, list) else re.split(r"\s*[,/|;]\s*", str(v)))) if x]
+        plain = lambda v: [x for x in dict.fromkeys(str(y).strip() for y in (v if isinstance(v, list) else re.split(r"\s*[,/|;]\s*|\s(?:and|y|e|et|und|och|og|i|en)\s", str(v)))) if x]
         value = self.schema.get(names[1] if names[0].endswith("s") else names[0]) if self.schema else None
         variants = self.schema.get("hasVariant") if self.schema else None
         if not value and isinstance(variants, list):
@@ -660,6 +761,13 @@ class Page(metaclass=Frozen):
                 found += v if isinstance(v, list) else [v] if "[" in path else plain(v) if v else []
         if found:
             return plain(found)
+        for blob in self.blobs:  # {"code": "color", "options": [{"label": "Blue"}]}
+            for _, v in walk(blob):
+                if isinstance(v, dict) and {key(v[k]) for k in ("code", "label", "name", "attribute", "title") if isinstance(v.get(k), str)} & set(names):
+                    choices = next((v[k] for k in ("options", "values", "items", "choices") if isinstance(v.get(k), list)), [])
+                    got = [x if isinstance(x, str) else next((x[k] for k in ("label", "name", "title", "value") if isinstance(x.get(k), str)), None) for x in choices if isinstance(x, (str, dict))]
+                    if any(got):
+                        return plain([x for x in got if x])
         for n in self.nodes("select"):
             label = " ".join([n.get("name") or "", n.get("id") or "", n.get("aria-label") or "", n.get("class") or "", _label_before(n)])
             tokens = {key(t) for t in re.split(r"[^\w]+|_", label)}
@@ -668,11 +776,32 @@ class Page(metaclass=Frozen):
             letters = choices and all(re.fullmatch(r"(?:\d{1,3}(?:[.,/-]\d+)?|[XSML]{1,4}|\d?XL|one size|\d+ ?(?:ml|cm|l|g|kg))", c, re.I) for c in choices)
             if tokens & set(names) or (field == "sizes" and letters and not re.search(r"qty|quant|cantidad|menge", label, re.I)):
                 return choices
+        groups = {}
+        for n in self.nodes("input[type=radio]"):
+            groups.setdefault(n.get("name"), []).append(n)
+        for name, inputs in groups.items():
+            box = next((a for a in inputs[0].ancestors if len([x for x in a.select("input[type=radio]") if x.get("name") == name]) == len(inputs)), None)
+            legend = box and (box.one("legend") or next((a.one("legend") for a in [*box.ancestors][:2] if a.tag == "fieldset"), None))
+            said = [legend.text if legend else "", name or "", *[_label_before(x) for x in ([box, *[*box.ancestors][:2]] if box else [])]]
+            if {key(t) for x in said for t in (x, *re.split(r"[^\w]+|_", x)) if t} & set(names):
+                got = []
+                for n in inputs:
+                    label = next((a for a in n.ancestors if a.tag == "label"), None) or (self.dom.one(f'label[for="{n.get("id")}"]') if n.get("id") and '"' not in n.get("id") else None)
+                    got.append(n.get("title") or (label.text or label.get("aria-label") or label.get("title") if label else None) or n.get("aria-label") or n.get("value"))
+                return plain([x for x in got if x])
         for n in self.nodes():
             name = {key(t) for t in re.split(r"[^\w]+|_", f"{n.get('class') or ''} {n.get('id') or ''} {n.get('aria-label') or ''} {n.get('data-option-name') or ''}")}
             if name & set(names) and n.tag in ("ul", "ol", "div", "fieldset"):
                 items = [c for c in n.walk() if c is not n and c.tag in ("li", "label", "button", "a", "input") and not any(d.tag in ("li", "label", "button", "a") for d in c.walk() if d is not c)]
                 got = [c.text or c.get("title") or c.get("aria-label") or c.get("value") for c in items]
+                got = [x for x in dict.fromkeys(got) if x and len(x) < 40]
+                if got:
+                    return got
+        for n in self.nodes():  # a label, then buttons that may name their choice only in an attribute
+            if len(n.text) < 40 and key(re.sub(r"\W+$", "", n.text)) in names and n.parent and n.tag in ("span", "p", "label", "div", "h3", "h4", "h5", "strong", "b", "legend", "dt") and not n.one("button, a, input"):
+                after = n.parent.children[n.parent.children.index(n) + 1:]
+                items = [c for x in after if isinstance(x, Node) for c in x.walk() if c.tag in ("button", "a", "input") or c is x and c.tag in ("span", "label", "li") and c.get("title")]
+                got = [re.sub(r"^.*\b(?:" + "|".join(map(re.escape, names)) + r")\b\W*", "", c.text or c.get("title") or c.get("aria-label") or c.get("value") or c.get("alt") or "", flags=re.I).strip() for c in items]
                 got = [x for x in dict.fromkeys(got) if x and len(x) < 40]
                 if got:
                     return got
@@ -698,7 +827,7 @@ class Page(metaclass=Frozen):
                 return any(said)
             for path, v in walk(self.data):
                 k = key(re.split(r"[.\]]", path)[-1]) if path else ""
-                if re.fullmatch(r"(?:is_)?(?:available|in_stock|instock|stock|availability|inventory|stock_quantity|purchasable|salable)", k) and isinstance(v, (bool, int, str)):
+                if re.fullmatch(r"(?:is_)?(?:available|in_stock|on_stock|instock|stock|availability|inventory|stock_quantity|purchasable|salable)", k) and isinstance(v, (bool, int, str)):
                     said.append(v if isinstance(v, bool) else v > 0 if isinstance(v, int) else not SOLD_OUT.search(v.replace("_", " ")) and v.lower() not in ("false", "0", "no", "outofstock"))
                 elif re.fullmatch(r"(?:is_)?sold_?out|out_of_stock", k):
                     said.append(not v)
@@ -725,9 +854,35 @@ class Page(metaclass=Frozen):
                 return " ".join(x for x in named.split("\n") if shares(x)) or named
             if named and len(named) < 80:
                 return named
+            told = self._data_field("composition")
+            told = ", ".join(map(str, told)) if isinstance(told, list) else str(told or "")
+            if shares(told) and len(told) < 300:
+                return told
             hits = [l for l in self.lines if shares(l) and len(l) < 300]
             return hits[0] if hits else str(value) if value else None
         return self._once("composition", make)
+
+
+def _devalue(flat_):
+    """Nuxt and SvelteKit send JSON as one list whose objects hold positions in it: [{"name": 1}, "Lamp"] is {"name": "Lamp"}."""
+    first = flat_[0] if flat_ else None
+    if len(flat_) < 4 or not isinstance(first, (dict, list)) or not first or not all(type(i) is int and -9 < i < len(flat_) for i in (first.values() if isinstance(first, dict) else first if not isinstance(first[0], str) else first[1:])):
+        return flat_
+    left = [200_000]
+
+    def at(i, depth=0):
+        left[0] -= 1
+        if type(i) is not int or not 0 <= i < len(flat_) or depth > 30 or left[0] < 0:
+            return None
+        v = flat_[i]
+        if isinstance(v, dict):
+            return {k: at(x, depth + 1) for k, x in v.items()}
+        if isinstance(v, list):
+            if v and isinstance(v[0], str):  # ["Reactive", 4]
+                return at(v[1], depth + 1) if len(v) == 2 else None
+            return [at(x, depth + 1) for x in v]
+        return v
+    return at(0)
 
 
 def _types(x):
@@ -754,6 +909,8 @@ def _label_before(node):
     return text if len(text) < 40 and not re.search(r":\s*\S", text) else ""
 
 
+DOLLARS = ((r"australian dollar|\bAUD\b", "AUD"), (r"canadian dollar|\bCAD\b", "CAD"), (r"new zealand dollar|\bNZD\b", "NZD"), (r"singapore dollar|\bSGD\b", "SGD"), (r"hong kong dollar|\bHKD\b", "HKD"))
+DOLLAR_SITES = ((".au", "AUD"), (".ca", "CAD"), (".nz", "NZD"), (".sg", "SGD"), (".hk", "HKD"), (".mx", "MXN"))
 ZERO_DECIMAL = {"JPY", "KRW", "CLP", "VND", "ISK", "IDR", "COP", "HUF", "PYG"}
 
 
@@ -767,10 +924,13 @@ def _json_prices(data, shown, cents=None):
         if not amount or not re.search(r"pri[cx]e?|amount|cost|precio|prix|preis|rrp|msrp", path, re.I) or re.search(r"tax|vat|ship|discount_?(?:percent|rate)|percent|saving|unit|installment", path, re.I):
             continue
         last = key(re.split(r"[.\]]", path)[-1])
-        if re.search(r"list|orig|regular|compare|was|old|rrp|msrp|before|strike|full|crossed", last):
+        if re.search(r"list|orig|regular|compare|was|old|rrp|msrp|before|strike|full|crossed|previous", last):
             before.append(amount)
         elif re.search(r"sale|now|current|final|special|discounted|reduced|promo|min|low", last):
             now.append((amount, v))
+        elif re.search(r"(?<!whole)sale|discounted|special|reduced|promo", path, re.I):  # price.discounted.value.amount
+            now.append((amount, v))
+            before += [x for x, _ in plain[:1] if x > amount]
         else:
             plain.append((amount, v))
     current = now or plain or [(x, x) for x in before]

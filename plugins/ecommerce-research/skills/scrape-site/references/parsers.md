@@ -24,7 +24,7 @@ class Parser(PageParser):
 | `CENTS = True` | Prices in the site's JSON are in cents |
 | `RENDER = True` | Run the page's JavaScript in Chrome first. Slow: prefer `DATA` |
 
-`SELECT` places: `"css"`, `"css@attribute"`, `"label: Text"`, `"json: path.to[0].value"`, `"schema: offers.price"`, `"crumb: 1"` (counted from 0, or from the end with -1). In a `ROWS` parser they are relative to the row.
+`SELECT` places: `"css"`, `"css@attribute"`, `"label: Text"`, `"json: path.to[0].value"`, `"schema: offers.price"`, `"crumb: 1"` (counted from 0, or from the end with -1). In a `ROWS` parser they are relative to the row, and `"before: h3"` is the last such heading above it, for lists in groups.
 
 `fix` gets a `page` with `.title`, `.lines` (clean text), `.facts` (label to value), `.data` (the page's JSON), `.schema` (the record's structured data; all of it is in `.schemas`), `.crumbs` (breadcrumb names, in order), `.dom.select("css")`, `.dom.one("css")`; elements have `.text` and `.get("attribute")`.
 

@@ -25,7 +25,7 @@ scout.py draft URL --fields title,company,location      any other site: the colu
 It says so if the site is already solved: then go to step 3. Another list on the same site gets a solution of its own if the saved parser doesn't read it. Otherwise it finds the records (sitemap, lists, tables, the site's own JSON, or the page after its JavaScript), writes a parser in `scout-data/parsers/`, tests it on 20 records and prints a sample.
 
 - `PASSED`: compare the sample with one real page. `look RECORD_URL` prints what it holds in a few lines. Can each value be right? Lining is not the main fabric, and "from 9 €/month" is not a price.
-- `FIX` or `CHECK` lines: correct the parser, then `test URL`. Most fixes are one line; see [references/parsers.md](references/parsers.md). `look URL WORD...` says where on the page a text is.
+- `FIX` or `CHECK` lines: correct the parser, then `test URL`. Most fixes are one line; see [references/parsers.md](references/parsers.md). `look URL WORD...` says where on the page a text is, and `look URL --html CSS` prints matching elements. `Not read` is text the parser did not use: is a field in it?
 - A field the site really does not publish: `--allow-missing FIELD`. The test refuses that when pages seem to have it. Look at the page it names; only if the test is wrong, add `--sure "why"`.
 - An address that answers 404 may have a typo: find the likely one, tell the user, and go on.
 

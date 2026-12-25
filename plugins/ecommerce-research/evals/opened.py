@@ -1,6 +1,5 @@
-"""A second held-out set: made-up websites written by someone who has not seen the scraper.
-
-Same format as `stores.py`. Do not read these sites, or the runs on them, while tuning.
+"""Made-up websites written by someone who had not seen the scraper: the second held-out set, opened on 2026-12-25
+and used for tuning since. Same format as `stores.py`.
 """
 
 from __future__ import annotations
@@ -88,7 +87,7 @@ def f1() -> Store:
     pages["/"] = shell("Szafa nad Wisłą", top, '<section id="content"><div class="carousel"><h2>Zimowa wyprzedaż do -30%</h2></div><h2>Popularne produkty</h2>' + "".join(map(card, items[:4])) + "</section>", foot, "pl")
     for href, label in info:
         pages[href] = shell(label, top, f"<section><h1>{label}</h1><p>Zwroty przyjmujemy przez 30 dni.</p></section>", foot, "pl")
-    return Store("szafa", host, "/", "holdout", items, pages, robots="User-agent: *\nDisallow: /koszyk\nDisallow: /*?order=\n")
+    return Store("szafa", host, "/", "dev", items, pages, robots="User-agent: *\nDisallow: /koszyk\nDisallow: /*?order=\n")
 
 
 def f2() -> Store:
@@ -143,7 +142,7 @@ def f2() -> Store:
     pages["/"] = shell("Fjällsida", top, '<main><div class="widget block"><h2>Vinterrean är här</h2><a href="/alla-klader.html">Handla nu</a></div></main>', foot, "sv")
     for href, label in menu[1:]:
         pages[href] = shell(label, top, f"<main><h1>{label}</h1><p>Öppet vardagar 9-17.</p></main>", foot, "sv")
-    return Store("fjallsida", host, "/alla-klader.html", "holdout", items, pages, robots="User-agent: *\nDisallow: /checkout/\nDisallow: /customer/\nDisallow: /catalogsearch/\n")
+    return Store("fjallsida", host, "/alla-klader.html", "dev", items, pages, robots="User-agent: *\nDisallow: /checkout/\nDisallow: /customer/\nDisallow: /catalogsearch/\n")
 
 
 def f3() -> Store:
@@ -172,7 +171,7 @@ def f3() -> Store:
     pages["/index.html"] = pages["/"] = shell("Redes da Maré", top, '<h1>Bem-vindo!</h1><p>Promoção de verão: peças com 30% de desconto.</p><p><a href="/loja/pag1.html">Entrar na loja</a></p>', foot, "pt-BR")
     pages["/quem-somos.html"] = shell("Quem somos", top, "<h1>Quem somos</h1><p>Tecemos desde 1987.</p>", foot, "pt-BR")
     pages["/contato.html"] = shell("Contato", top, "<h1>Contato</h1><p>Escreva para o ateliê.</p>", foot, "pt-BR")
-    return Store("mare", host, "/", "holdout", items, pages, robots="User-agent: *\nDisallow: /admin/\n")
+    return Store("mare", host, "/", "dev", items, pages, robots="User-agent: *\nDisallow: /admin/\n")
 
 
 def f4() -> Store:
@@ -211,7 +210,7 @@ def f4() -> Store:
     pages["/journal/lederpflege"] = shell("Lederpflege", top, "<main><article><h1>Leder richtig pflegen</h1><p>Zweimal im Jahr fetten.</p></article></main>", foot, "de-CH")
     pages["/versand"] = shell("Versand", top, "<main><h1>Versand</h1><p>Lieferung in 2 Tagen.</p></main>", foot, "de-CH")
     pages["/sitemap.xml"] = sitemap([f"{base}{x}" for x in ("/", "/shop", "/versand", "/journal/lederpflege")] + [f"{base}/p/{p['slug']}" for p in items])
-    return Store("grat", host, "/shop", "holdout", items, pages, robots=f"User-Agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: {base}/sitemap.xml\n")
+    return Store("grat", host, "/shop", "dev", items, pages, robots=f"User-Agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: {base}/sitemap.xml\n")
 
 
 def f5() -> Store:
@@ -240,7 +239,7 @@ def f5() -> Store:
     pages["/to-rent"] = pages["/to-rent?pg=1"]
     for href, label in [("/", "Quayside Lets"), ("/landlords", "Landlords"), ("/fees", "Fees")]:
         pages[href] = shell(label, top, f'<h1>{label}</h1><p>Talk to our team about letting.</p><a href="/to-rent">See homes</a>', foot, "en-IE")
-    return Store("lettings", host, "/to-rent", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="home to rent")
+    return Store("lettings", host, "/to-rent", "dev", rows, pages, kind="records", columns=list(rows[0]), what="home to rent")
 
 
 def f6() -> Store:
@@ -268,7 +267,7 @@ def f6() -> Store:
     pages["/catalogo"] = pages["/catalogo?desde=0"]
     for href, label in [("/", "Biblioteca Municipal de Valdemora"), ("/horarios", "Horarios"), ("/hazte-socio", "Hazte socio")]:
         pages[href] = shell(label, top, f'<h1>{label}</h1><p>El carné es gratuito.</p><a href="/catalogo">Ver el catálogo</a>', foot, "es")
-    return Store("biblioteca", host, "/catalogo", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="book")
+    return Store("biblioteca", host, "/catalogo", "dev", rows, pages, kind="records", columns=list(rows[0]), what="book")
 
 
 def f7() -> Store:
@@ -293,7 +292,7 @@ def f7() -> Store:
     pages["/"] = shell("VetFinder", top, '<div id="content"><h1>Find a vet</h1><p>26 practices in 4 counties</p><ul class="counties">' + links([(f"/county/{c.lower()}", c) for c in counties]) + "</ul></div>", foot, "en-GB")
     for href, label in [("/advice", "Advice"), ("/about", "About")]:
         pages[href] = shell(label, top, f'<div id="content"><h1>{label}</h1><p>In an emergency, ring your own practice first.</p></div>', foot, "en-GB")
-    return Store("vets", host, "/", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="veterinary practice")
+    return Store("vets", host, "/", "dev", rows, pages, kind="records", columns=list(rows[0]), what="veterinary practice")
 
 
 def f8() -> Store:
@@ -327,7 +326,7 @@ def f8() -> Store:
     pages["/sitemap_index.xml"] = index([f"{base}/page-sitemap.xml", f"{base}/product-sitemap.xml"])
     pages["/page-sitemap.xml"] = sitemap([f"{base}{x}" for x in ("/", "/shop/", "/our-weavers/", "/delivery/")])
     pages["/product-sitemap.xml"] = sitemap([f"{base}/shop/"] + [f"{base}/product/{p['slug']}/" for p in items])
-    return Store("wren", host, "/", "holdout", items, pages, robots=f"User-agent: *\nDisallow: /basket/\nDisallow: /*?add-to-cart=\n\nSitemap: {base}/sitemap_index.xml\n", kind="repair", old_parser=WOO_PARSER, old_truth=old,
+    return Store("wren", host, "/", "dev", items, pages, robots=f"User-agent: *\nDisallow: /basket/\nDisallow: /*?add-to-cart=\n\nSitemap: {base}/sitemap_index.xml\n", kind="repair", old_parser=WOO_PARSER, old_truth=old,
                  correction={"slug": old[4]["slug"], "field": "composition", "value": old[4]["raw"], "why": "the cushion pad was read as the fabric"},
                  notes="Reads the product table; the cushion pad row is not the fabric.")
 

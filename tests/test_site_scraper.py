@@ -218,3 +218,85 @@ def test_a_site_can_hold_two_solutions(site: Site, tmp_path: Path) -> None:
         assert "Already solved" in run(folder, *clubs)[1]
         assert "15 records in" in run(folder, "crawl", site.url + "/clubs")[1]
         assert "30 records in" in run(folder, "crawl", site.url + "/jobs")[1]
+
+
+def shop(site: Site, extra: str, n: int = 24, listed: int | None = None, total: str = "") -> None:
+    cells = "".join(f'<a href="/p/{i}-lamp">Lamp {i}</a>' for i in range(listed or n))
+    site.pages["/shop"] = f"<main><h1>Lamps</h1><p>{total}</p>{cells}</main>"
+    for i in range(n):
+        site.pages[f"/p/{i}-lamp"] = (f'<main><p class="breadcrumbs"><a href="/">Home</a> <a href="/shop">Lamps</a></p><h1>Lamp {i}</h1><img src="/i/{i}.jpg">'
+                                      f"<p class=price>€{i + 20}.50</p>{extra}</main>")
+
+
+def test_a_missing_field_is_never_waived_in_silence(site: Site, tmp_path: Path) -> None:
+    shop(site, "<p>Zusatz: Messing gebürstet</p>")
+    code, out = run(tmp_path, "draft", f"{site.url}/shop")
+    assert code == 1 and "colors, composition, style_ref: not found" in out and "Messing gebürstet" in out, out
+
+
+def test_records_the_site_counts_but_the_parser_misses_fail_the_test(site: Site, tmp_path: Path) -> None:
+    shop(site, "", listed=12, total="24 products")
+    code, out = run(tmp_path, "draft", f"{site.url}/shop")
+    assert code == 1 and "the site says 24 records, 12 were found" in out, out
+    site.pages["/sitemap.xml"] = "<urlset>" + "".join(f"<url><loc>{site.url}/p/{i}-lamp</loc></url>" for i in range(24)) + "</urlset>"
+    _, out = run(tmp_path / "b", "draft", f"{site.url}/shop")
+    assert "24 records found" in out, out
+
+
+def page(body: str, url: str = "http://a.example/p/1") -> Page:
+    return Page(f"<main><h1>Lamp</h1>{body}</main>", url)
+
+
+def test_text_already_read_is_not_reported_as_left() -> None:
+    p = page("<dl><dt>Rating</dt><dd>B3</dd><dt>Wattage</dt><dd>40</dd></dl><p>Now in green</p>")
+    assert p.left_over({"title": "Lamp", "rating": "B3"}) == ["Wattage", "40", "Now in green"]
+
+
+@pytest.mark.parametrize("body, now, before, currency", [
+    ("<div>Was: <span class=price>$90.00</span></div><div><b>Now:</b> <span class=price>$60.00</span></div><p>Prices are in Australian dollars.</p>", 60, 90, "AUD"),
+    ("<p class=price><del><span>£<b>1,400.95</b></span></del> <ins><span>£<b>900.50</b></span></ins></p>", 900.5, 1400.95, "GBP"),
+    ("<p class=price>CHF 1’262.95</p>", 1262.95, None, "CHF"),
+])
+def test_prices_as_shops_write_them(body: str, now: float, before: float | None, currency: str) -> None:
+    assert page(body).prices() == (now, before, currency)
+
+
+@pytest.mark.parametrize("body", [
+    '<div><span>Kleur</span><button aria-label="Kies kleur Rood"></button><button aria-label="Kies kleur Blauw"></button></div>',
+    '<fieldset><legend>Colour</legend><label><input type=radio name=c value=1> Rood</label><label><input type=radio name=c value=2> Blauw</label></fieldset>',
+    '<div><p>Cor</p><button title="Rood"></button><button title="Blauw"></button></div>',
+    '<script type="text/x-config">{"attributes": [{"code": "color", "options": [{"label": "Rood"}, {"label": "Blauw"}]}]}</script>',
+])
+def test_colors_behind_buttons_radios_and_settings(body: str) -> None:
+    assert page(body).options("colors") == ["Rood", "Blauw"]
+
+
+def test_json_as_frameworks_send_it() -> None:
+    nuxt = '<script type="application/json">[{"product": 1}, {"name": 2, "price": 3, "reference": 4}, "Lamp", 60.5, "L-7"]</script>'
+    assert page(nuxt).data == {"name": "Lamp", "price": 60.5, "reference": "L-7"}
+    inner = json.dumps('5:["$","$L9",null,{"product":{"name":"Lamp","price":60.5,"key":"L-7"}}]\n')
+    assert page(f"<script>self.__next_f.push([1,{inner}])</script>").data["key"] == "L-7"
+
+
+def test_a_heading_above_a_group_belongs_to_its_rows() -> None:
+    p = Page('<h3 class="m">Art</h3><ul><li class="r">x</li></ul><h3 class="m">Law</h3><ul><li class="r">y</li></ul>', "http://a.example/")
+    assert [Page("", p.url, scope=n).pick("before: h3.m") for n in p.dom.select("li.r")] == ["Art", "Law"]
+
+
+@pytest.mark.parametrize("link, url", [
+    ('<a href="/list.php?cat=2&str=2">[2]</a> <a href="/list.php?cat=2&str=3">[3]</a>', "/list.php?cat=2&str=2"),
+    ('<a href="/list?from=20"><img src="r.gif" alt="Siguiente"></a>', "/list?from=20"),
+    ('<a href="/list?start=12">Meer tonen</a>', "/list?start=12"),
+])
+def test_the_next_page_under_other_names(link: str, url: str) -> None:
+    assert next_page(Page(f"<main>{link}</main>", "http://a.example/list.php?cat=2&str=1"), set()) == "http://a.example" + url
+
+
+def test_numbered_lists_nobody_opened_fail_the_test(site: Site, tmp_path: Path) -> None:
+    shop(site, "<p>Color: Red</p><p>Material: Brass</p><p>SKU: L1</p>")
+    run(tmp_path, "draft", f"{site.url}/shop")
+    parser = next((tmp_path / "parsers").glob("*.py"))
+    parser.write_text(parser.read_text().replace("(PageParser):", '(PageParser):\n    LISTS = ["/list-1"]'))
+    site.pages["/list-1"] = '<main><h1>More</h1><a href="/p/3-lamp">Lamp 3</a><a href="/list-5">Older</a></main>'
+    code, out = run(tmp_path, "test", f"{site.url}/shop")
+    assert code == 1 and "1 numbered list pages were not opened" in out and "Color: Red" not in out, out

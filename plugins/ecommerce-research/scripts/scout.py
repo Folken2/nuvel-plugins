@@ -272,7 +272,7 @@ def visible_lines(markup):
 
 
 LABELS = re.compile(r"\b(?:tejidos?|exterior|interior|principal|secundario|desmontable|forro|relleno|cuerpo|mangas?|outer|shell|lining|main|body|fabric|material|composition|upper|"
-                    r"tissu|matière|doublure|tessuto|fodera|tomaia|imbottitura|obermaterial|futter|stoff|sohle)\b", re.I)
+                    r"tissu|matière|doublure|tecido|forro|yttertyg|foder|podszewka|wierzch|materiał|aussenmaterial|außenmaterial|innenfutter|buitenkant|voering|tessuto|fodera|tomaia|imbottitura|obermaterial|futter|stoff|sohle)\b", re.I)
 NOT_FIBRE = re.compile(r"\b(?:el|la|los|las|le|les|the|of|off|der|die|das|il|gli|your|our|discount|descuento)\b", re.I)
 
 
@@ -283,17 +283,17 @@ def fibres(raw):
     raw = LABELS.sub(" . ", raw)
     num, word = r"(\d{1,3}(?:[.,]\d+)?)\s*%", r"([^\W\d]+(?: [^\W\d]+)*)"
     lead = re.search(r"[^\W_]", raw)
-    if lead and lead.group().isdigit():
-        pairs = re.findall(num + r"\s*(?:de )?" + word, raw)
-    else:
-        pairs = [(n, w) for w, n in re.findall(word + r"\s*" + num, raw)]
-    out, total = defaultdict(float), 0.0
-    for n, w in pairs:
-        out[w.lower()] += float(n.replace(",", "."))
-        total += float(n.replace(",", "."))
-        if total >= 99.5:
-            break
-    return dict(out) if abs(total - 100) <= .5 and not any(NOT_FIBRE.search(w) for w in out) else {}
+    ways = [re.findall(num + r"\s*(?:de )?" + word, raw), [(n, w) for w, n in re.findall(word + r"\s*" + num, raw)]]
+    for pairs in ways if lead and lead.group().isdigit() else ways[::-1]:
+        out, total = defaultdict(float), 0.0
+        for n, w in pairs:
+            out[w.lower()] += float(n.replace(",", "."))
+            total += float(n.replace(",", "."))
+            if total >= 99.5:
+                break
+        if abs(total - 100) <= .5 and not any(NOT_FIBRE.search(w) for w in out):
+            return dict(out)
+    return {}
 
 
 # A site skill is a folder: parser.py, checks.json (known-good products) and SKILL.md (notes).
@@ -514,6 +514,7 @@ def cmd_test(a, workdir):
 
 
 def run_test(f, a, workdir, total=None):
+    from pages import MATERIALS, Page, key, names_for
     cls, sha, path = load_parser(f.key, workdir)
     parser = cls(f)
     columns = columns_of(parser)
@@ -568,7 +569,40 @@ def run_test(f, a, workdir, total=None):
     unread = [p["composition"] for p in products if not columns and "%" in (p.get("composition") or "") and not p["fibres"]]
     if len(unread) > .2 * len(sample):
         failures.append(f"composition: {len(unread)} texts do not add up to 100%, such as {brief(unread[0], 120)!r}")
-    waived = sorted({*waived, *absent})
+    if total and not partial and not sure and total - len(items) > .15 * total:
+        failures.append(f"the site says {total} records, {len(items)} were found. Find the address of the second page (`look {a.url} --html a`) or the other lists, and put them in LISTS")
+    unopened = getattr(parser, "unopened", [])
+    if unopened and not partial and not sure:
+        failures.append(f"{len(unopened)} numbered list pages were not opened, such as {unopened[0]}. Put them in LISTS")
+    extra = {} if columns else next((x for x in (Page(f.pages[p["url"]], p["url"]).unread(p) for p in products[:5] if p["url"] in f.pages) if x), {})
+    notice, notes = "", []
+    if absent or failures or not before:  # what one page says that the parser did not read: the reader can't know every wording
+        shown_ = [p for p in products if (f.pages.get(p["url"]) or "{").lstrip()[:1] not in "{["]
+        lacking = [p for p in shown_ if any(p.get(n) in (None, "", []) for n in absent)]
+        p = max((lacking or shown_)[:6], key=lambda x: len(f.pages[x["url"]]), default=None)
+        rest = Page(f.pages[p["url"]], p["url"]).left_over(p) if p else []
+        if rest:
+            notice = f"Not read, on {p['url']} (menus and small print are fine): " + brief(" | ".join(rest[:40]), 1100)
+        rows = getattr(parser, "ROWS", None)
+        if rows and failures and a.url in f.pages:
+            row = Page(f.pages[a.url], a.url).dom.one(rows)
+            above = [n for n in row.parent.parent.walk() if re.fullmatch("h[1-6]", n.tag)][:4] if row and row.parent and row.parent.parent else []
+            if row:
+                notice = "One row, as elements: " + brief(" ".join(f"<{n.tag}" + (f'.{n.get("class")}' if n.get("class") else "") + "> " + " ".join(" ".join(c for c in n.children if isinstance(c, str)).split()) for n in row.walk()), 900)
+                notice += "".join(f"\nHeading near the rows: {n.tag}.{n.get('class') or ''} {brief(n.text)}" for n in above if n not in row.walk())
+        some = [n for n in absent if any(p.get(n) not in (None, "", []) for p in products)]
+        for n in some:  # read on some pages: the others lack it, unless one of them has its label or a fabric
+            blank_ = [p for p in lacking if p.get(n) in (None, "", [])]
+            pages_ = [Page(f.pages[p["url"]], p["url"]) for p in blank_[:8]]
+            hint = next((l for g in pages_ for l in g.lines if key(l.split(":")[0]) in names_for(n) or n == "composition" and MATERIALS.search(l) and "%" in l), None)
+            if not hint:
+                absent.remove(n)
+                waived = sorted({*waived, n})
+                notes.append(f"CHECK: {n} is blank on {len(blank_)} of {len(products)}, such as {blank_[0]['url']}. Its text is below: is it there?")
+        if absent and (rest or extra):
+            failures.append(f"{', '.join(absent)}: not found. If the text below or a CHECK line has it, add a SELECT; if the site really does not publish it, `test URL --allow-missing {' '.join(absent)}`")
+        elif absent:
+            waived = sorted({*waived, *absent})
     ok = not failures and len(errors) <= 1
     if ok:
         with open_db(workdir) as db:
@@ -580,7 +614,7 @@ def run_test(f, a, workdir, total=None):
     print(f"{'PASSED' if ok else 'NOT PASSED'}: {len(items)}{f' records in the first {LISTS_TO_TEST} list pages; the crawl reads the rest' if partial else ' records found'}, {len(products)} of {len(sample)} sampled ones read. Parser: {path}")
     if total and partial:
         print(f"The site says {total} records.")
-    elif total and total - len(items) > .02 * total:
+    elif total and total - len(items) > .02 * total and not (total - len(items) > .15 * total and not sure):
         print(f"CHECK: the site says {total} records, {len(items)} were found.")
     if len(items) < 10 and not partial:
         print(f"CHECK: only {len(items)} records. If the site has more, put the pages that list them in LISTS.")
@@ -590,21 +624,25 @@ def run_test(f, a, workdir, total=None):
         print(f"FIX {x}")
     for x in errors[:3]:
         print(f"ERROR {x}")
+    for n in notes:
+        print(n)
+    if notice:
+        print(notice)
     raw = next((t for u, t in reversed(f.pages.items()) if t.lstrip()[:1] == "{"), None) if failures else None
     if raw:  # a site read through its JSON: show what else is there
         from pages import walk
         plain = [f"{k}: {brief(v, 50)}" for k, v in walk(json.loads(raw)) if not isinstance(v, (dict, list)) and v not in (None, "")]
         print("One record's JSON, for SELECT such as {\"category\": \"json: path\"}:\n  " + "\n  ".join(plain[:40]))
     if not raw and not columns:
-        from pages import Page
-        extra = next((x for x in (Page(f.pages[p["url"]], p["url"]).unread(p) for p in products[:5] if p["url"] in f.pages) if x), {})
         if extra:
             print("CHECK: the page's JSON also has " + " | ".join(f"{k}: {brief(v, 40)}" for k, v in list(extra.items())[:14]) + '. If one is a field above, SELECT = {"category": "json: name"}.')
     if seen and sure:
         print(f"Accepted differences ({sure}): {', '.join(seen)}")
-    if absent:
-        print(f"Not on these pages as far as the reader can tell: {', '.join(absent)}. Open one product to confirm before saying the site does not publish them.")
     print("Filled:", ", ".join(f"{k} {v}" for k, v in fields.items()))
+    blank = {k: next((p["url"] for p in products if p.get(k) in (None, "", [])), None) for k in columns or ()}
+    blank = {k: u for k, u in blank.items() if u and any(p.get(k) not in (None, "", []) for p in products)}
+    if blank:
+        print("Blank on some, fine if the page has none: " + ", ".join(f"{k} on {u}" for k, u in blank.items()))
     shown = list(columns) if columns else ["title", "category", "price", "price_original", "currency", "available", "colors", "sizes", "style_ref", "composition", "image"]
     print("Sample, to compare with the pages:")
     odd = [p for p in products if not columns and p["price_original"]][:1]
@@ -703,7 +741,8 @@ def cmd_look(a, workdir):
     text, final = f.resolve(a.url)
     if text.lstrip()[:1] not in "{[" and not Page(text, final).title:
         behind = json_behind(f, a.url, workdir)
-        print("This page is empty without JavaScript." + (" The JSON its parser reads:" if behind else ""))
+        if behind or len(" ".join(Page(text, final).lines)) < 200:
+            print("This page is empty without JavaScript." + (" The JSON its parser reads:" if behind else ""))
         text = behind or text
     if text.lstrip()[:1] in "{[":
         for p, v in list(walk(json.loads(text)))[:4000]:
@@ -714,6 +753,12 @@ def cmd_look(a, workdir):
                     break
         return 0
     page = Page(text, final)
+    if a.html:  # the markup itself, for what the summary does not explain
+        found = page.dom.select(a.html)
+        print(f"{len(found)} match {a.html}")
+        for n in found[-a.limit:]:  # paging links come last
+            print("  " + brief(f"<{n.tag} " + " ".join(f'{k}="{v}"' for k, v in n.attrs.items()) + f"> {n.text}", 260))
+        return 0
     if a.words:
         for w in a.words:
             hits = []
@@ -916,6 +961,7 @@ def cmd_save(a, workdir):
     forget_pages(key, workdir)
     shared = share(folder)
     print(f"Saved {folder} with {len(baseline)} known records and {len(old.get('corrections', []))} corrections.")
+    print(f"To correct it later, copy its parser.py to {draft_path(key, workdir)}, change it there, then `test` and `save`.")
     print(f"In the library, so any folder or agent on this computer can reuse it: {shared}" if shared else f"The library {library()} is not writable here: only this folder has it.")
     if "(Write here what is particular" in notes.read_text(encoding="utf-8"):
         print(f"Write its notes in {notes}, or pass --notes.")
@@ -1157,7 +1203,9 @@ def main(argv=None):
         elif name == "look":
             s.add_argument("words", nargs="*", help="show only where these texts are")
             s.add_argument("--limit", type=int, default=30)
+            s.add_argument("--html", metavar="CSS", help="print the elements that match, with their attributes")
         elif name == "save":
+            s.add_argument("--allow-missing", nargs="*", help=argparse.SUPPRESS)  # kept from the test already
             s.add_argument("--notes", help="what is particular to this site, in your own words")
             s.add_argument("--accept-changes", action="store_true", help="replace the known records; only after the user agrees")
         elif name == "correct":

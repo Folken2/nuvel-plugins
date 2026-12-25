@@ -84,6 +84,9 @@ def _cell(got: object, want: object) -> bool:
     if isinstance(want, int):
         number = re.search(r"\d+(?:\.\d+)?", str(got or ""))
         return bool(number) and float(number.group()) == want
+    if re.fullmatch(r"(?:[€$£]\s*[\d\s.,]+|[\d\s.,]+(?:[€$£]|kr\.?|zł|Kč))", str(want).strip()) and re.fullmatch(r"\d+(?:\.\d+)?", str(got or "")):  # a price as a number is right too
+        digits = re.sub(r"[^\d.,]", "", str(want))
+        return float(re.sub(r"[.,](?=\d{3})", "", digits).replace(",", ".")) == float(got)
     got = _text(got)
     if re.fullmatch(r"\d{4}-\d\d-\d\d", str(want)):
         return got[:10] == want

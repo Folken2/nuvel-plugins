@@ -4,10 +4,13 @@ from __future__ import annotations
 import json, re
 from urllib.parse import urljoin, urlsplit
 
-from pages import Page, dig, flat, key, names_for, number, walk
+from pages import Page, dig, flat, key, names_for, number, unlabel, walk
 from scout import Frozen, HttpError, ScoutError
 
-NEXT = re.compile(r"(?:next|siguiente|suivante?|successiv[ao]|weiter|nächste|próxim[ao]|volgende|older|show more|load more|ver más|voir plus|mehr anzeigen|»|›|→|>)", re.I)
+NEXT = re.compile(r"(?:next|siguiente|suivante?|successiv[ao]|weiter|nächste|próxim[ao]|volgende|older|show more|load more|ver más|voir plus|afficher plus|mehr anzeigen|meer (?:tonen|laden)|carregar mais|mostra altri|vis flere|visa fler|næste|neste|nästa|následující|další|następna|więcej|sonraki|seuraava|»|›|→|>)", re.I)
+
+
+LIST_PAGE = re.compile(r"/(?:page|pagina|página|pag|seite|strona|sida|side)[/_-]?\d+(?:\.\w+)?/?$", re.I)
 
 
 def path_of(url):
@@ -46,8 +49,9 @@ def next_page(page, seen, records=None):
     for n in page.dom.select("a[href]"):
         if n.get("href").startswith(("#", "javascript")) or len(n.text) > 30 or not fresh(n.get("href")) or records and re.fullmatch(records, path_of(fresh(n.get("href")))):
             continue
-        name = f"{n.get('class') or ''} {n.parent.get('class') or '' if n.parent else ''} {n.get('aria-label') or ''} {n.get('title') or ''}"
-        text = re.sub(r"\s*(?:page|página|seite|pagina|results|entries|posts)?\s*[»›→>]*$", "", n.text, flags=re.I) or n.text
+        alt = " ".join(i.get("alt") or i.get("title") or "" for i in n.select("img")) if not n.text else ""
+        name = f"{alt} {n.get('class') or ''} {n.parent.get('class') or '' if n.parent else ''} {n.get('aria-label') or ''} {n.get('title') or ''}"
+        text = re.sub(r"\s*(?:page|página|seite|pagina|results|entries|posts)?\s*[»›→>]*$", "", n.text or alt, flags=re.I) or n.text or alt
         if NEXT.fullmatch(text) or re.search(r"(?:^|[\s_-])next\b|siguiente|suivant", name, re.I):
             return fresh(n.get("href"))
         if NEXT.match(text) and len(text.split()) < 4:  # "Next month"
@@ -59,10 +63,10 @@ def next_page(page, seen, records=None):
             if isinstance(v, str) and key(path.split(".")[-1]) in ("next", "next_page", "next_url", "next_page_url") and re.match(r"(?:https?:/)?/\S+$|\?\S+$", v) and fresh(v):
                 return fresh(v)
     # numbered links: the one after this page's number
-    m = re.search(r"([?&](?:page|p|pg|paged|pagina|page_num|seite)=|/(?:page|pagina|seite)[/-]?)(\d+)", here)
+    m = re.search(r"([?&](?:page|p|pg|paged|pagina|page_num|seite|str|strona|strana|side|sida|sayfa|seite_nr)=|/(?:page|pagina|página|pag|seite|strona|sida|side)[/_-]?)(\d+)", here)
     number_now = int(m.group(2)) if m else 1
     for n in page.dom.select("a[href]"):
-        if n.text == str(number_now + 1) and re.search(rf"(?<!\d){number_now + 1}(?!\d)", n.get("href")) and fresh(n.get("href")):
+        if n.text.strip("[]() ") == str(number_now + 1) and re.search(rf"(?<!\d){number_now + 1}(?!\d)", n.get("href")) and fresh(n.get("href")):
             return fresh(n.get("href"))
     # "page 5 of 6" with no link to the sixth
     told = re.search(r"(?:\bof|\bin|\bde|\bsur|\bvon|\bdi|/)\s*(\d+)(?:\s*(?:pages?|páginas?|seiten|pagine))?\b", " ".join(x for x in page.lines if re.search(r"pages?\b|página|seite|pagina", x, re.I) and len(x) < 80)[-80:], re.I)
@@ -110,6 +114,7 @@ class PageParser(metaclass=Frozen):
         if self.SITEMAPS and urlsplit(url).path.count("/") < 2 and not urlsplit(url).query:
             return self._from_sitemaps(url)
         out, seen, lists, read_pages, self.used = {}, set(), set(), 0, {}
+        self.offered, self.unopened = set(), []
         for start in [url, *(urljoin(url, x) for x in self.LISTS)]:
             while start and start not in seen:
                 seen.add(start)
@@ -118,6 +123,7 @@ class PageParser(metaclass=Frozen):
                 text, final = self.fetch.render(start) if self.RENDER else self.fetch.resolve(start)
                 seen.add(final)
                 page = Page(text, final)
+                self.offered.update(u for u in page_links(page) if re.search(r"\d", path_of(u)) and not re.fullmatch(self.LINKS or "", path_of(u)))
                 found = self._rows(page) if self.ROWS or self.TABLE or self.ITEMS else [{"url": u} for u in self.record_links(page)]
                 if self.ROWS or self.TABLE or self.ITEMS:
                     read = json.dumps(found, default=str)
@@ -135,10 +141,13 @@ class PageParser(metaclass=Frozen):
                 if start and self.peek and read_pages >= self.peek:
                     self.partial = True
                     return list(out.values())
-        return list(out.values())
+        shape = lambda u: re.sub(r"\d+", "#", path_of(u))
+        paged = {shape(u) for u in seen if "#" in shape(u)}  # numbered lists found and never opened: records are missing
+        self.unopened = sorted({u for u in self.offered if u not in seen and u not in out and shape(u) in paged and not re.search(r"\D[01]$", u)})
+        return [r for u, r in out.items() if u not in seen]  # /shop/page2.html may look like a record
 
     def record_links(self, page):
-        return [u for u in page_links(page) if re.fullmatch(self.LINKS or "", path_of(u))]
+        return [u for u in page_links(page) if re.fullmatch(self.LINKS or "", path_of(u)) and not LIST_PAGE.search(urlsplit(u).path)]
 
     def _from_sitemaps(self, url):
         out = {}
@@ -293,6 +302,11 @@ def product(page):
     for source in (page.schema, page.data):
         if not ref or len(str(ref)) > 40:
             ref = next((flat(v) for k in ("productGroupID", "model", "modelCode", "model_code", "mpn", "style", "sku", "reference", "ref", "code") for v in [(source or {}).get(k)] if v), None)
+    if ref:
+        ref = unlabel(ref, names_for("style_ref"))
+    else:  # "Model TH-1237. Made in small batches"
+        words = "|".join(re.escape(w.replace("_", " ")) for w in names_for("style_ref") if len(w) > 2)
+        ref = next((m.group(1) for m in (re.search(rf"\b(?:{words})\b[\s:.#]{{1,3}}([A-Z0-9][\w./-]*\d[\w-]*)", x, re.I) for x in page.lines if len(x) < 300) if m), None)
     category = flat(page.schema.get("category")) if page.schema else None
     if isinstance(category, str) and re.search(r"[>/]", category):
         category = re.split(r"\s*[>/]\s*", category)[-1]

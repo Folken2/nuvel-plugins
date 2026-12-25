@@ -9,7 +9,8 @@ from general import PageParser, biggest_list, next_page, page_links, path_of, ta
 from pages import Page, flat, key, names_for, same, walk
 from scout import Blocked, HttpError, ScoutError
 
-TOTAL = re.compile(r"\b(\d{1,3}(?:[.,]\d{3})+|\d+)\s+(?:open |available )?(?:products?|items?|results?|productos?|artículos?|articles?|produits?|articoli|prodotti|produkte?|artikel|jobs?|offers?|ofertas?|offres?|listings?|events?|entries|records|resultados?|ergebnisse)\b", re.I)
+TOTAL = re.compile(r"\b(\d{1,3}(?:[.,]\d{3})+|\d+)\s+(?:open |available )?(?:resultaten|peças|itens|véhicules?|annonces?|produkter|varor|varer|genstande|produktów|produktů|products?|items?|results?|productos?|artículos?|articles?|produits?|articoli|prodotti|produkte?|artikel|jobs?|offers?|ofertas?|offres?|listings?|events?|entries|records|resultados?|ergebnisse)\b", re.I)
+OUT_OF = re.compile(r"\b\d+\s*(?:a|-|–|to|bis|till|à|do|tot|al)\s*\d+\s*(?:de|of|von|av|di|z|sur|van|af|su)\s*(\d{1,3}(?:[.,]\d{3})+|\d+)\b", re.I)  # 1 to 20 of 54
 LANG = re.compile(r"[a-z]{2}(?:[-_][a-zA-Z]{2})?$")
 
 
@@ -50,7 +51,7 @@ def patterns(urls):
 def score(page, fields, whole=True):
     """How much this page reads like one record, from 0 to 1."""
     if fields:
-        got = [f for f in fields if page.find(f)[0] not in (None, "", [])]
+        got = [f for f in fields if page.find(f)[0] not in (None, "", []) or f == fields[0] and page.title]
         return len(got) / len(fields)
     sold = [x for x in page.schemas if x.get("@type") == "Product" and not same(flat(x.get("name")), page.title)]
     if whole and (len(sold) >= 3 or page.is_list and not page.schema.get("offers")):
@@ -91,7 +92,7 @@ def best_links(fetch, groups, fields, limit=5):
     """The address shape whose pages read like records: (score, regex, addresses, sample page)."""
     best = (0, None, [], None)
     for rx, found in groups[:limit]:
-        marks, sample = [], None
+        marks, sample, same_price = [], None, []
         kinds = {}  # one page for each way the address varies before its last part: /shop/lamps/a, /shop/product/b
         for u in found:
             kinds.setdefault(tuple(urlsplit(u).path.rstrip("/").split("/")[:-1]), u)
@@ -99,6 +100,7 @@ def best_links(fetch, groups, fields, limit=5):
             try:
                 sample = Page(fetch.get(u), u)
                 mark = score(sample, fields)
+                same_price.append((sample.prices()[0], sample.image) if not fields else None)
                 if fields and mark and repeated(sample, fields)[0] >= mark:  # a page that repeats records is another list
                     marks = [0]
                     break
@@ -106,7 +108,10 @@ def best_links(fetch, groups, fields, limit=5):
             except HttpError:
                 marks.append(0)
         mark = sum(marks) / len(marks)
-        if mark > best[0] + .01:
+        if not fields and len(same_price) > 1 and len(set(same_price)) == 1 and same_price[0][0] is not None:
+            mark *= .4  # "Shipping 25.00" on every page of the site
+        part = best[1] and set(found) < set(best[2])  # one category of what the wider shape covers has to read much better
+        if mark > best[0] + (.21 if part else .01):
             best = (mark, rx, found, sample)
         if mark >= .99:
             break
@@ -118,6 +123,9 @@ def repeated(page, fields):
     count, first = Counter(), defaultdict(list)
     for n in page.nodes():
         cls = [c for c in (n.get("class") or "").split() if re.fullmatch(r"[A-Za-z_][\w-]*", c)][:2]
+        if len(cls) == 2:  # "talk talk--methods": the second may be a kind of record
+            count[f"{n.tag}.{cls[0]}"] += 1
+            first[f"{n.tag}.{cls[0]}"].append(n)
         if n.tag in ("html", "body", "br", "option", "td", "th", "img") or not cls and n.tag not in ("li", "article", "tr"):
             continue
         sig = n.tag + "".join(f".{c}" for c in cls)
@@ -254,7 +262,7 @@ def total_shown(page):
             if isinstance(v, int) and not isinstance(v, bool) and key(path.split(".")[-1]) in ("total", "total_count", "totalcount", "total_products", "total_results", "totalitems", "total_items", "nb_hits", "nbhits") and v > 0:
                 return v
     for line in page.lines[:60]:
-        m = TOTAL.search(line)
+        m = OUT_OF.search(line) or TOTAL.search(line)
         if m and not re.search(r"per page|por página|par page|pro seite", line, re.I):
             return int(re.sub(r"\D", "", m.group(1)))
     return None
@@ -325,11 +333,12 @@ def on_this_page(page, names):
 def one_step_away(fetch, page, url, best, names):
     """The lists are one link from the start, such as the categories of a shop: (best links, list addresses)."""
     everywhere = [urljoin(url, n.get("href")).split("#")[0] for n in page.dom.select("a[href]")]
-    own = [u for u in dict.fromkeys(everywhere) if urlsplit(u).netloc == urlsplit(url).netloc and not (best[1] and re.fullmatch(best[1], path_of(u))) and u != url]
+    own = [u for u in dict.fromkeys(everywhere) if urlsplit(u).netloc == urlsplit(url).netloc and u not in best[2] and u != url]
     own.sort(key=lambda u: (urlsplit(url).path.strip("/") != "" and not u.startswith(url.rstrip("/") + "/"), not re.search(r"shop|collection|categor|catalog|product|tienda|boutique|jobs|list", u, re.I)))
-    good, queue, tried = [], own[:6], 0
-    while queue and tried < 10:
-        u, tried = queue.pop(0), tried + 1
+    good, queue, tried = [], own[:8], set()
+    while queue and len(tried) < 12:
+        u = queue.pop(0)
+        tried.add(u)
         try:
             inner = page_links(Page(fetch.get(u), u))
         except (HttpError, Blocked) as e:
@@ -338,13 +347,13 @@ def one_step_away(fetch, page, url, best, names):
             continue
         if best[0] < .5:
             best = max(best, best_links(fetch, patterns(inner), names, 3), key=lambda b: b[0])
-        if best[1] and sum(bool(re.fullmatch(best[1], path_of(x))) for x in inner) >= 3:
+        if best[1] and sum(bool(re.fullmatch(best[1], path_of(x))) for x in inner) >= 3 and u not in good:
             good.append(u)
             deeper = [x for x in dict.fromkeys(inner) if x.startswith(u.rstrip("/") + "/") and x not in own and not re.fullmatch(best[1], path_of(x))]
             own += deeper  # /computers lists a few, /computers/laptops all of them
             queue += deeper[:3]
     shape = next((g for g in patterns(own) if len(set(g[1]) & set(good)) >= 2), None)
-    return best, [path_of(u) for u in dict.fromkeys(good + (shape[1] if shape else []))][:200]
+    return best, [path_of(u) for u in dict.fromkeys(good + [u for u in (shape[1] if shape else []) if u not in tried])][:200]
 
 
 def behind_scripts(fetch, robots, url, page, fields, names, info, rendered):
@@ -390,7 +399,7 @@ def draft(fetch, robots, url, fields, data=None, rendered=False):
         return write({}, "A Shopify store: the shared base reads it.", "ShopifyParser", "shopify"), {"platform": "Shopify"}
     if not data:
         home = urlsplit(url).path in ("", "/") and not urlsplit(url).query
-        thin = len(" ".join(page.lines)) < 300
+        thin = len(" ".join(page.lines)) < 300 and any("json" not in (n.get("type") or "") for n in page.dom.select("script"))
         info["total"] = total_shown(page)
         here = on_this_page(page, names) if fields or page.dom.select("table") else (0, {})
         best = (0, None, [], None)
@@ -413,12 +422,26 @@ def draft(fetch, robots, url, fields, data=None, rendered=False):
         if not found and here[0] < .99 and "SITEMAPS" not in settings and (best[0] < .5 or (home or len(best[2]) < 10) and not next_page(page, {url}, best[1])):
             best, lists = one_step_away(fetch, page, url, best, names)
             settings["LISTS"] = lists
+        if not found and info["total"] and best[0] >= .1 and "SITEMAPS" not in settings and here[0] < .99 and len(best[2]) < .9 * info["total"] and not next_page(page, {url}, best[1]) and not settings.get("LISTS"):
+            maps = read_sitemaps(fetch, robots, url)  # the list shows only its first records: the sitemap may name them all
+            named = [(s, sum(bool(re.fullmatch(best[1], path_of(u))) for u in urls)) for s, urls in maps]
+            if .9 * info["total"] <= sum(n for _, n in named) <= 1.1 * info["total"]:
+                settings["SITEMAPS"] = [path_of(s) for s, n in named if n]
         if found:
             data = True
-        elif here[0] > best[0] and here[0] >= .5:
+        elif here[0] > best[0] and here[0] >= (.3 if fields else .5):
             settings = {k: v for k, v in settings.items() if k == "FIELDS"}
             settings.update(here[1])
-        elif best[0] >= (.2 if fields else .4):
+            if here[1].get("ROWS") and not home and not next_page(page, {url}):  # other days or letters of the same list
+                inner = [u for u in dict.fromkeys(urljoin(url, n.get("href")).split("#")[0] for n in page.dom.select("a[href]")) if u.startswith(url.rstrip("/") + "/")]
+                more = []
+                for u in inner[:4]:
+                    try:
+                        more += [u] if len(Page(fetch.get(u), u).dom.select(here[1]["ROWS"])) >= max(3, len(page.dom.select(here[1]["ROWS"])) / 3) else []
+                    except HttpError:
+                        continue
+                settings["LISTS"] = [path_of(u) for u in more + (inner[4:60] if len(more) == 4 else [])]
+        elif best[0] >= (.2 if fields else .4) or fields and best[0] and len(best[2]) >= 5:
             settings["LINKS"] = best[1]
             name = naming(fetch, best[2], names)
             if name:

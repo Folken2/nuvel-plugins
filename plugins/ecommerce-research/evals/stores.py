@@ -500,7 +500,11 @@ BUILDERS = [dev_shopify, dev_woo, dev_embedded, dev_html, dev_api, dev_repair, d
 
 
 def build(split: str | None = None) -> list[Store]:
-    builders = [*BUILDERS] if split != "holdout" else []
+    builders = []
+    if split != "holdout":
+        import opened
+        import opened_later
+        builders += [*BUILDERS, *opened.BUILDERS, *opened_later.BUILDERS]
     if split != "dev":
         import holdout  # its sites use the helpers above
         builders += holdout.BUILDERS

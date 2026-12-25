@@ -7,11 +7,14 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urljoin
 
 import pytest
 
 EVALS = Path(__file__).resolve().parents[1] / "plugins/ecommerce-research/evals"
 sys.path.insert(0, str(EVALS))
+import opened  # noqa: E402
+import opened_later  # noqa: E402
 import store_bench as bench  # noqa: E402
 import stores  # noqa: E402
 
@@ -34,6 +37,11 @@ def surroundings(proxy: str, work: Path) -> dict[str, str]:
     return {**os.environ, "http_proxy": proxy, "HTTP_PROXY": proxy, "SCOUT_LIBRARY": str(work.parent / f"{work.name}-library")}
 
 
+# Written by someone else, for the plugin to read by itself: four need a correction, kept in reference/; the rest are drafted right (see the draft test).
+CORRECTED = ("grat", "biblioteca", "vets", "fieldnotes")
+OPENED = [b().name for b in [*opened.BUILDERS, *opened_later.BUILDERS]]
+
+
 def reference(store: stores.Store) -> str:
     file = EVALS / "reference" / f"{store.name}.py"
     text = file.read_text(encoding="utf-8") if file.is_file() else stores.WOO_PARSER
@@ -43,7 +51,7 @@ def reference(store: stores.Store) -> str:
     return text
 
 
-@pytest.mark.parametrize("name", [s.name for s in stores.build("dev") if s.kind != "refuse"])
+@pytest.mark.parametrize("name", [s.name for s in stores.build("dev") if s.kind != "refuse" and (s.name not in OPENED or s.name in CORRECTED)])
 def test_a_right_parser_scores_full_marks(name: str, plugin: Path, tmp_path: Path) -> None:
     store = next(s for s in stores.build("dev") if s.name == name)
     server = stores.serve([store])
@@ -74,7 +82,7 @@ def test_a_right_parser_scores_full_marks(name: str, plugin: Path, tmp_path: Pat
     assert all(rules.values()), rules
 
 
-@pytest.mark.parametrize("name", [s.name for s in stores.build("dev") if s.kind != "refuse" and s.name != "js-only" and s.name not in ("table", "cards")])
+@pytest.mark.parametrize("name", [s.name for s in stores.build("dev") if s.kind != "refuse" and s.name not in ("js-only", "table", "cards", "biblioteca", "vets", "lettings", "tillac", "fieldnotes", "strandgaarden")])
 def test_every_product_can_be_found_by_following_links(name: str) -> None:
     """js-only is left out: its addresses are built by the script the page loads. So are lists whose records have no page."""
     store = next(s for s in stores.build("dev") if s.name == name)
@@ -89,13 +97,14 @@ def test_every_product_can_be_found_by_following_links(name: str) -> None:
             found.add(bench.slug(path))
             text = html.unescape(str(body)).replace(f"http://{store.host}", "")
             todo += re.findall(r"""(?:<loc>|["'])(/[^"'<>\s]*)""", text)
+            todo += [urljoin(path, x) for x in re.findall(r"""href=["']([\w.][\w./?=-]*)["']""", text)]
     if store.columns:
         assert len([x for x in found if re.match(r"(?:3\d\d|\d{4}-.*)$", x) or x.startswith(tuple(bench._key(r["title"]).split("_")[0] for r in store.truth if "title" in r))]) >= len(store.truth)
         return
     assert {p["slug"] for p in store.truth} <= found
 
 
-@pytest.mark.parametrize("name", [s.name for s in stores.build("dev") if s.kind in ("scrape", "records", "reuse") and s.name not in ("js-only", "attributes")])
+@pytest.mark.parametrize("name", [s.name for s in stores.build("dev") if s.kind in ("scrape", "records", "reuse", "repair") and s.name not in ("js-only", "attributes", *CORRECTED)])
 def test_the_drafted_parser_reads_a_new_site_without_corrections(name: str, plugin: Path, tmp_path: Path) -> None:
     store = next(s for s in stores.build("dev") if s.name == name)
     server = stores.serve([store])
