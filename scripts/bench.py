@@ -150,7 +150,10 @@ def compare(args: argparse.Namespace) -> None:
     for c in cases:
         a, b, q, p = (st.mean(r[k] for r in s[c]) for k, s in (("tokens", old), ("tokens", new), ("quality", old), ("quality", new)))
         print(f"{c:22}{a:>10,.0f} → {b:>9,.0f}{b / a - 1:>8.0%}{q:>9.3f} → {p:.3f}")
-    for key in ("tokens", "output_tokens", "cost", "quality"):
+    rows = [r for side in (old, new) for rs in side.values() for r in rs]
+    for key in ("tokens", "output_tokens", "cost", "quality", "manners", "requests"):  # the last two: store_bench.py
+        if not all(key in r for r in rows):
+            continue
         a, b = total(old, key), total(new, key)
         boot = sorted(total({c: rng.choices(r, k=len(r)) for c, r in new.items()}, key)
                       / total({c: rng.choices(r, k=len(r)) for c, r in old.items()}, key) - 1 for _ in range(2000))
