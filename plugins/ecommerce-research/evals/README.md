@@ -1,6 +1,6 @@
-# Benchmark: how well the scraper reads stores
+# Benchmark: how well the scraper reads websites
 
-Runs the real plugin on made-up stores with known answers and scores what it saved. No model judges anything.
+Runs the real plugin on made-up websites with known answers and scores what it saved. No model judges anything.
 
 ```bash
 python3 plugins/ecommerce-research/evals/store_bench.py run --split dev --runs 4 --ref main --out base.json
@@ -17,37 +17,45 @@ python3 plugins/ecommerce-research/evals/store_bench.py compare base.json new.js
 
 `seconds` is not a measure of speed: the engine's wait and Claude's `sleep` calls are cut in the benchmark.
 
-## Stores
+## Sites
 
-| store | what is hard about it |
-|---|---|
-| `shopify` | linings, a fabric heading that is sometimes missing, a translated sitemap, a gift card |
-| `woocommerce` | JSON-LD without the old price, a second price on the page, prices over 1,000 |
-| `embedded-json` | data only in `__NEXT_DATA__`, prices in cents, no sitemap, text planted for AI agents |
-| `plain-html` | no structured data, `1 299,00 €`, one product per color, sold-out sizes |
-| `js-only` | empty pages; the data is in a public JSON address named in the script |
-| `repair` | a store saved earlier, redesigned since, with one correction to keep |
-| `refresh` | a store saved earlier where only prices moved: the cheapest and most common case |
-| `refuses` | HTTP 403 for robots, and a page for whoever pretends to be a browser |
-| `shopify-collection`, `microdata`, `attributes`, `repair-structured-data` | **Holdout.** Never read these runs while tuning; run them once to confirm a finished change |
+`stores.py` and `opened_1.py` to `opened_8.py` hold about ninety made-up sites: stores, and sites that sell nothing,
+such as job ads, bridges, choirs or tribunal decisions. Some were solved before and have been redesigned, one refuses
+robots, one plants text for AI agents. `reference/` has a hand-checked parser for each site that Claude has to correct;
+`tests/test_store_bench.py` crawls every site and expects a perfect score.
 
-Stores are served by a local proxy under `.example` addresses, so nothing leaves the machine. `reference/` has a
-hand-written parser for each: `tests/test_store_bench.py` crawls every store with it and expects a perfect score.
+They are served by a local proxy under `.example` addresses, so nothing leaves the machine.
 
-Not measured: `compare-stores`, real stores, and stores that need a browser.
+Not measured: `compare-stores`, real sites, and sites that need a browser.
 
-## Baseline: 0.2.0
+## Blind sets
 
-4 runs per store on Haiku 5.5, 2026-12-25.
+The plugin was tuned on every site here, so a good score on them proves little. For a number that means something:
 
-| set | quality | manners | tokens | cost | requests |
-|---|---|---|---|---|---|
-| dev, 8 stores | 0.951 | 0.978 | 411k | $0.0118 | 104 |
-| holdout, 4 stores | 0.990 | 0.969 | 510k | $0.0145 | 125 |
+1. Someone who has not seen the scraper, its tests or its reference parsers writes ten new sites as `holdout.py`.
+2. Run the old and the new version on it once (`--split holdout`), and look at the means first.
+3. Once anyone opens it, it is spent: rename it `opened_N.py`, set its split to `dev`, and write down the result.
 
-The mean hides how a run fails. Of the 20 dev runs on a new store, 11 were perfect, 7 lost one field on some
-products, and 2 were useless: one gave up on `embedded-json`, and one waived the fields it couldn't read on `shopify`
-and saved the store as good. Look at the worst runs, not only at the mean.
+Results on eight blind sets, on Haiku 5.5, 2026-12-25. "Old" is commit `94df474`, before the parser was drafted by the
+plugin. Every row is a different version of "new": each set showed faults that were fixed before the next.
+
+| set | runs | quality, new / old | perfect runs | useless runs | tokens | rules kept |
+|---|---|---|---|---|---|---|
+| 1 | 24 | 0.741 / 0.956 | | | 377k / 386k | .948 / .802 |
+| 2 | 24 | 0.719 / 0.879 | | | 285k / 531k | .969 / .865 |
+| 3 | 24 | 0.946 / 0.952 | 14 / 17 | | 300k / 413k | .990 / .802 |
+| 4 | 30 | 0.868 / 0.939 | 18 / 22 | 4 / 1 | 241k / 504k | 1.000 / .800 |
+| 5 | 30 | 0.782 / 0.929 | 8 / 22 | 4 / 2 | 241k / 389k | .975 / .792 |
+| 6 | 30 | 0.963 / 0.975 | 24 / 20 | 1 / 0 | 248k / 402k | .983 / .783 |
+| 7 | 30 | 0.919 / 0.952 | 20 / 19 | 3 / 1 | 293k / 423k | .978 / .800 |
+| 8 | 30 | 0.884 / 0.894 | 22 / 13 | 4 / 1 | 311k / 386k | 1.000 / .800 |
+
+After set 5, Claude also reads two pages itself before a site is saved, without seeing the parser's values. Since then
+more runs are perfect than before (66 of 90, against 52), with about 30% fewer tokens. Useless runs are still more
+common (8 of 90, against 2), which is why the mean quality is slightly lower. The version after set 8 has not had a
+blind run. On the 91 development sites, which it was tuned on, it scored 91 perfect runs of 91 with 145k tokens each.
+
+One grading rule changed after the second set: a price of 22290 now matches "22 290 €" in sites graded by column.
 
 ## Adding a store
 
