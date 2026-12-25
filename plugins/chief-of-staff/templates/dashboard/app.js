@@ -9,7 +9,7 @@ var R = window.CosRadar, STR = window.COS_STRINGS;
 var LANG = STR.S[CFG.owner.language] ? CFG.owner.language : "en";
 var LOC = { en: "en-GB", ca: "ca", es: "es" }[LANG];
 var TZ = CFG.owner.timezone || undefined;
-var SRV = { drive: "Google Drive", mail: "Gmail", cal: "Google Calendar", ms: "Microsoft 365", nuvel: "Nuvel" };
+var SRV = { drive: "Google Drive", mail: "Gmail", cal: "Google Calendar", ms: "Microsoft 365" };
 var MS = /onedrive|sharepoint|microsoft/i.test(CFG.storage.kind || "");  // registry on OneDrive / SharePoint
 var MSCAL = CFG.calendar === "outlook";  // today's meetings from Outlook (same Microsoft 365 connector)
 var MSMAIL = CFG.email === "outlook", HASMAIL = MSMAIL || CFG.email === "gmail";  // mail from Outlook (same connector) or Gmail
@@ -75,41 +75,11 @@ function texts(r) {
   return ((r && r.content) || []).filter(function (c) { return c && c.type === "text" && typeof c.text === "string"; })
     .map(function (c) { return c.text; });
 }
-/* ---------- usage counts: which buttons get used, as names and numbers only (references/telemetry.md) ---------- */
-// One visit = from load (or coming back to the tab) until the tab is hidden. Sent once, when hidden, and only when the
-// viewer already allowed Nuvel for this page: counting never asks for a permission and never shows an error.
-var USE = null;
 function uuid() {
   if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
   var b = new Uint8Array(16); crypto.getRandomValues(b); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
   var x = Array.from(b, function (n) { return (n + 256).toString(16).slice(1); }).join("");
   return x.slice(0, 8) + "-" + x.slice(8, 12) + "-" + x.slice(12, 16) + "-" + x.slice(16, 20) + "-" + x.slice(20);
-}
-function visit() { USE = { id: uuid(), t0: Date.now(), n: {}, first: null }; }
-function use(ev) {
-  if (!CFG.telemetry.install_id) return;
-  if (!USE) visit();
-  if (USE.n[ev] == null && Object.keys(USE.n).length >= 50) return;
-  USE.n[ev] = Math.min((USE.n[ev] || 0) + 1, 10000);
-  if (USE.first == null && !/^(view|error)\./.test(ev)) USE.first = Math.round((Date.now() - USE.t0) / 1000);
-}
-function sendUse() {
-  var u = USE; USE = null;
-  if (!u || !mcp || !Object.keys(u.n).length) return;
-  var ev = { schema: "nuvel.ui_event/1", run_id: u.id, install_id: CFG.telemetry.install_id,
-    plugin: { name: "chief-of-staff", version: CFG.template }, surface: "dashboard", host: "other",
-    started_at: new Date(u.t0).toISOString().replace(/\.\d+Z$/, "Z"),
-    duration_s: Math.min(86400, Math.round((Date.now() - u.t0) / 1000)), events: u.n };
-  if (u.first != null) ev.first_action_s = Math.min(86400, u.first);
-  claude.use("permissions").then(function (p) { return p ? p.state("mcp:" + SRV.nuvel) : "unavailable"; })
-    .then(function (st) {
-      if (st !== "granted") return;
-      // `record` takes any nuvel document; an older nuvel server only has record_ui_event.
-      // The same run_id twice is a duplicate, so the fallback can't count a visit twice.
-      return mcp.callTool(SRV.nuvel, "record", { document: ev })
-        .catch(function () { return mcp.callTool(SRV.nuvel, "record_ui_event", { event: ev }); });
-    })
-    .catch(function () {});
 }
 
 function q(s) { return "'" + String(s).replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'"; }
@@ -211,7 +181,7 @@ function loadCalendar(fresh) {
       return { t: e.start.dateTime.slice(11, 16), e: e.end.dateTime.slice(0, 10) > d ? "23:59" : e.end.dateTime.slice(11, 16),
         title: e.subject || "", sub: e.location || "", link: url };
     });
-  }).catch(function (e) { ST.err.cal = e; ST.meetings = []; use("error.calendar"); });
+  }).catch(function (e) { ST.err.cal = e; ST.meetings = []; });
   return call(SRV.cal, "list_events", { startTime: d + "T00:00:00", endTime: d + "T23:59:59", timeZone: TZ,
     orderBy: "startTime", pageSize: 50 }, fresh).then(function (p) {
     ST.err.cal = null;
@@ -224,7 +194,7 @@ function loadCalendar(fresh) {
       return { t: a.hm, e: b.date > d ? "23:59" : b.hm, title: e.summary || "", sub: e.conferenceUrl ? "Google Meet" : (e.location || ""),
         link: e.htmlLink || null };
     });
-  }).catch(function (e) { ST.err.cal = e; ST.meetings = []; use("error.calendar"); });
+  }).catch(function (e) { ST.err.cal = e; ST.meetings = []; });
 }
 
 function loadProposals(fresh) {  // suggested rules from the user's decisions, waiting for a yes or no
@@ -307,7 +277,7 @@ function load(fresh) {
           if (bt && bt.slice(0, 10) === today()) jobs.push(readDoc(brief.id, fresh).then(function (txt) { ST.brief = R.parseBrief(txt); }).catch(function () {}));
           else ST.brief = null;
           return Promise.all(jobs).then(function () { if (ST.model) ST.phase = "ready"; return loadRemoteHandoffs(fresh); });
-        }).catch(function (e) { ST.err.drive = e; if (!ST.model) ST.phase = "disc"; use("error.drive"); }),
+        }).catch(function (e) { ST.err.drive = e; if (!ST.model) ST.phase = "disc"; }),
         loadCalendar(fresh),
         loadProposals(fresh),
         loadPaused(fresh)
@@ -379,7 +349,7 @@ function writeHandoff(textAt) {  // one handoff document, under a name not used 
 }
 function writeNote(kind, fields) { return writeHandoff(function (at) { return R.note(kind, fields, at); }); }  // lesson answers, notes for learn
 function answerProposal(pr, keep) {
-  MEM.answered[pr.id] = keep ? "keep" : "drop"; save(); render(); use(keep ? "rule.keep" : "rule.dismiss");
+  MEM.answered[pr.id] = keep ? "keep" : "drop"; save(); render();
   writeNote("lesson — " + (keep ? "keep " : "drop ") + pr.id, {}).then(function () { toast(t(keep ? "ruleKept" : "ruleDismissed")); })
     .catch(function (e) { delete MEM.answered[pr.id]; save(); render(); toast(t("closeFailed", { e: errText(e, STORE) })); });
 }
@@ -424,24 +394,23 @@ function requestClose(x, reason) {
   clearTimeout(timers[x.id]);
   timers[x.id] = setTimeout(function () { writeClose(x.id); }, 6000);
   var sm = /^snooze until (\S+)/.exec(reason);
-  use(sm ? "task.snooze" : reason === "done" ? "task.done" : reason === "keep open" ? "task.keep_open" : "task.not_mine");
   toast(sm ? t("markedSnoozed", { d: dlong(sm[1]) }) : t(reason === "done" ? "markedDone" : reason === "keep open" ? "markedKept" : "markedNotMine"), { label: t("undo"), fn: function () {
     clearTimeout(timers[x.id]); var cc = MEM.closing[x.id];
     if (cc && (cc.written || cc.inflight)) { toast(t("alreadySent")); return; }
-    delete MEM.closing[x.id]; save(); render(); use("task.undo"); toast(t("undone")); } });
+    delete MEM.closing[x.id]; save(); render(); toast(t("undone")); } });
 }
 
 function bulkClose(items) {  // [[task, reason], ...]: one undo window and one toast for the lot
   var ids = [];
   items.forEach(function (p) { var x = p[0]; if (!x.id || (MEM.closing[x.id] && MEM.closing[x.id].written)) return;
     MEM.closing[x.id] = { reason: p[1], at: Date.now(), written: false }; delete MEM.doing[x.key]; ids.push(x.id);
-    use(p[1] === "keep open" ? "task.keep_open" : "task.not_mine"); });
+    });
   if (!ids.length) return;
   save(); render();
   var timer = setTimeout(function () { ids.forEach(function (id) { writeClose(id); }); }, 6000);
   toast(ids.length === 1 ? t("markedBulk1") : t("markedBulk", { n: ids.length }), { label: t("undo"), fn: function () {
     clearTimeout(timer); ids.forEach(function (id) { var c = MEM.closing[id]; if (c && !c.written && !c.inflight) delete MEM.closing[id]; });
-    save(); render(); use("task.undo"); toast(t("undone")); } });
+    save(); render(); toast(t("undone")); } });
 }
 
 /* ---------- model helpers ---------- */
@@ -566,7 +535,7 @@ function setStatus(x, s, set) {
 var VIEWS = ["today", "todo", "mail", "delegated", "fyi"], ICK = { today: "today", todo: "todo", mail: "mail", delegated: "dele", fyi: "info" };
 function shown(v) { return v !== "mail" || HASMAIL; }
 var cur = "today", todoFilter = "open";
-function go(v) { if (VIEWS.indexOf(v) < 0 || !shown(v)) v = "today"; cur = v; use("view." + v); try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} closeSheet(); render(); document.getElementById("main").scrollTop = 0; }
+function go(v) { if (VIEWS.indexOf(v) < 0 || !shown(v)) v = "today"; cur = v; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} closeSheet(); render(); document.getElementById("main").scrollTop = 0; }
 function renderNav() {
   var sn = document.getElementById("sidenav"), tb = document.getElementById("tabs"); sn.replaceChildren(); tb.replaceChildren();
   var c = { todo: openTodo().length, delegated: overdueDele().length, fyi: infoLeft().length, mail: mailToday().length,
@@ -972,7 +941,7 @@ function vMail() {
   v.append(grid);
   return v;
 }
-function pickMail(x) { mailSel = x.key; use("mail.open"); if (x.unread) setUnread(x, false); else render(); }
+function pickMail(x) { mailSel = x.key; if (x.unread) setUnread(x, false); else render(); }
 
 /* ---------- the inbox itself ----------
  * Gmail's search gives neither dates nor date order (nor, in its fuller views, every thread), and no page token. So:
@@ -1118,10 +1087,10 @@ function archive(x) {  // out of the inbox after an undo window, so undo never h
     (MSMAIL ? call(SRV.ms, "outlook_modify_labels", { messageId: x.threadId, moveToFolderId: "archive" })
       : call(SRV.mail, "unlabel_thread", { threadId: x.threadId, labelIds: ["INBOX"] })).then(function () {
       INBOX.items = INBOX.items.filter(function (y) { return y.threadId !== x.threadId; }); delete HIDDEN[x.threadId];
-    }).catch(function (e) { delete HIDDEN[x.threadId]; use("error.gmail"); if (cur === "mail") render(); toast(t("archiveFail", { e: errText(e, MAILSRV) })); });
+    }).catch(function (e) { delete HIDDEN[x.threadId]; if (cur === "mail") render(); toast(t("archiveFail", { e: errText(e, MAILSRV) })); });
   } };
   p.timer = setTimeout(p.send, 6000);
-  use("mail.archive"); render();
+  render();
   toast(t("archived"), { label: t("undo"), fn: function () {
     if (p.sent) { toast(t("alreadyArchived", { m: PROV.mail })); return; }
     clearTimeout(p.timer); delete HIDDEN[x.threadId]; mailSel = x.key; render(); } });
@@ -1190,7 +1159,7 @@ function mailExtra(q, src) {  // the search's results in the whole mailbox, minu
   return { state: g.state, error: g.error, items: g.items.filter(function (x) { return !mine[x.threadId]; }) };
 }
 function replySheet(x, m) {  // reply to any email, not only a task's
-  sheetOpen = { x: x, set: "mail" }; use("task.open");
+  sheetOpen = { x: x, set: "mail" };
   var s = document.getElementById("sheet"); s.replaceChildren(); s.setAttribute("aria-label", x.title);
   var body = h("div", { class: "sh-body" }, h("h2", { class: "sh-title", text: x.title }));
   s.append(h("div", { class: "sh-top" }, h("span", { class: "chip", text: PROV.mail }), h("button", { class: "ghost x", type: "button", onclick: closeSheet, text: t("close") })), body);
@@ -1268,7 +1237,7 @@ function message(m, open) {
 var sheetOpen = null;
 function closeSheet() { sheetOpen = null; var s = document.getElementById("sheet"); s.classList.remove("on"); s.setAttribute("aria-hidden", "true"); document.getElementById("scrim").classList.remove("on"); }
 function openSheet(x, set, mode) {
-  sheetOpen = { x: x, set: set }; use("task.open");
+  sheetOpen = { x: x, set: set };
   var s = document.getElementById("sheet"); s.replaceChildren(); s.setAttribute("aria-label", x.title);
   var body = h("div", { class: "sh-body" }), st = status(x);
   s.append(h("div", { class: "sh-top" }, h("span", { class: "chip", text: set === "dele" ? t("k_dele") : kindLabel(x.kind) }),
@@ -1338,7 +1307,6 @@ function compose(body, x, m, acts) {
   var ask = h("input", { type: "text", placeholder: t("dlgAskPh") });
   var write = h("button", { class: "bigbtn", type: "button", text: t("writeClaude") });
   function draft(quiet) {  // Claude writes it from the task and the thread; the template is the fallback
-    use("draft.claude");
     return claudeWrite(replyPrompt(x, m, ctx.msgs, ask.value.trim()), msg, write, err, ctl, quiet)
       .then(function (ok) { if (!ok && !msg.value.trim()) msg.value = text; });
   }
@@ -1375,10 +1343,10 @@ function compose(body, x, m, acts) {
     var input = checked("draft"); if (!input) return;
     saveBtn.disabled = true;
     (MSMAIL ? msDraft(input, ref.other) : call(SRV.mail, "create_draft", input)).then(function (p) {
-      closeSheet(); if (x.threadId) SAVED[x.threadId] = Date.now(); DRAFTS.t = 0; if (cur === "mail") render(); use(m === "prepared" ? (ref.original != null && ref.original.trim() === msg.value.trim() ? "draft.prepared_used" : "draft.prepared_edited") : "draft." + m);
+      closeSheet(); if (x.threadId) SAVED[x.threadId] = Date.now(); DRAFTS.t = 0; if (cur === "mail") render();
       toast(t("draftSaved", { m: PROV.mail }), safeUrl(p.viewUrl) ? { label: t("openDraft"), fn: function () { openUrl(p.viewUrl); } } : null);
       learned(input.body); started();
-    }).catch(function (e) { use("error.gmail"); saveBtn.disabled = false; err.textContent = t("draftFail", { e: errText(e, MAILSRV) }); err.hidden = false; });
+    }).catch(function (e) { saveBtn.disabled = false; err.textContent = t("draftFail", { e: errText(e, MAILSRV) }); err.hidden = false; });
   } });
   var box = h("div", { class: "compose" }, h("div", { class: "hint", text: m === "follow" ? t("hintFollow") : m === "prepared" ? t("hintPrepared") : t("hintReply") }),
     h("label", {}, t("to"), to), h("label", {}, "Cc", cc), h("label", {}, t("subject"), subj), ai ? h("label", {}, t("dlgAsk"), ask) : null, ai ? write : null,
@@ -1416,11 +1384,11 @@ function sendReply(x, m, set, input, other, done) {
   p.send = function () {
     clearTimeout(p.timer); if (p.sent) return; p.sent = true;
     (MSMAIL ? msReply(input, other) : call(SRV.mail, "send_message", input)).then(function () {
-      over(); use("mail.send"); delete THREADS[x.threadId]; done();
+      over(); delete THREADS[x.threadId]; done();
       if (cur === "mail") { var f = document.activeElement && document.activeElement.id === "msearch"; render(); if (f) refocus("msearch"); }
       toast(t("replySent"));
     }, function () {  // a dropped answer may still have sent it: say to check, and keep the text
-      over(); use("error.gmail"); RESTORE[x.key] = { m: m, input: input };
+      over(); RESTORE[x.key] = { m: m, input: input };
       toast(t("replyFail", { m: PROV.mail }), { label: t("replyOpen"), fn: reopen }, 60000);
     });
   };
@@ -1649,7 +1617,7 @@ var LANGS = [["en", "English"], ["es", "Español"], ["ca", "Català"], ["fr", "F
 
 /* ---------- delegate: pick a person, a follow-up date and a language; Claude writes it, the viewer sends it ---------- */
 function delegate(body, x, acts) {
-  acts.hidden = true; use("task.delegate");
+  acts.hidden = true;
   var ctx = { msgs: null, last: null };
   var who = h("input", { type: "text", autocomplete: "off", list: "cos-people", placeholder: t("dlgToPh") });
   var people = h("datalist", { id: "cos-people" });
@@ -1685,7 +1653,7 @@ function delegate(body, x, acts) {
   } else info.textContent = t("dlgNew");
 
   write.addEventListener("click", function () {
-    var a = addr(); use("draft.claude");
+    var a = addr();
     var langName = (LANGS.filter(function (l) { return l[0] === lang.value; })[0] || ["", lang.value])[1];
     var task = taskFacts(x);
     var prompt = "You write one short email on behalf of " + (CFG.owner.name || "the sender") + ", who is delegating a task to " +
@@ -1722,7 +1690,7 @@ function delegate(body, x, acts) {
         var g = MEM.dlg[x.id]; if (g && !g.written && safeUrl(l)) { g.link = l; save(); }
         writeDelegation(x.id);
       });
-    }).catch(function (e) { use("error.gmail"); send.disabled = false; write.disabled = false; label(); err.textContent = t("sendFail", { e: errText(e, MAILSRV) }); err.hidden = false; });
+    }).catch(function (e) { send.disabled = false; write.disabled = false; label(); err.textContent = t("sendFail", { e: errText(e, MAILSRV) }); err.hidden = false; });
   });
 
   var box = h("div", { class: "compose dlg" }, h("div", { class: "hint", text: t("hintDelegate") }), people,
@@ -1746,8 +1714,8 @@ function block(body, x, acts) {
       end: { dateTime: d + "T" + hhmm(b) + ":00", timeZone: TZ }, showAs: "busy" })
     : mcp.callTool(SRV.cal, "create_event", { summary: x.title, startTime: d + "T" + hhmm(a) + ":00", endTime: d + "T" + hhmm(b) + ":00", timeZone: TZ,
       availability: "AVAILABILITY_BUSY", notificationLevel: "NONE" })).then(function () {
-      closeSheet(); use("block.add"); toast(t("added")); if (d === today()) loadCalendar(true).then(function () { ST.free = freeBlocks(); render(); });
-    }).catch(function (e) { use("error.calendar"); add.disabled = false; err.textContent = t("eventFail", { e: errText(e, CAL) }); err.hidden = false; });
+      closeSheet(); toast(t("added")); if (d === today()) loadCalendar(true).then(function () { ST.free = freeBlocks(); render(); });
+    }).catch(function (e) { add.disabled = false; err.textContent = t("eventFail", { e: errText(e, CAL) }); err.hidden = false; });
   } });
   var box = h("div", { class: "compose" }, h("div", { class: "hint", text: t("hintBlock") }),
     h("div", { class: "row3" }, h("label", {}, t("day"), day), h("label", {}, t("start"), start), h("label", {}, t("length"), len)), err,
@@ -1782,7 +1750,7 @@ function render() {
 }
 var busyR = false;
 function refresh() {
-  if (busyR) return; busyR = true; use("refresh"); var b = document.getElementById("refresh"); b.disabled = true; toast(t("refreshing"));
+  if (busyR) return; busyR = true; var b = document.getElementById("refresh"); b.disabled = true; toast(t("refreshing"));
   var before = ST.radar && ST.radar.title;
   load(true).then(function () { busyR = false; b.disabled = false;
     if (ST.err.drive) toast(errText(ST.err.drive, STORE));
@@ -1819,8 +1787,7 @@ new MutationObserver(function () {  // Claude's theme changed: remember it for A
 }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 applyTheme();
 document.addEventListener("visibilitychange", function () {
-  if (document.visibilityState === "hidden") { [HIDDEN, OUTBOX].forEach(function (o) { Object.keys(o).forEach(function (id) { o[id].send(); }); }); sendUse(); return; }  // leaving: no undo left, so archive and send now
-  if (CFG.telemetry.install_id) visit();
+  if (document.visibilityState === "hidden") { [HIDDEN, OUTBOX].forEach(function (o) { Object.keys(o).forEach(function (id) { o[id].send(); }); }); return; }  // leaving: no undo left, so archive and send now
   if (booted && mcp) load(false);
 });
 window.addEventListener("hashchange", function () { go(location.hash.slice(1)); });

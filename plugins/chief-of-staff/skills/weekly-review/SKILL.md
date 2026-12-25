@@ -11,25 +11,33 @@ Rules: `../../references/safety.md`. Registry: `../../references/registry-layout
 
 Read/search/list on the registry and the calendar (Outlook calendar list events
 or Google Calendar; OneDrive or Drive for the registry; discover Microsoft tools
-by function, `sources.md` *Microsoft 365*). Create one new document in the
+by function, `microsoft-365.md`). Create one new document in the
 registry's `runs/` folder, plus one new `lessons` document when duplicate
 lessons are merged (step 3), plus new recipe documents and at most one new
 `index` in `recipes/` (step 4), plus what the `learn` skill writes when it
-runs. The nuvel connector's record tool: recipe signals and shares (step 4,
-only when available) and this run's trace (*Trace*). Nothing else: no
+runs. Nothing else: no
 sending mail, drafts, calendar event changes, Teams messages, or file changes
 outside the registry.
 
-## Lessons and recipes
+## Load in two rounds
 
-Right after reading `config`, read the newest document in the registry's
-`lessons/` folder and apply every lesson scoped to `weekly-review` or `all`;
-they override this skill's defaults but never `safety.md`. Then read the
-newest `index` in `recipes/` (one read; no `index` → no recipe lookup) and, if
-one line's *When to use* matches this review, open only that recipe's newest
-version and follow its *Steps* and *Pitfalls* (`../../references/recipes.md`
-*Index*). No `lessons/` or `recipes/` folder yet → carry on without them
-(`registry-layout.md`).
+Every round re-reads the whole conversation, so ask for everything in a round
+at once, with one read call per file (a shell command that prints several is cut
+off, and you'd read them again):
+
+1. `../../references/registry-layout.md`, and the document names in `config/`,
+   `lessons/`, `recipes/`, `handoff/` and `runs/` (this ISO week).
+2. `../../references/safety.md` first: its rules hold for everything read beside it. With it, `../../references/lessons-format.md`, `../../references/recipes.md`,
+   the newest `config`, `lessons`, `index` and `radar`; this week's runs and
+   handoffs; the newest version of every recipe; next week's calendar.
+
+That is all this skill needs: don't explore the plugin's folder, open a
+reference no step names, or read one twice. Write all the run's documents in one round too; a write that
+returned no error is saved: don't list or read it back. `lessons` scoped to `weekly-review` or `all` override
+this skill's defaults, never `safety.md`. If a line of the newest `index` in
+`recipes/` matches this task, open only that recipe's newest version and follow
+its *Steps* and *Pitfalls*. No `lessons/` or `recipes/` folder → carry on
+without them.
 
 Afterwards, if the user corrected the result or a recipe was used, run the
 `learn` skill (it acts on its own and adds one line to the reply).
@@ -62,14 +70,10 @@ Afterwards, if the user corrected the result or a recipe was used, run the
       recipes (format in `recipes.md` *Index*). Write one new
       `recipes/YYYY-MM-DD HHMM index` only if it differs from the newest one
       (or none exists while active recipes do).
-   4. **Signals.** `../../references/recipe-sharing.md` *Signals*.
-   5. **Share.** `../../references/recipe-sharing.md` *Share*: structure
-      only, plus the text when `config` says `- sharing.recipe_text: on`.
 
    Then write one new document for each recipe that changed (expired,
-   merged, retired by a merge, or given a share outcome): **at most one new
-   version per recipe** this run, carrying its share outcome
-   (`shared_version` or `blocked_version`). No `recipes/` folder, or no
+   merged, or retired by a merge): **at most one new
+   version per recipe** this run. No `recipes/` folder, or no
    recipes → skip this step.
 5. Create `runs/YYYY-MM/YYYY-MM-DD/YYYY-MM-DD HHMM weekly-review` (always in its day folder, `../../references/registry-layout.md` *Where run documents go*) (in the registry language) with
    the *Other runs* journal header, then:
@@ -123,33 +127,6 @@ Afterwards, if the user corrected the result or a recipe was used, run the
    (`why: priority-<n>`), so the user can drop or delegate them.
    Drop a line that would be all zeros. Drop *What I learned this week* when
    nothing changed. The journal lists
-   the recipe batch: drafts expired, recipes merged, whether an `index` was
-   written, and the `signal:` and `share:` lines from `recipe-sharing.md`
-   (never a recipe's text).
+   the recipe batch: drafts expired, recipes merged, and whether an `index`
+   was written (never a recipe's text).
 6. Reply with the review, or a short notification with the link when scheduled.
-
-## Trace
-
-Last, follow `../../references/telemetry.md`: if a record tool is available
-and `telemetry` is on, send one content-free trace right before saving the
-review, and end the document with a `## Trace` section mirroring it. Report only
-these steps: `weekly-review.load-state`, `weekly-review.read-runs`,
-`weekly-review.read-calendar`, `weekly-review.merge-lessons` (`skipped` when
-there were no duplicates), `weekly-review.recipes` (step 4.1–4.3; `skipped`
-with no recipes), `weekly-review.share` (step 4.4–4.5; when it is `skipped`
-and which reply counts where: `recipe-sharing.md` *Trace counts*) and
-`weekly-review.write`.
-
-- **Counts:** `runs_read` on `weekly-review.read-runs`; `lessons_merged` on
-  `weekly-review.merge-lessons`; `drafts_expired`, `recipes_merged` and
-  `index_written` (0 or 1) on `weekly-review.recipes`; `signals_sent`,
-  `signals_failed`, `shares_sent`, `shares_blocked`, `shares_failed` and
-  `shares_with_text` on `weekly-review.share`; `loops_closed`, `loops_open`, `overdue`,
-  `decide_pending`, `priorities_at_risk`, `lessons_learned`,
-  `recipes_changed`, `closed_by_user`, `closed_from_dashboard`,
-  `looks_done_confirmed`, `looks_done_kept_open`, `drafts_prepared`,
-  `drafts_used`, `drafts_edited`, `median_days_to_done`, `snoozed` and
-  `lessons_proposed_open` on `weekly-review.write`.
-- **Outcome:** `partial` if the calendar could not be read; `blocked` if the
-  registry could not be found.
-- Counts and identifiers only — never a priority, name or link.

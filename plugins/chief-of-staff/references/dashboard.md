@@ -33,7 +33,6 @@ republish it (the `dashboard` skill, to the same link).
 | `schedule.radar` | the 5-field cron in the `## Routines` radar line, or empty |
 | `email` | `gmail` when the `## Sources` email line names Gmail, `outlook` when it names Outlook or Microsoft, else `other` / `none` |
 | `calendar` | `google` when the calendar line names Google Calendar, `outlook` when it names Outlook or Microsoft, else `other` / `none` |
-| `telemetry.install_id` | `telemetry.install_id` when it is a UUID and `telemetry` isn't `off`, else empty (no usage counts) |
 
 ### Capabilities
 
@@ -45,7 +44,6 @@ sources name Gmail or Outlook, the `sample` capability (Claude writes replies an
 | `Google Drive` | `search_files`, `read_file_content`, `create_file` | find and read the newest radar and brief; write close handoffs |
 | `Gmail` | `get_thread`, `create_draft`, `search_threads`, `forward`, `send_message`, `unlabel_thread`, `label_thread`, `list_drafts` | list the inbox and read threads (*Mail*, Claude's context, reply in the right thread); save a draft; suggest people the user writes to; send the reply or *Delegate* email the user presses **Send** on; archive, mark read and mark unread; list drafts |
 | `Google Calendar` | `list_events`, `create_event` | today's meetings; add a busy block |
-| `Nuvel` | `record`, `record_ui_event` | usage counts (below), through `record` or, on an older nuvel server, `record_ui_event`; only when `telemetry.install_id` is set |
 
 Gmail and Google Calendar are left out when the config's sources aren't
 Gmail / Google Calendar; their features then don't show.
@@ -113,7 +111,7 @@ messages name a task by its title.
 **Format 2 (typed tasks).** When the radar's *Cursors* say `- format: 2`, each
 task is a block of named fields (`kind`, `why`, `matters`, `ask`, `who`, `due`,
 `blocks`, `state`, `link`, `since`, `moved`; see
-`registry-layout.md`). The page shows them as written and does no ranking of
+`radar-format.md`). The page shows them as written and does no ranking of
 its own beyond sorting:
 
 - **Today's 3:** the first three of *Needs you now*, in the radar's rank.
@@ -173,7 +171,7 @@ Only on the viewer's click, with the viewer's own connectors:
 
 | action | writes |
 |---|---|
-| **Done** (status ring, or *Done* in the sheet) | after a 6-second undo window, one `handoff/YYYY-MM-DD HHMM handoff` with `instruction: close — done` and `task: T-<n>` (contract in `registry-layout.md`); the next radar moves the task to *Closed* |
+| **Done** (status ring, or *Done* in the sheet) | after a 6-second undo window, one `handoff/YYYY-MM-DD HHMM handoff` with `instruction: close — done` and `task: T-<n>` (contract in `handoff-format.md`); the next radar moves the task to *Closed* |
 | **Not mine** | the same, with `close — not mine` |
 | **Yes, it's done** (on a task marked `looks done`) | the same `close — done` handoff: the user confirms what the radar suggested |
 | **Not yet** (on a task marked `looks done`) | a `keep open` handoff; the radar drops the mark and suggests it again only on new evidence |
@@ -211,24 +209,6 @@ Rules the page keeps:
   without a click, and the page says so where it matters ("Is it done? You
   decide; nothing closes on its own.").
 
-## Usage counts
-
-Content-free, like run traces (`telemetry.md`): one `nuvel.ui_event/1` object
-per visit (load, or coming back to the tab, until the tab is hidden), sent when
-the tab is hidden. It holds fixed event names and how many times each happened,
-the visit's length and the seconds to the first action. Never a task, title,
-name, address or text.
-
-Event names: `view.today|todo|mail|delegated|fyi`, `mail.open`, `mail.archive`, `mail.send`, `task.open`, `task.done`,
-`task.not_mine`, `task.snooze`, `task.keep_open`, `task.undo`, `task.delegate`,
-`draft.reply|follow|accept|decline|time` (a draft saved), `draft.claude` (Claude asked to write), `draft.prepared_used`,
-`draft.prepared_edited`, `block.add`, `rule.keep`, `rule.dismiss`, `refresh`,
-`error.drive|gmail|calendar`.
-
-Sent only when the viewer has already allowed Nuvel for this page: counting
-never asks for a permission, never shows anything, and a failed send is dropped.
-`telemetry: off`, or no `telemetry.install_id`, leaves Nuvel out of the page.
-
 ## States
 
 Each section shows its own failure, by error code: Drive unreadable (reconnect,
@@ -242,7 +222,7 @@ access), storage the page can't read.
 
 `config` records `- dashboard: <artifact link>` and `- dashboard.version:
 <plugin version>`. When the plugin is newer than `dashboard.version`, or the
-config's language, timezone, working hours, folders, sources or telemetry changed, run the
+config's language, timezone, working hours, folders or sources changed, run the
 `dashboard` skill again: it republishes to the same link.
 
 ## Safety

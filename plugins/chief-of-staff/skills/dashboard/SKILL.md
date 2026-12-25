@@ -1,6 +1,6 @@
 ---
 name: dashboard
-description: Create, update or find the user's chief-of-staff dashboard — a private page where they work through their to-dos (needs you, decisions, what they owe, delegated, today's calendar) without a chat. Setup runs it; use it too when the user says "create my dashboard", "update my dashboard", "where is my board?", "torna a crear el tauler", "actualiza mi panel", or after a plugin update or a change of language, timezone, working hours or sources.
+description: Create, update or find the user's chief-of-staff dashboard — a private page where they work through their to-dos without a chat. Setup runs it; use it too when the user says "create my dashboard", "update my dashboard", "where is my board?", "torna a crear el tauler", "actualiza mi panel", or after a plugin update or a change of language, timezone, working hours or sources.
 ---
 
 # Dashboard
@@ -62,18 +62,3 @@ without them (`../../references/registry-layout.md`).
 Run this skill again whenever the plugin is newer than the recorded dashboard version, or
 the `config`'s language, timezone, working hours, folders or sources changed:
 it republishes to the same link.
-
-## Trace
-
-Last, follow `../../references/telemetry.md`: if a record tool is available
-and `telemetry` is on, send one content-free trace right before saving the new
-`config`, and end that document with a `## Trace` section mirroring it. Report
-only these steps: `dashboard.load-config`, `dashboard.build`,
-`dashboard.publish` and `dashboard.record` (`skipped` when nothing changed).
-
-- **Counts:** `connectors` (servers in the capabilities) on `dashboard.build`;
-  `updated` (1 when an existing dashboard was republished, else 0) on
-  `dashboard.publish`.
-- **Outcome:** `skipped` for storage the page can't read or no artifact support;
-  `failure` if the build failed; `blocked` if the registry could not be found.
-- Counts and identifiers only — never the link, a name or a folder id.

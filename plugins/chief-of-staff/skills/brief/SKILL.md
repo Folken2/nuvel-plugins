@@ -8,28 +8,37 @@ description: Write the user's morning brief from their chief-of-staff registry a
 A one-screen plan for the day, readable in two minutes. It builds on what radar
 already knows; it is not a second sweep of the inbox.
 
-Rules: `../../references/safety.md`. Registry contract:
+Rules: `../../references/safety.md`. Registry:
 `../../references/registry-layout.md`.
 
 ## Tools you may use
 
 Read/search/list tools on email and calendar: Outlook mail search and Outlook
 calendar list events, or Gmail and Google Calendar (discover Microsoft tools by
-function, `sources.md` *Microsoft 365*). Create one new document in the
+function, `microsoft-365.md`). Create one new document in the
 registry's `runs/` folder (plus what the `learn` skill writes when it runs).
 Nothing else — no sending mail, drafts, replies or
 calendar event create/update/delete/respond, no Teams messages, no file changes
 outside the registry.
 
-## Lessons and recipes
+## Load in two rounds
 
-Right after reading `config`, read the newest document in the registry's
-`lessons/` folder and apply every lesson scoped to `brief` or `all`; they
-override this skill's defaults but never `safety.md`. Then read the newest
-`index` in `recipes/` (one read; no `index` → no recipe lookup) and, if one
-line's *When to use* matches today's brief, open only that recipe's newest
-version and follow its *Steps* and *Pitfalls*. No `lessons/` or `recipes/`
-folder yet → carry on without them (`registry-layout.md`).
+Every round re-reads the whole conversation, so ask for everything in a round
+at once, with one read call per file (a shell command that prints several is cut
+off, and you'd read them again):
+
+1. `../../references/registry-layout.md`, and the document names in `config/`, `lessons/`, `recipes/`, `handoff/` and `runs/` (today and yesterday).
+2. `../../references/safety.md` first: its rules hold for everything read beside it. With it, the newest `config`, `lessons`, `index` and `radar`, today's `prepared`
+   documents, the open handoffs (not listed as `done` in the radar) and today's
+   calendar.
+
+That is all this skill needs: don't explore the plugin's folder, open a
+reference no step names, or read one twice. Write all the run's documents in one round too; a write that
+returned no error is saved: don't list or read it back. `lessons` scoped to `brief` or `all` override
+this skill's defaults, never `safety.md`. If a line of the newest `index` in
+`recipes/` matches this task, open only that recipe's newest version and follow
+its *Steps* and *Pitfalls*. No `lessons/` or `recipes/` folder → carry on
+without them.
 
 Afterwards, if the user corrected the result or a recipe was used, run the
 `learn` skill (it acts on its own and adds one line to the reply).
@@ -39,9 +48,11 @@ Afterwards, if the user corrected the result or a recipe was used, run the
 1. Find the registry and read the newest `config` (stop if `paused: true`).
 2. Read the newest `radar` in `runs/`. If it is older than 3 hours (or there is
    none), run the radar skill first so the brief starts from fresh data.
-3. Read open handoffs (see `registry-layout.md`) and yesterday's runs.
+3. Read open handoffs: one that asks for a reminder today goes in the brief.
+   Yesterday's runs only when something in the radar needs them.
 4. Read today's calendar in full (Outlook or Google). For each meeting, find context in the newest
-   radar and by searching `runs/` for the attendees' names or the meeting topic.
+   radar; search `runs/` (one search for all of them) only for a meeting the
+   radar says nothing about.
 5. Create `runs/YYYY-MM-DD HHMM brief` in its day folder (`../../references/registry-layout.md` *Where run documents go*) (in `owner.language`), with the journal
    header from the *Other runs* contract, then:
 
@@ -66,33 +77,21 @@ Afterwards, if the user corrected the result or a recipe was used, run the
 - <items older than 3 working days: suggest a nudge, don't send it>
 
 ## Free blocks
-- <gaps ≥ 45 min in working hours, with what to use them for>
+- <every gap ≥ 45 min from now to the end of working hours, with what to use it for>
 ```
 
 6. Flag conflicts (overlaps, back-to-backs, meetings the user organises without
-   an agenda) inside *Your day*.
+   an agenda) inside *Your day*. The first free block starts no earlier than the
+   brief's own time.
 7. Reply with the brief (interactive) or a short notification with the focus line
    and the link (scheduled).
 
-Keep it short: drop empty sections. Suggest, never act. *Ready for you* lists
+Keep it short: drop empty sections. Suggest, never act. A task snoozed until a
+later day (`snoozed until`) appears nowhere, not even as an idea for a free
+block: the user asked not to see it. *Ready for you* lists
 the newest `prepared T-<n>` documents for open tasks and the tasks marked
 `looks done`: the user reviews and decides; never say they were sent or closed. Every item taken from
 the radar keeps its task ID at the start (`- T-42 — …`) so the user can reply
 with it; meetings and free blocks have none. When the radar is in format 2
 (typed task blocks, `- format: 2` in *Cursors*), write each item from its
 fields: the title, then `matters` in a few words, and `due` when it has one.
-
-## Trace
-
-Last, follow `../../references/telemetry.md`: if a record tool is available
-and `telemetry` is on, send one content-free trace right before saving the
-brief, and end the document with a `## Trace` section mirroring it. Report only
-these steps: `brief.load-state`, `brief.refresh-radar` (`skipped` when the
-newest radar was fresh), `brief.read-calendar` and `brief.write`.
-
-- **Counts:** `meetings` on `brief.read-calendar`; `needs_you_now`,
-  `due_or_overdue`, `waiting_on`, `free_blocks` and `conflicts` on
-  `brief.write`.
-- **Outcome:** `partial` if the calendar could not be read; `blocked` if the
-  registry could not be found.
-- Counts and identifiers only — never a meeting title, name or link.

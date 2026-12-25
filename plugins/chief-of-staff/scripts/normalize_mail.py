@@ -24,7 +24,7 @@ Stdout: one JSON document, {"threads": [...newest first...], "dropped":
 Stderr: `threads: N`, `messages: N`, `dropped: {...}`, `result: ok`, so the
 JSON on stdout stays clean. Exit 0 = ok, 1 = unreadable input (an `error:`
 line on stderr), 2 = bad usage. Standard library only; Python 3.8+. Triage
-rules: references/sources.md.
+rules: skills/radar/SKILL.md.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ from pathlib import Path
 
 MAX_CHARS = 1500
 EXAMPLES = 5  # dropped items listed per reason, so a wrong drop can be spotted
-# Bulk mail is skimmed, not discarded (sources.md: skip it unless it matches a
+# Bulk mail is skimmed, not discarded (radar skill: skip it unless it matches a
 # priority), so every bulk item keeps its sender and subject, up to SKIM_MAX.
 BULK = {"bulk_label", "list_unsubscribe", "outlook_other"}
 SKIM_MAX = 300

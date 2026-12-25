@@ -165,22 +165,6 @@
     "errors": [],
     "warnings": []
   },
-  "trace-empty": {
-    "description": "Trace section with nothing in it.",
-    "exit": 1,
-    "errors": [
-      "## Trace must say"
-    ],
-    "warnings": []
-  },
-  "trace-not-last": {
-    "description": "Trace before Cursors.",
-    "exit": 1,
-    "errors": [
-      "## Trace must be the last section"
-    ],
-    "warnings": []
-  },
   "typed-ask-too-long": {
     "description": "Format 2: `ask` copies the email instead of quoting the request.",
     "exit": 1,

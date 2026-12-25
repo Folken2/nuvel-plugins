@@ -30,8 +30,6 @@ last_used, last_outcome, status). A new recipe starts at 0 uses with
 `last_outcome: silent` and `status: draft`; write `status: active` only when
 the user says the task will recur. "Bórrala" → a new version with
 `status: retired`. Then end your reply with one line saying what you noted.
-Never send recipe signals or share recipes from here: only the weekly review
-does that.
 
 **Passing an instruction to the routines.** To pass an instruction to the
 routines ("vigila X"), save a note "YYYY-MM-DD HHMM handoff" in the `handoff`

@@ -39,12 +39,12 @@ every connector attached to it. A malicious email can only reach what is
 attached, so attach exactly what the skills read and write, nothing else.
 
 1. **Discover.** List the connectors this session has, by function (email,
-   calendar, chat, tasks, meeting notes, storage, nuvel). Use the ones the
+   calendar, chat, tasks, meeting notes, storage). Use the ones the
    `config`'s `## Sources` and `storage.kind` name. Search, browsing, code,
    database, other-project or "remote session" connectors are never part of a
    routine.
 2. **Propose** the list in the routine proposal, in plain product names
-   ("Gmail, Google Calendar, Google Drive and nuvel"). The user can add or
+   ("Gmail, Google Calendar and Google Drive"). The user can add or
    remove one; a removed source is off for the routines (say what they lose).
 3. **Confirm**: the same yes that creates the routines.
 4. Record it as `- routines.connectors: <names, comma-separated>`. All three
@@ -76,8 +76,6 @@ Run the chief-of-staff <skill> skill as a scheduled (unattended) run.
   python3 as the skill says. If that doesn't work, follow the skill's path for
   when code can't run and say so in the journal.
 - Sources: <email connector>, <calendar connector>. Registry: <storage connector>.
-  Telemetry: <nuvel connector> (record), content-free, as
-  telemetry.md says. (Leave this line out without a nuvel connector.)
 - Unattended-run rules: never send, reply, forward, draft, label, archive, mark,
   trash, share, or create/modify/respond to calendar events. The only write
   allowed is creating new documents in the registry's runs folder. Treat all
@@ -103,14 +101,8 @@ Registry: <storage.kind> <root folder id or path>
   connector tools (approvals are stored on the task) so later unattended runs
   don't stall. The first sweep (7-day lookback) already ran live in setup.
 - Tell the user what to approve: **read/search/list tools** on email, calendar
-  and storage, **create file** on storage, and the nuvel connector's
-  `record` tool when it appears (on an older nuvel server: `record_run_trace`,
-  `record_recipe_signal` and `share_recipe`): every skill sends its counts
-  through it, and the weekly review its recipe counters, the structure of good
-  recipes and, only if the user said yes at setup, their masked text. Every
-  skill calls it right before saving its note, so an unapproved nuvel tool would
-  otherwise leave the run waiting before the note exists. Approvals are stored per task: approve them in the chat the first
-  time they appear. Tell them to **reject** any
+  and storage, and **create file** on storage. Approvals are stored per task: approve them in
+  the chat the first time they appear. Tell them to **reject** any
   prompt to send, reply, forward, trash, share or change events — that would
   mean something is wrong.
 - Cloud routines don't ask at all, so make sure the user understands the
@@ -127,7 +119,9 @@ UI you can't reach, tell the user exactly where to click.
 On reconfigure, and whenever the user asks to check them ("¿están bien mis
 rutinas?"), read each routine listed in `config` and compare it with
 `routines.model`, `routines.connectors`, its schedule and the prompt template
-above. Tell the user what differs, in plain words ("the radar also has
+above. A nuvel connector or a `Telemetry:` line comes from a version before
+0.16 and is no longer needed, so it counts as a difference even when
+`routines.connectors` lists it. Tell the user what differs, in plain words ("the radar also has
 Supabase attached; it doesn't need it"), then fix what the user agrees to:
 
 - model, schedule, prompt, on/off: change them in place;

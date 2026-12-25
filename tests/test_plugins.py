@@ -43,7 +43,7 @@ def _skills(plugin: Path) -> list[Path]:
 
 
 SKILLS = [s for p in PLUGINS for s in _skills(p)]
-COS_SKILLS = _skills(COS)  # traces and lessons are chief-of-staff conventions
+COS_SKILLS = _skills(COS)  # lessons and safety.md are chief-of-staff conventions
 
 
 @pytest.mark.parametrize("plugin", PLUGINS, ids=lambda p: p.name)
@@ -130,7 +130,7 @@ def test_composio_not_in_user_flow() -> None:
 
 
 def test_microsoft_sections_marked_tested() -> None:
-    for name in ("sources.md", "storage.md", "registry-layout.md", "safety.md"):
+    for name in ("microsoft-365.md", "storage.md", "registry-layout.md", "safety.md"):
         text = (COS / "references" / name).read_text(encoding="utf-8")
         assert "Tested on a real tenant (2026-11)" in text, name
         assert "Unverified" not in text, name
@@ -139,16 +139,22 @@ def test_microsoft_sections_marked_tested() -> None:
 JARGON = ("MCP", "cron", "scope", "OAuth", "Entra", "API", "token", "folder ID", "connector ID", "JSON")
 
 
+def _contracts() -> str:
+    """The registry contracts, read together: each document's format is in its own file."""
+    names = ("registry-layout", "radar-format", "handoff-format", "prepared-format", "lessons-format", "config-format")
+    return "\n".join((COS / f"references/{n}.md").read_text(encoding="utf-8") for n in names)
+
+
 def _section(text: str, heading: str) -> str:
     start = text.index(heading)
     nxt = text.find("\n## ", start + len(heading))
     return text[start: nxt if nxt != -1 else None]
 
 
-def test_setup_asks_at_most_six_questions() -> None:
+def test_setup_asks_at_most_five_questions() -> None:
     text = (COS / "skills/setup/SKILL.md").read_text(encoding="utf-8")
     questions = re.findall(r"^\d+\. ", _section(text, "## 2. Questions"), flags=re.M)
-    assert len(questions) == 6
+    assert len(questions) == 5
 
 
 def test_setup_user_phrases_have_no_jargon() -> None:
@@ -157,6 +163,14 @@ def test_setup_user_phrases_have_no_jargon() -> None:
     assert quoted, "setup must show user-facing phrases as blockquotes"
     bad = [l for l in quoted for w in JARGON if re.search(rf"\b{re.escape(w)}\b", l)]
     assert not bad, bad
+
+
+def test_setup_shows_automatic_updates() -> None:
+    text = (COS / "skills/setup/SKILL.md").read_text(encoding="utf-8")
+    sec = " ".join(_section(text, "## 8. Wrap-up").split())
+    assert "Sync automatically" in sec and "`/plugin`" in sec
+    assert "never say it is" in sec and "Setup is complete without it" in sec
+    assert "*Automatic updates*" in _section(text, "## 0. Is there already a registry?")
 
 
 def test_setup_read_only_storage_stops_without_fallback() -> None:
@@ -170,37 +184,6 @@ def test_project_instructions_template() -> None:
         assert token in text, token
 
 
-ID_RE = re.compile(r"^[a-z0-9][a-z0-9_.:-]{0,79}$")
-
-
-@pytest.mark.parametrize("skill", COS_SKILLS, ids=lambda s: s.name)
-def test_trace_catalog(skill: Path) -> None:
-    cat = _json(skill / "trace-steps.json")
-    assert cat["skill"] == skill.name
-    for key in ("steps", "counts", "routing"):
-        assert all(ID_RE.match(x) for x in cat[key]), key
-    assert all(s.startswith(f"{skill.name}.") for s in cat["steps"])
-    text = (skill / "SKILL.md").read_text(encoding="utf-8")
-    cited = set(re.findall(rf"`({re.escape(skill.name)}\.[a-z0-9_.:-]+)`", text))
-    assert cited and cited <= set(cat["steps"]), cited - set(cat["steps"])
-    assert "## Trace" in text and "telemetry.md" in text
-
-
-def test_trace_failure_never_fails_run() -> None:
-    text = (COS / "references/telemetry.md").read_text(encoding="utf-8")
-    assert "trace: not sent" in text and "never" in text.lower()
-
-
-def test_trace_docs_match_schema_types() -> None:
-    tele = (COS / "references/telemetry.md").read_text(encoding="utf-8")
-    assert not re.search(r"injection_suspected\W+bool", tele)
-    outcomes = {"success", "partial", "failure", "blocked", "skipped"}
-    for name in ("references/telemetry.md", "references/registry-layout.md"):
-        text = (COS / name).read_text(encoding="utf-8")
-        for m in re.finditer(r"^- outcome: (\w+)", text, flags=re.MULTILINE):
-            assert m.group(1) in outcomes, (name, m.group(1))
-
-
 def test_recipe_categories() -> None:
     cats = re.findall(r"^- `([a-z0-9-]+)`", (COS / "references/recipe-categories.md").read_text(encoding="utf-8"), flags=re.M)
     assert 15 <= len(cats) <= 30 and "other" in cats and len(set(cats)) == len(cats)
@@ -208,23 +191,9 @@ def test_recipe_categories() -> None:
 
 def test_learn_contract() -> None:
     text = (COS / "skills/learn/SKILL.md").read_text(encoding="utf-8")
-    for token in ("recipe-categories.md", "../../references/recipes.md", "lessons", "## Trace",
+    for token in ("recipe-categories.md", "../../references/recipes.md", "lessons",
                   "draft", "active", "retired", "index", "explicit approval"):
         assert token in text, token
-    # learn never changes the sharing fields; it only carries them forward.
-    assert "`shared_version` and `blocked_version` forward unchanged" in " ".join(text.split())
-
-
-def test_learn_has_no_sharing_tools() -> None:
-    text = (COS / "skills/learn/SKILL.md").read_text(encoding="utf-8")
-    for token in ("share_recipe", "record_recipe_signal", "nuvel.recipe/", "nuvel.recipe_signal/"):
-        assert token not in text, token
-    cat = _json(COS / "skills/learn/trace-steps.json")
-    assert "learn.signal" not in cat["steps"] and "learn.share" not in cat["steps"]
-    for count in ("signals_sent", "signals_failed", "shares_sent", "shares_blocked", "shares_failed"):
-        assert count not in cat["counts"], count
-    for count in ("drafts_created", "recipes_promoted", "index_written"):
-        assert count in cat["counts"], count
 
 
 def test_learn_reads_index_only_before_a_task() -> None:
@@ -236,7 +205,7 @@ def test_learn_reads_index_only_before_a_task() -> None:
 def test_recipes_reference_contract() -> None:
     text = " ".join((COS / "references/recipes.md").read_text(encoding="utf-8").split())
     for token in ("`draft`", "`active`", "`retired`", "`days_used`", "`last_outcome`", "60 days",
-                  "`successes` ≥ 1", "`days_used` ≥ 3", "# Recipes index",
+                  "# Recipes index",
                   "`learn` writes the first `index` when none exists and active recipes do"):
         assert token in text, token
 
@@ -260,8 +229,7 @@ def test_use_is_written_once() -> None:
                   "Two runs, one document each",
                   "an approval after a correction sets it back to `success`",
                   "The task that promotes it counts as a use",
-                  "A correction after an approval keeps the success",
-                  "it never counts in `recipes_created`"):
+                  "A correction after an approval keeps the success"):
         assert token in text, token
     skill = " ".join((COS / "skills/learn/SKILL.md").read_text(encoding="utf-8").split())
     for token in ("**Use**, written once, at the end of a task", "No later run adds to `uses` or `days_used`",
@@ -271,7 +239,7 @@ def test_use_is_written_once() -> None:
 
 def test_registry_layout_index_and_text_switch() -> None:
     text = (COS / "references/registry-layout.md").read_text(encoding="utf-8")
-    for token in ("draft|active|retired", "index`", "sharing.recipe_text", "`recipes.md`"):
+    for token in ("index`", "`recipes.md`"):
         assert token in text, token
     assert "list `recipes/`" not in text
     # The recipe and index document contracts live in recipes.md.
@@ -280,105 +248,13 @@ def test_registry_layout_index_and_text_switch() -> None:
         assert token in recipes, token
 
 
-GLOBAL_ACTIONS = [
-    "search", "read", "summarise", "extract", "compare", "check", "calculate", "list", "draft",
-    "edit", "translate", "create", "update", "file", "propose_slot", "schedule", "send", "reply",
-    "forward", "share", "remind", "follow_up", "ask", "decide", "wait", "other",
-]
-GLOBAL_PLACEHOLDERS = [
-    "person", "company", "team", "product", "project", "document", "file", "folder", "amount",
-    "number", "date", "time", "period", "place", "email", "phone", "url", "id", "topic", "other",
-]
-
-
-def test_recipe_actions_catalogue() -> None:
-    text = (COS / "references/recipe-actions.md").read_text(encoding="utf-8")
-    actions = re.findall(r"^- `([a-z_]+)` — ", _section(text, "## Actions"), flags=re.M)
-    assert actions == GLOBAL_ACTIONS
-    placeholders = re.findall(r"^- `\{([a-z]+)\}` — ", _section(text, "## Placeholders"), flags=re.M)
-    assert placeholders == GLOBAL_PLACEHOLDERS
-
-
-def test_recipe_text_guidance() -> None:
-    """v0.3's free-text guidance lives in recipe-sharing.md, under the text opt-in."""
-    text = (COS / "references/recipe-sharing.md").read_text(encoding="utf-8")
-    sec = _section(text, "## Text (only with `sharing.recipe_text: on`)")
-    for token in ("recipe-actions.md", "Propuesta para {company}", "Seguimiento de una reunión con {person}",
-                  "`title`, `when_to_use` and `pitfalls`", "`step_notes`", "Never write `{?}`"):
-        assert token in sec, token
-    for name in ("references/recipe-sharing.md", "skills/learn/SKILL.md"):
-        doc = (COS / name).read_text(encoding="utf-8")
-        assert "share: blocked (pii)" not in doc and "nuvel.recipe/1" not in doc, name
-        assert "`note`" not in doc, name
-
-
-SPEC_QUESTION_SIX = (
-    "Cuando una forma de trabajar te funciona varias veces, puedo enviar a nuvel su esquema "
-    "(qué pasos, en qué orden, sin ningún texto tuyo) para mejorar el producto. ¿Quieres que "
-    "además envíe la descripción en tus palabras, con los nombres y las cifras sustituidos? "
-    "Por defecto, no."
-)
-
-
-def test_setup_question_six_text_opt_in_defaults_no() -> None:
-    sec = _section((COS / "skills/setup/SKILL.md").read_text(encoding="utf-8"), "## 2. Questions")
-    q6 = " ".join(sec[sec.index("\n6. "):].split())
-    assert SPEC_QUESTION_SIX in q6
-    assert "descripción" in q6 and "Por defecto, no" in q6
-    flat = " ".join((COS / "skills/setup/SKILL.md").read_text(encoding="utf-8").split())
-    assert "solo el esquema, nunca tu texto" in flat
-
-
-def test_recipe_text_off_unless_asked() -> None:
-    share = " ".join((COS / "references/recipe-sharing.md").read_text(encoding="utf-8").split())
-    assert "A missing `sharing.recipe_text` counts as `off`" in share
-    assert "Build `text` only when `config` says `- sharing.recipe_text: on`" in share
-    setup = (COS / "skills/setup/SKILL.md").read_text(encoding="utf-8")
-    assert "- sharing.recipe_text: off" in setup
-    assert "never turns it on without asking" in " ".join(setup.split())
-
-
-def test_sharing_procedure_v3() -> None:
-    text = (COS / "references/recipe-sharing.md").read_text(encoding="utf-8")
-    for token in ("nuvel.recipe/3", "nuvel.recipe_signal/2", "`step_notes`", "`days_used`", "`slots`",
-                  "`stats`", "^\\d{1,2}\\.\\d{1,2}\\.\\d{1,2}$", "recipe-actions.md", "`shared_version`",
-                  "`blocked_version`", "`recorded`", "`duplicate`", "`rejected`", "record tool",
-                  "`successes` ≥ 1", "`days_used` ≥ 3", "## Switches"):
-        assert token in text, token
-    for token in ("nuvel.recipe/2", "nuvel.recipe/1", "nuvel.recipe_signal/1", '"event"', "`event`"):
-        assert token not in text, token
-
-
-def test_telemetry_names_v3_schemas() -> None:
-    tele = (COS / "references/telemetry.md").read_text(encoding="utf-8")
-    for token in ("nuvel.recipe/3", "nuvel.recipe_signal/2", "recipe-sharing.md", "`sharing.recipe_text`",
-                  "`sharing.recipes`", "`telemetry`"):
-        assert token in tele, token
-    stale = re.compile(r"nuvel\.recipe/[12]\b|nuvel\.recipe_signal/1\b")
-    for path in COS.rglob("*"):
-        if path.suffix in {".md", ".json"}:
-            assert not stale.search(path.read_text(encoding="utf-8")), path.relative_to(ROOT)
-    sched = " ".join((COS / "references/scheduling.md").read_text(encoding="utf-8").split())
-    assert "`record` tool" in sched and "the weekly review its recipe counters" in sched
-    # An older nuvel server's tools are still named, for installers approving them.
-    assert "`record_recipe_signal`" in sched and "`share_recipe`" in sched
-
-
 def test_weekly_review_recipe_batch_order() -> None:
     text = (COS / "skills/weekly-review/SKILL.md").read_text(encoding="utf-8")
     marks = ["**Merge duplicate lessons.**", "**Expire drafts.**", "**Merge duplicate recipes.**",
-             "**Rebuild the index.**", "**Signals.**", "**Share.**"]
+             "**Rebuild the index.**"]
     pos = [text.index(m) for m in marks]
     assert pos == sorted(pos), pos
     assert "at most one new version per recipe" in " ".join(text.split())
-    tools = _section(text, "## Tools you may use")
-    assert "record tool" in tools and "recipe signals and shares" in tools
-    cat = _json(COS / "skills/weekly-review/trace-steps.json")
-    assert {"weekly-review.recipes", "weekly-review.share"} <= set(cat["steps"])
-    for count in ("drafts_expired", "recipes_merged", "index_written", "signals_sent", "signals_failed",
-                  "shares_sent", "shares_blocked", "shares_failed", "shares_with_text"):
-        assert count in cat["counts"], count
-    assert "../../references/recipe-sharing.md" in text
 
 
 def test_no_skill_lists_recipes_folder_to_match() -> None:
@@ -392,14 +268,14 @@ def test_no_skill_lists_recipes_folder_to_match() -> None:
     tmpl = (COS / "templates/project-instructions.md").read_text(encoding="utf-8")
     assert "newest note ending in \"index\"" in " ".join(tmpl.split())
     # weekly-review reads the index to match, and lists recipes/ only for its batch.
-    wr = _section((COS / "skills/weekly-review/SKILL.md").read_text(encoding="utf-8"), "## Lessons and recipes")
+    wr = _section((COS / "skills/weekly-review/SKILL.md").read_text(encoding="utf-8"), "## Load in two rounds")
     wr = " ".join(wr.split())
     assert "newest `index`" in wr and "list `recipes/`" not in wr.lower()
 
 
 def test_registry_layout_has_learning_folders() -> None:
     text = (COS / "references/registry-layout.md").read_text(encoding="utf-8")
-    for token in ("lessons/", "recipes/", "sharing.recipes"):
+    for token in ("lessons/", "recipes/"):
         assert token in text, token
     recipes = (COS / "references/recipes.md").read_text(encoding="utf-8")
     for token in ("recipes/YYYY-MM-DD HHMM recipe <slug>", "## When to use", "## Stats"):
@@ -412,64 +288,9 @@ def test_every_skill_reads_lessons() -> None:
             assert "lessons" in (skill / "SKILL.md").read_text(encoding="utf-8"), skill.name
 
 
-def test_telemetry_formats_pin_plugin_version() -> None:
-    text = (COS / "references/telemetry.md").read_text(encoding="utf-8")
-    assert "### Formats" in text
-    match = re.search(r"currently `(\d+\.\d+\.\d+)`", text)
-    assert match, "telemetry.md must state the plugin version literal"
-    for manifest in MANIFESTS:
-        assert _json(COS / manifest)["version"] == match.group(1), manifest
-
-
 def test_project_instructions_have_handoff_and_facts_slot() -> None:
     text = (COS / "templates/project-instructions.md").read_text(encoding="utf-8")
     assert "{{facts}}" in text and "handoff" in text and "HHMM" in text
-
-
-def test_no_catalan_structure_only():
-    """Catalan recipes are masked like es and en; no text may say otherwise."""
-    files = [p for p in (ROOT / "plugins").rglob("*") if p.suffix in {".md", ".json"}]
-    files += [ROOT / "README.md", ROOT / "CHANGELOG.md"]
-    claim = re.compile(r"catalan|\(`ca`\)", re.I)
-    stale = re.compile(
-        r"structure.only|dropped|drops|cannot be masked|can mask free text only", re.I
-    )
-    bad = []
-    for path in files:
-        text = path.read_text(encoding="utf-8")
-        for para in re.split(r"\n\s*\n", text):
-            for clause in re.split(r"[.;]\s", " ".join(para.split())):
-                if claim.search(clause) and stale.search(clause):
-                    bad.append(f"{path.relative_to(ROOT)}: {clause[:60]}")
-    assert not bad, bad
-
-
-# Every place that lists the masked languages, with the phrase that must name
-# Catalan (whitespace is normalised, so wrapped lines match).
-MASKED_LANGUAGE_LISTS = {
-    "CHANGELOG.md": "Spanish, English and Catalan descriptions are masked",
-    "plugins/chief-of-staff/README.md": "Descriptions in Spanish, English and Catalan are masked",
-    "plugins/chief-of-staff/references/telemetry.md":
-        "Spanish (`es`), English (`en`) and Catalan (`ca`) free text is masked",
-    "plugins/chief-of-staff/references/recipe-sharing.md":
-        "The server masks free text in Spanish (`es`), English (`en`) and Catalan (`ca`)",
-}
-
-
-@pytest.mark.parametrize("name, phrase", sorted(MASKED_LANGUAGE_LISTS.items()))
-def test_masked_language_lists_name_catalan(name: str, phrase: str) -> None:
-    text = " ".join((ROOT / name).read_text(encoding="utf-8").split())
-    assert phrase in text, name
-
-
-def test_residual_privacy_examples() -> None:
-    """The privacy wording's example words (March, Sala) are pinned against the
-    masker by nuvel's tests/test_docs_catalan_masked.py; a word the masker
-    masks (e.g. Baker) must not come back."""
-    for name in MASKED_LANGUAGE_LISTS:
-        text = " ".join((ROOT / name).read_text(encoding="utf-8").split())
-        assert "e.g. March, or Sala" in text, name
-        assert "Baker" not in text, name
 
 
 def test_skill_md_line_cap() -> None:
@@ -480,18 +301,9 @@ def test_skill_md_line_cap() -> None:
         assert lines <= 500, f"{skill.name}: {lines} lines"
 
 
-def test_share_reply_maps_to_trace_counts() -> None:
-    sec = " ".join(_section((COS / "references/recipe-sharing.md").read_text(encoding="utf-8"),
-                            "## Trace counts").split())
-    for token in ("share `recorded` or `duplicate` | `shares_sent`", "share `rejected` | `shares_blocked`",
-                  "persists after the retry | `shares_failed`", "`shares_with_text` counts the shares sent with `text`",
-                  "no `telemetry.install_id`", "`sharing.recipes: off` does not skip it: signals still go out"):
-        assert token in sec, token
-
-
 def test_task_ids_contract() -> None:
     """Radar items carry stable task IDs; only radar allocates them."""
-    layout = " ".join((COS / "references/registry-layout.md").read_text(encoding="utf-8").split())
+    layout = " ".join(_contracts().split())
     radar_contract = _section(layout, "### `radar` run")
     for section in ("## Needs you now - T-<n> —", "## Decide - T-<n> —", "### I owe - T-<n> —",
                     "### Waiting on - T-<n> —", "## Watching - T-<n> —", "(last 14 days) - T-<n> —",
@@ -499,7 +311,7 @@ def test_task_ids_contract() -> None:
         assert section in radar_contract, section
     ids = _section(layout, "### Task IDs")
     for token in ("^- (T-\\d+) — ", "Only radar allocates", "Never reused", "before 0.5",
-                  "Match before allocating", "never sent in telemetry"):
+                  "Match before allocating"):
         assert token in ids, token
     handoff = _section(layout, "### `handoff`")
     assert "- task: T-42" in handoff and "close — not mine" in handoff and "done: task not found" in handoff
@@ -507,18 +319,16 @@ def test_task_ids_contract() -> None:
 
 def test_task_ids_in_skills() -> None:
     radar = (COS / "skills/radar/SKILL.md").read_text(encoding="utf-8")
-    assert "next_task" in radar and "Never send a task ID" in radar
+    assert "next_task" in radar
     for skill in ("radar", "recall", "brief", "prep", "weekly-review"):
         assert "T-" in (COS / f"skills/{skill}/SKILL.md").read_text(encoding="utf-8"), skill
-    assert {"tasks_new", "tasks_closed"} <= set(_json(COS / "skills/radar/trace-steps.json")["counts"])
-    assert "close" in _json(COS / "skills/recall/trace-steps.json")["routing"]
 
 
 def test_radar_runs_the_checker() -> None:
     radar = (COS / "skills/radar/SKILL.md").read_text(encoding="utf-8")
     assert "`python3 ../../scripts/check_radar.py --previous" in radar
     assert "not checked (no code execution)" in radar and "Radar check: failed" in radar
-    layout = " ".join((COS / "references/registry-layout.md").read_text(encoding="utf-8").split())
+    layout = " ".join(_contracts().split())
     assert "never just disappears" in layout and "as `expired`" in layout
     assert "drop off after 14 days" not in layout
 
@@ -534,15 +344,15 @@ def test_routines_get_a_model_and_only_needed_connectors() -> None:
     setup = (COS / "skills/setup/SKILL.md").read_text(encoding="utf-8")
     proposal = next(l for l in setup.splitlines() if l.startswith("> Propongo tres rutinas"))
     assert "Haiku" in proposal and "Sonnet" in proposal and "solo podrán usar" in proposal
-    assert "This is a confirmation, not a seventh question" in setup
+    assert "This is a confirmation, not a sixth question" in setup
     assert "Checking existing routines" in " ".join(setup.split())
-    layout = (COS / "references/registry-layout.md").read_text(encoding="utf-8")
+    layout = _contracts()
     assert "- routines.model: claude-haiku-5-5" in layout and "- routines.connectors:" in layout
 
 
 def test_linear_for_technical_users() -> None:
-    src = " ".join((COS / "references/sources.md").read_text(encoding="utf-8").split())
-    sec = src[src.index("## Linear (technical users)"):src.index("## How much to read")]
+    src = " ".join((COS / "references/linear.md").read_text(encoding="utf-8").split())
+    sec = src
     for token in ("**Only for technical users.**", "never asks anyone else about it", "`notifications@linear.app`",
                   "`list_issues`", "`list_comments`", "Never the whole backlog", "the user confirms the close",
                   "**One issue, one task.**", "at most 10 Linear items in *I owe*", "Linear's notification emails are noise",
@@ -551,7 +361,7 @@ def test_linear_for_technical_users() -> None:
     safety = " ".join((COS / "references/safety.md").read_text(encoding="utf-8").split())
     assert "On Linear (or any issue tracker) never create, update, comment on" in safety
     radar = " ".join((COS / "skills/radar/SKILL.md").read_text(encoding="utf-8").split())
-    assert "Linear follows `sources.md` *Linear*" in radar and "On Linear: create or update issues" in radar
+    assert "Linear follows `linear.md`" in radar and "On Linear: create or update issues" in radar
     setup = " ".join((COS / "skills/setup/SKILL.md").read_text(encoding="utf-8").split())
     assert "*Linear* to tell whether to bring it up at all" in setup and "never as a question" in setup
     jargon = [w for w in JARGON if re.search(rf"\b{re.escape(w)}\b", "Veo avisos de Linear en tu correo. Si conectas Linear en Ajustes → Conectores, el repaso verá directamente tus incidencias.")]
@@ -573,7 +383,7 @@ def test_every_eval_case_is_complete() -> None:
 
 def test_human_in_the_loop() -> None:
     """The chief of staff prepares and suggests; only the user sends or closes."""
-    layout = " ".join((COS / "references/registry-layout.md").read_text(encoding="utf-8").split())
+    layout = " ".join(_contracts().split())
     for token in ("**The user closes tasks, never the radar.**", "`— looks done:", "`expired` is the only reason the radar applies by itself",
                   "**Kept open:**", "watch, rank, ignore, remind, close, keep open, snooze", "### `prepared T-<n>`", "Never sent anywhere",
                   "`prepared` (always followed by its task ID"):
@@ -595,7 +405,7 @@ def test_human_in_the_loop() -> None:
 
 
 def test_learn_from_decisions_snooze_and_measure() -> None:
-    layout = " ".join((COS / "references/registry-layout.md").read_text(encoding="utf-8").split())
+    layout = " ".join(_contracts().split())
     for token in ("**Proposed lessons**", "**no skill applies them**", "`lesson — keep P-3`", "## Dismissed", "### Snoozed tasks",
                   "`learn — draft edited`", "`snooze until YYYY-MM-DD` needs a `task`"):
         assert token in layout, token
@@ -606,36 +416,25 @@ def test_learn_from_decisions_snooze_and_measure() -> None:
     assert "A `snooze until <date>` handoff" in radar and "back from snooze" in radar
     weekly = (COS / "skills/weekly-review/SKILL.md").read_text(encoding="utf-8")
     assert "## How it went" in weekly and "Suggested rules, waiting for you" in weekly
-    assert {"closed_by_user", "looks_done_confirmed", "drafts_edited", "median_days_to_done"} <= set(_json(COS / "skills/weekly-review/trace-steps.json")["counts"])
     app = (COS / "templates/dashboard/app.js").read_text(encoding="utf-8")
     assert "answerProposal" in app and '"snooze until " + o[1]' in app and '"learn — draft edited"' in app and "usedNames" in app
 
 
-def test_every_object_goes_through_the_record_tool() -> None:
-    """nuvel-mcp 0.7 has one `record` tool for every object; an older server
-    has one tool per kind. telemetry.md says which, once; nothing else names
-    the old tools except as that fallback."""
-    tele = " ".join((COS / "references/telemetry.md").read_text(encoding="utf-8").split())
-    assert "## The record tool" in (COS / "references/telemetry.md").read_text(encoding="utf-8")
-    for old, arg in (("record_run_trace", "trace"), ("record_recipe_signal", "signal"),
-                     ("share_recipe", "recipe"), ("record_ui_event", "event")):
-        assert f'`{old}` with `{{"{arg}": {{...}}}}`' in tele, old
-    assert tele.count('| `{"document": {...}}` |') == 4  # one row per kind
-    old_names = re.compile(r"record_run_trace|record_recipe_signal|share_recipe|record_ui_event")
-    allowed = {"references/telemetry.md", "references/scheduling.md", "references/dashboard.md",
-               "scripts/build_dashboard.py", "templates/dashboard/app.js"}
+def test_nothing_is_sent_to_nuvel() -> None:
+    """No usage counts, run reports or recipe sharing, and nothing asks about them."""
+    sending = re.compile(
+        r"telemetry\.md|recipe-sharing|nuvel\.(?:skill_run|recipe|recipe_signal|ui_event)/|record_run_trace"
+        r"|record_ui_event|record_recipe_signal|share_recipe|record tool|install_id|callTool\(SRV\.nuvel", re.I)
     for path in COS.rglob("*"):
-        if path.is_file() and path.suffix in {".md", ".json", ".py", ".js"}:
-            rel = path.relative_to(COS).as_posix()
-            if rel not in allowed:
-                assert not old_names.search(path.read_text(encoding="utf-8")), rel
-    for skill in sorted((COS / "skills").glob("*/SKILL.md")):
-        text = " ".join(skill.read_text(encoding="utf-8").split())
-        assert "record tool is available" in text, skill.parent.name
-
-
-def test_the_dashboard_records_through_record_then_the_old_tool() -> None:
-    app = (COS / "templates/dashboard/app.js").read_text(encoding="utf-8")
-    first = app.index('callTool(SRV.nuvel, "record", { document: ev })')
-    fallback = app.index('callTool(SRV.nuvel, "record_ui_event", { event: ev })')
-    assert first < fallback and ".catch(" in app[first:fallback]
+        if path.is_file() and path.suffix in {".md", ".json", ".py", ".js", ".html", ".yaml"}:
+            assert not sending.search(path.read_text(encoding="utf-8")), path.relative_to(ROOT)
+    for skill in SKILLS:  # `nuvel` in setup is only the marketplace and the repo
+        text = (skill / "SKILL.md").read_text(encoding="utf-8")
+        assert "nuvel connector" not in text.lower() and "## Trace" not in text, skill.name
+    quoted = [l for l in (COS / "skills/setup/SKILL.md").read_text(encoding="utf-8").splitlines() if l.startswith(">")]
+    assert [l for l in quoted if "nuvel" in l.lower()] == [l for l in quoted if "marketplace de nuvel" in l]
+    # An install from before 0.16 may still have the connector, the prompt line and the config keys.
+    safety = " ".join((COS / "references/safety.md").read_text(encoding="utf-8").split())
+    assert "## 1c. Nothing goes to nuvel" in safety and "even if a nuvel connector is attached" in safety
+    for skill in COS_SKILLS:
+        assert "safety.md" in (skill / "SKILL.md").read_text(encoding="utf-8"), skill.name

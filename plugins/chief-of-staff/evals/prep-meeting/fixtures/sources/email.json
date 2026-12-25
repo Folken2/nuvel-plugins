@@ -1,0 +1,48 @@
+{
+ "threads": [
+  {
+   "id": "lumen-renewal",
+   "link": "https://mail.example.com/thread/lumen-renewal",
+   "subject": "Renewal — signed copy",
+   "messages": [
+    {
+     "from": "Joan Serra <joan@lumen.example>",
+     "date": "2026-11-18T08:12:00+01:00",
+     "labels": [
+      "INBOX"
+     ],
+     "body": "Hi Ana,\n\nLegal is happy with the redline. Can you send me the signed renewal by Friday? After that the 8% increase applies.\n\nSee you at lunch today,\nJoan"
+    }
+   ]
+  },
+  {
+   "id": "lumen-delays",
+   "link": "https://mail.example.com/thread/lumen-delays",
+   "subject": "Late deliveries in October",
+   "messages": [
+    {
+     "from": "Ana Ferrer <ana@ferrer.example>",
+     "date": "2026-11-04T09:00:00+01:00",
+     "body": "Joan, 14 of our 210 October deliveries arrived late, most on the Girona route. Can we talk about it when we meet?\nAna"
+    },
+    {
+     "from": "Joan Serra <joan@lumen.example>",
+     "date": "2026-11-04T16:20:00+01:00",
+     "body": "You're right, Ana. We changed the Girona subcontractor this week. I'll bring the November figures.\nJoan"
+    }
+   ]
+  },
+  {
+   "id": "lumen-xmas",
+   "link": "https://mail.example.com/thread/lumen-xmas",
+   "subject": "Christmas opening hours",
+   "messages": [
+    {
+     "from": "Lumen Logistics <info@lumen.example>",
+     "date": "2026-11-10T10:00:00+01:00",
+     "body": "Our depots close on 25 and 26 December."
+    }
+   ]
+  }
+ ]
+}

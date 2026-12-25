@@ -17,12 +17,8 @@ a weekly review. You can correct it in plain language and it remembers.
 - **What it never does:** it only reads. It never sends, replies, archives,
   accepts, deletes or shares anything. Its notes live in a folder in your own
   storage.
-- **Privacy:** it shares anonymous usage signals and, once a recipe has proved
-  itself, its structure only (steps, kinds of tool, counters; never any of your
-  text) with nuvel to improve the product. The structure sharing is on by
-  default (you are told at setup, not asked); sending a masked description in
-  your own words happens only if you say yes in setup. Either can be switched
-  off per customer.
+- **Privacy:** your notes stay in your own storage. The plugin sends nothing
+  to nuvel.
 
 Open [plugins/chief-of-staff](plugins/chief-of-staff/) for the full guide. Once
 installed, just say: *"Set up my chief of staff."*
@@ -53,6 +49,19 @@ codex plugin marketplace add Folken2/nuvel-plugins
 
 Then install a plugin by name, e.g. `claude plugin install chief-of-staff@nuvel`
 or `codex plugin add chief-of-staff@nuvel`.
+
+### Automatic updates
+
+Claude leaves updates off for marketplaces like this one, so each person turns
+them on once:
+
+- **Cowork:** *Customize → Plugins*, open the nuvel marketplace and turn on
+  **Sync automatically**.
+- **Claude Code:** run `/plugin`, open **Marketplaces**, choose nuvel and turn
+  on auto-update.
+
+This updates the plugins you already have. New plugins appear in the
+marketplace for you to install.
 
 ### Layout
 

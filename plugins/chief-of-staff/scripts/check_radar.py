@@ -8,7 +8,8 @@ the sections and their order, deadlines written as real dates, the cursors,
 secrets or long email text copied into the registry, and every task-ID rule
 (check_task_ids.py, run on the same two documents). PREVIOUS and NEW are the
 text of two radars (Markdown, or what a storage connector reads back from a
-Google Doc). Leave out --previous on the very first radar. A radar whose
+Google Doc). NEW can be `-`: the text comes on standard input, with no
+temporary file. Leave out --previous on the very first radar. A radar whose
 Cursors say `- format: 2` has typed tasks (a task line plus indented `- key:
 value` fields) and is held to the format-2 rules; CONFIG (the newest `config`)
 lets the check know how many `## Priorities` there are.
@@ -16,7 +17,7 @@ lets the check know how many `## Priorities` there are.
 Prints `error: ...` and `warning: ...` lines, then `tasks_new`, `tasks_closed`,
 `id_errors` and `result: ok` or `result: failed`. Exit 0 = no errors, 1 =
 errors, 2 = bad usage. Standard library only; Python 3.8+. Contract:
-references/registry-layout.md (radar run) and references/safety.md.
+references/radar-format.md and references/safety.md.
 """
 
 from __future__ import annotations
@@ -34,10 +35,10 @@ MD_ESCAPE_RE = check_task_ids.MD_ESCAPE_RE
 HEADER_RE = re.compile(
     r"^#\s*Radar · (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) · (scheduled|interactive) · [^—]+? — (ok|partial|error)\s*$"
 )
-# In this order. Owner is optional (no name in config); Trace is always last.
+# In this order. Owner is optional (no name in config); Trace only in radars made before 0.16.
 SECTIONS = ["Owner", "Journal", "Needs you now", "Decide", "Today", "Open loops", "I owe", "Waiting on",
             "Closed", "Moving", "Watching", "Handoff", "Cursors", "Trace"]
-OPTIONAL = {"Owner"}
+OPTIONAL = {"Owner", "Trace"}
 HEADING_RE = re.compile(r"^\s*(#{2,3})\s*([A-Za-z][A-Za-z ]*?)\s*(\(.*\))?\s*$")
 BULLET_RE = re.compile(r"^\s*[-*•]\s+(.*)$")
 DUE_RE = re.compile(r"\bdue\b\s*(\S*)")
@@ -109,7 +110,7 @@ def priorities(config: str | None) -> int | None:
 
 
 def typed(radar: "check_task_ids.Radar", n_priorities: int | None, today: dt.date | None) -> tuple[list[str], list[str]]:
-    """Format-2 rules for each open task's fields (references/registry-layout.md, radar run)."""
+    """Format-2 rules for each open task's fields (references/radar-format.md)."""
     errors: list[str] = []
     warnings: list[str] = []
     for n, where in sorted(radar.tasks.items()):
@@ -185,7 +186,7 @@ def check(previous: str | None, new: str, config: str | None = None) -> tuple[li
         except ValueError:
             errors.append(f"header date/time is not real: {m.group(1)} {m.group(2)}")
 
-    # Sections: present, in order, Trace last
+    # Sections: present, in order
     order, body = sections(text)
     missing = [s for s in SECTIONS if s not in order and s not in OPTIONAL]
     if missing:
@@ -197,8 +198,6 @@ def check(previous: str | None, new: str, config: str | None = None) -> tuple[li
         errors.append("sections out of order: " + " > ".join(dedup))
     if len(actual) != len(dedup):
         errors.append("a section heading appears twice")
-    if order and order[-1] != "Trace":
-        errors.append("## Trace must be the last section")
 
     # Needs you now: at most 5
     needs = items(body.get("Needs you now", []))
@@ -257,11 +256,6 @@ def check(previous: str | None, new: str, config: str | None = None) -> tuple[li
     for link in re.findall(r"<?(http://[^\s>]+)", text):
         warnings.append(f"plain http link: {link[:60]}")
 
-    # Trace
-    trace = body.get("Trace", [])
-    if not any(t.startswith(("outcome:", "not sent")) for t in trace):
-        errors.append("## Trace must say 'outcome: …' or 'not sent: <reason>'")
-
     # Human in the loop: the radar never closes a task on evidence, only the user does
     prev_tasks = check_task_ids.parse(previous, "previous").tasks if previous is not None else {}
     cur_tasks = cur_radar.tasks
@@ -307,12 +301,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--previous", type=Path, help="text of the previous radar (leave out on the first radar)")
     parser.add_argument("--config", type=Path, help="text of the newest config (checks priority-<n> against its Priorities)")
-    parser.add_argument("new", type=Path, help="text of the new radar, before it is saved")
+    parser.add_argument("new", type=Path, help="text of the new radar, before it is saved (`-`: standard input)")
     args = parser.parse_args(argv)
     try:
         previous = args.previous.read_text(encoding="utf-8") if args.previous else None
         config = args.config.read_text(encoding="utf-8") if args.config else None
-        new = args.new.read_text(encoding="utf-8")
+        new = sys.stdin.buffer.read().decode("utf-8") if str(args.new) == "-" else args.new.read_text(encoding="utf-8")
     except OSError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

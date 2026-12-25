@@ -55,7 +55,6 @@ def test_google_build(tmp_path: Path) -> None:
                     "config": "1ConfigFolderExample0000"},
         "schedule": {"radar": ""},  # "every 2 h 08-20 Mon-Fri" has no cron: the page keeps its 18 h rule
         "email": "gmail", "calendar": "google",
-        "telemetry": {"install_id": ""},  # telemetry on but no install_id (a v0.2 install): no usage counts
     }
     assert "@@" not in html and html.startswith("<title>Chief of Staff</title>")
     assert f'<meta name="cos-dashboard" content="{version}">' in html
@@ -348,8 +347,8 @@ def test_outlook_search_survives_odd_typing() -> None:
 
 def test_page_calls_only_declared_tools() -> None:
     app = (TEMPLATE / "app.js").read_text()
-    servers = {"drive": "Google Drive", "mail": "Gmail", "cal": "Google Calendar", "ms": "Microsoft 365", "nuvel": "Nuvel"}
-    declared = {(s["server"], t) for caps in (EXPECTED_CAPS, MS_CAPS) for s in caps["mcp"]["servers"] for t in s["tools"]} | {("Nuvel", "record"), ("Nuvel", "record_ui_event")}
+    servers = {"drive": "Google Drive", "mail": "Gmail", "cal": "Google Calendar", "ms": "Microsoft 365"}
+    declared = {(s["server"], t) for caps in (EXPECTED_CAPS, MS_CAPS) for s in caps["mcp"]["servers"] for t in s["tools"]}
     called = {(servers[k], t) for k, t in re.findall(r'(?:call|callTool)\(SRV\.(\w+), "(\w+)"', app)}
     assert called == declared, called ^ declared
     # every connector call names its server and tool literally: nothing computed, nothing else reachable
@@ -506,8 +505,8 @@ def test_parser_handoff_matches_the_registry_contract() -> None:
         'console.log(JSON.stringify(R.handoff("T-42","not mine","2026-11-17 14:05")));'))
     assert text == ("# Handoff · 2026-11-17 14:05\n\n- instruction: close — not mine\n- task: T-42\n"
                     "- from: dashboard (on behalf of the user)\n")
-    layout = (COS / "references/registry-layout.md").read_text()
-    assert "close — not mine" in layout and "dashboard (on behalf of\nthe user)" in layout
+    layout = (COS / "references/handoff-format.md").read_text()
+    assert "close — not mine" in layout and "dashboard (on behalf of the user)" in layout
 
 
 @pytest.mark.skipif(not NODE, reason="node not installed")
@@ -604,10 +603,10 @@ def test_registry_puts_every_run_document_in_its_day_folder_and_never_moves_one(
     """0.13.1: radars go in their day folder like every other kind. Scheduled runs can't move files without an approval prompt."""
     layout = (COS / "references/registry-layout.md").read_text(encoding="utf-8")
     for rule in ("#### Find or create a folder", "Check the returned title", "use the oldest",
-                 "**Never move, rename or edit a\ndocument**"):
+                 "**Never move, rename or edit a document**"):
         assert rule in layout, rule
     assert "#### The current radar" not in layout and "update_file" not in layout
-    finding = layout.split('## Finding "the newest"')[1].split("## Document contracts")[0]
+    finding = layout.split('## Finding "the newest"')[1].split("## Other runs")[0]
     assert "**Every reader, the radar included:**" in finding
     assert "`runs/now/`" in finding  # 0.13 registries keep their current radar there until a newer one exists
     radar = (COS / "skills/radar/SKILL.md").read_text(encoding="utf-8")
@@ -665,42 +664,6 @@ def test_handoffs_from_other_devices_and_chat_are_read_back() -> None:
     assert "if (c && !c.remote) return;" in app  # this browser's own pending close is never overwritten
 
 
-INSTALL_ID = "0b6f3c1e-8d2a-4f57-9c3e-5a1b2c3d4e5f"
-
-
-def test_usage_counts_follow_the_telemetry_config(tmp_path: Path) -> None:
-    base = (FIX / "config-google.md").read_text()
-    on = tmp_path / "on.md"
-    on.write_text(base.replace("- telemetry: on", f"- telemetry: on\n- telemetry.install_id: {INSTALL_ID}"))
-    code, out, page, caps = build(on, tmp_path, "on")
-    assert code == 0, out
-    assert settings_of(page.read_text())["telemetry"] == {"install_id": INSTALL_ID}
-    assert json.loads(caps.read_text())["mcp"]["servers"][-1] == {"server": "Nuvel", "tools": ["record", "record_ui_event"]}
-    off = tmp_path / "off.md"
-    off.write_text(base.replace("- telemetry: on", f"- telemetry: off\n- telemetry.install_id: {INSTALL_ID}"))
-    code, out, page, caps = build(off, tmp_path, "off")
-    assert code == 0, out
-    assert settings_of(page.read_text())["telemetry"] == {"install_id": ""}
-    assert json.loads(caps.read_text()) == EXPECTED_CAPS
-
-
-def test_usage_event_names_are_fixed_and_documented() -> None:
-    app = (TEMPLATE / "app.js").read_text()
-    doc = (COS / "references/dashboard.md").read_text()
-    section = doc.split("## Usage counts", 1)[1].split("\n## ", 1)[0]
-    names = set()
-    for group in re.findall(r"`([a-z_]+\.[a-z_|]+)`", section):
-        head, tail = group.split(".", 1)
-        names |= {f"{head}.{x}" for x in tail.split("|")}
-    literal = set(re.findall(r'"((?:view|task|draft|block|rule|error)\.[a-z_]+)"', app)) | {"refresh"}
-    views = set(re.search(r"var VIEWS = (\[.*?\])", app).group(1).strip("[]").replace('"', "").replace(" ", "").split(","))
-    drafts = {"reply", "follow", "accept", "decline", "time"}
-    built = literal | {f"view.{v}" for v in views} | {f"draft.{m}" for m in drafts}
-    assert built <= names | {"refresh"}, built - names
-    assert all(re.fullmatch(r"[a-z0-9][a-z0-9_.:-]{0,79}", n) for n in built)
-    assert len(built) <= 50
-
-
 @pytest.mark.skipif(not NODE, reason="node not installed")
 def test_task_ids_never_reach_the_screen() -> None:
     out = json.loads(node(
@@ -733,7 +696,7 @@ def test_delegation_handoff_round_trips() -> None:
                       "- task: T-3\n- link: <https://mail.google.com/mail/u/0/#all/1a2241f4bc5e6eff>\n- from: dashboard (on behalf of the user)\n")
     assert out[1] == {"task": "T-3", "reason": "delegated", "to": "Ana Puig <ana@example.com>", "followUp": "2026-12-04",
                       "link": "https://mail.google.com/mail/u/0/#all/1a2241f4bc5e6eff"}
-    assert "delegated to <Name\n<email>> — follow up" in (COS / "references/registry-layout.md").read_text()
+    assert "delegated to <Name <email>> — follow up" in (COS / "references/handoff-format.md").read_text()
     assert "delegated to <person> —" in (COS / "skills/radar/SKILL.md").read_text()
 
 
@@ -768,3 +731,12 @@ def test_only_send_buttons_send_and_only_on_click() -> None:
     calls = sites(r"(?<!function )\bsendReply\(")
     assert len(calls) == 1
     assert body("compose")[0] < app.index("var sendBtn = canReply ? h(") < calls[0] < app.index("var saveBtn = ")
+
+
+def test_an_older_config_never_turns_usage_counts_on(tmp_path: Path) -> None:
+    old = tmp_path / "old.md"
+    old.write_text((FIX / "config-google.md").read_text().replace(
+        "- notify:", "- telemetry: on\n- telemetry.install_id: 0b6f3c1e-8d2a-4f57-9c3e-5a1b2c3d4e5f\n- notify:"))
+    code, out, page, caps = build(old, tmp_path, "old")
+    assert code == 0, out
+    assert "telemetry" not in settings_of(page.read_text()) and json.loads(caps.read_text()) == EXPECTED_CAPS

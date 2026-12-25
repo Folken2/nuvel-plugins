@@ -2,6 +2,23 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.17.0 - 2026-12-24
+
+### Changed
+
+- **The assistant uses fewer tokens per run**: 21% to 31% fewer across our two
+  benchmark sets, most of it in the radar (39% to 49% fewer). The skills load
+  only the rules each run needs, in fewer steps, and do the same work.
+- One "not mine" or "keep open" no longer starts a learning run by itself: a
+  rule is only proposed from two decisions of the same kind, as before.
+
+### Fixed
+
+- `prepare` keeps going down your list until it has three replies, instead of
+  counting the tasks it skipped.
+- If a document is saved with the wrong content, the right one is saved right
+  after it, instead of asking you to delete a file.
+
 ## ecommerce-research 0.2.0 - 2026-12-10
 
 First release in this marketplace.
@@ -15,6 +32,24 @@ First release in this marketplace.
   only counts when every check still passes.
 - **Compare stores.** A page with every product's photo, price and link, with
   tabs and filters for pricing, sales, colors, fabrics and campaigns.
+
+## chief-of-staff 0.16.0 - 2026-12-10
+
+### Removed
+
+- **Nothing is sent to nuvel any more.** Usage counts, run reports and recipe
+  sharing are gone, and so are the setup question and notices about them. Setup
+  is now five questions. The nuvel connector is no longer used: you can remove
+  it. If you have a dashboard, say "update my dashboard" so the page stops
+  counting too.
+
+## chief-of-staff 0.15.1 - 2026-12-10
+
+### Added
+
+- **Setup now shows how to turn on automatic updates.** Claude leaves them off
+  for this marketplace, so without that step you keep the version you installed.
+  Say "reconfigure my chief of staff" to see it if you are already set up.
 
 ## chief-of-staff 0.15.0 - 2026-12-10
 
