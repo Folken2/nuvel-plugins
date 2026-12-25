@@ -1,11 +1,11 @@
 ---
 name: compare-stores
-description: Compare stores already crawled with scrape-store and explain what competitors are doing on pricing, sales, new product lines, fabrics, colors and campaigns. Use when the user asks for competitor analysis, "compara con la competencia", "qué está haciendo X", price positioning, the comparison page, or what changed since the last crawl. Not for competitors' ads, SEO, funding or company news. If a store has not been crawled yet, use scrape-store first.
+description: Compare stores already crawled with scrape-site and explain what competitors are doing on pricing, sales, new product lines, fabrics, colors and campaigns. Use when the user asks for competitor analysis, "compara con la competencia", "qué está haciendo X", price positioning, the comparison page, or what changed since the last crawl. Not for competitors' ads, SEO, funding or company news. If a store has not been crawled yet, use scrape-site first.
 ---
 
 # Compare stores
 
-Needs finished crawls; if one is missing, use the scrape-store skill first. Answer in the user's language. `../../scripts/scout.py` is relative to this skill's folder: run it by its full path, from the user's working folder.
+Needs finished crawls; if one is missing, use the scrape-site skill first. Answer in the user's language. `../../scripts/scout.py` is relative to this skill's folder: run it by its full path, from the user's working folder.
 
 ## 1. Align the vocabulary
 

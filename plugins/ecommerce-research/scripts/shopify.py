@@ -1,23 +1,67 @@
-"""Base parser for Shopify stores. A site parser subclasses it and overrides `details`."""
+"""Base parser for Shopify stores. It reads most of them as it is; a site parser overrides `details` for what it gets wrong."""
 from __future__ import annotations
 
-import html, json, re
+import html, json, os, re
 from urllib.parse import urljoin, urlsplit
 
-from scout import Frozen, ScoutError, visible_lines
+from pages import Page, names_for
+from scout import Blocked, Frozen, HttpError, ScoutError, visible_lines
+
+
+def _shared(skus):
+    """The start all sizes and colors of a model have in common: AB12-S and AB12-M are model AB12."""
+    skus = [s for s in skus if s]
+    start = os.path.commonprefix(skus).rstrip("-_./ ") if skus else ""
+    return start if len(start) > 2 else None
 
 
 class ShopifyParser(metaclass=Frozen):
     MAX_PAGES = 500
 
+    BULK = True  # one request lists 250 products with prices, sizes and stock. False opens two addresses per product instead
+
     def __init__(self, fetch):
-        self.fetch = fetch
+        self.fetch, self.listed = fetch, {}
 
     def discover(self, url):
         """A /collections/ address crawls that collection; any other address crawls the whole store."""
-        if "/collections/" in urlsplit(url).path:
-            return self._collection(url)
-        return self._sitemap(url)
+        inside = re.search(r"^(.*?/collections/[^/?#]+)", url)
+        if self.BULK:
+            found = self._bulk(url, inside.group(1) if inside else urljoin(url, "/").rstrip("/"))
+            if found:
+                return found
+        return self._collection(url) if inside else self._sitemap(url)
+
+    def _bulk(self, url, base):
+        out = []
+        for page in range(1, self.MAX_PAGES + 1):
+            address = f"{base}/products.json?limit=250&page={page}"
+            try:
+                items = json.loads(self.fetch.get(address)).get("products") or []
+            except (HttpError, ValueError):
+                return []  # this store has no such list
+            except Blocked as e:
+                if "robots.txt" in str(e):
+                    return []
+                raise Blocked(f"{e}. The store refuses its product list. Ask the user before setting BULK = False in the parser, which reads only the product pages")
+            for p in items:
+                u = urljoin(url, "/products/" + p["handle"])
+                self.listed[u] = p
+                out.append({"url": u, "changed": p.get("updated_at")})
+            if len(items) < 250:
+                return out
+        raise ScoutError(f"Over {self.MAX_PAGES} pages at {base}")
+
+    @staticmethod
+    def _as_js(p):
+        """A product of products.json in the shape of its /products/x.js."""
+        cents = lambda v: round(float(v) * 100) if v else 0
+        variants = [{"sku": v.get("sku"), "available": v.get("available", True), "options": [v.get(f"option{i}") for i in (1, 2, 3)][:len(p.get("options") or [])]} for v in p["variants"]]
+        images = p.get("images") or []
+        return {"title": p["title"], "type": p.get("product_type"), "price_min": min((cents(v["price"]) for v in p["variants"]), default=0),
+                "compare_at_price_max": max((cents(v.get("compare_at_price")) for v in p["variants"]), default=0), "available": any(v["available"] for v in variants),
+                "options": p.get("options") or [], "variants": variants, "featured_image": images[0]["src"] if images else None, "published_at": p.get("published_at"),
+                "tags": p.get("tags") or [], "description": p.get("body_html")}
 
     def _collection(self, url):
         base, seen = url.split("?")[0], {}
@@ -43,7 +87,7 @@ class ShopifyParser(metaclass=Frozen):
         return out
 
     def parse(self, url):
-        js = json.loads(self.fetch.get(url + ".js"))
+        js = self._as_js(self.listed[url]) if url in self.listed else json.loads(self.fetch.get(url + ".js"))
         page = self.fetch.get(url)
         currency = re.search(r'Shopify\.currency\s*=\s*\{"active":"([A-Z]{3})"', page)
         options = {o["name"].lower(): i for i, o in enumerate(js["options"])}
@@ -64,11 +108,14 @@ class ShopifyParser(metaclass=Frozen):
             "image": urljoin(url, image) if image else None,
             "description": " ".join(visible_lines(js.get("description") or "")),
         }
+        read = Page(page, url)
+        ref, category = read.fact("style_ref") or (read._named(names_for("style_ref")[1:]) or [None])[0], product["category"]
+        product.update(composition=read.composition, origin=read.fact("origin"), style_ref=ref or _shared(product["skus"]), category=category or read.category)
         product.update(self.details(visible_lines(page), product))
         return product
 
     def details(self, lines, product):
-        """Return composition, origin and style_ref. Wording differs per theme, so each site overrides this."""
+        """Return only the fields the base reads wrong, such as composition, origin or style_ref. Wording differs per theme."""
         return {}
 
     def banners(self, url):

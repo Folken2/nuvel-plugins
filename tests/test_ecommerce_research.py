@@ -1,4 +1,4 @@
-import io, json, sys, tempfile, threading, unittest
+import io, json, os, sys, tempfile, threading, unittest
 from contextlib import redirect_stdout
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -12,7 +12,7 @@ class Parser:
     def discover(self, url): return [url + f"p{i}" for i in range(30)]
     def parse(self, url):
         self.fetch.get(url)
-        return dict(title="t", price=10.0, price_original=10.0, currency="EUR", image="i", category="c", colors=["x"],
+        return dict(title="t" + url, price=10.0, price_original=10.0, currency="EUR", image="i", category="c", colors=["x"],
                     composition="100% Lana", style_ref=url[-3:], available=True, sizes=[], sizes_available=[])
     def banners(self, url): return []
 '''
@@ -76,6 +76,7 @@ class StoreCase(unittest.TestCase):
         self.url = f"http://127.0.0.1:{self.server.server_port}/"
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
+        os.environ["SCOUT_LIBRARY"] = str(self.dir / "library")
         (self.dir / "parsers").mkdir()
         self.parser = self.dir / "parsers" / "127.0.0.1.py"
         self.parser.write_text(PARSER)
@@ -126,7 +127,7 @@ class CrawlTest(StoreCase):
 
     def test_report_tracks_changes_and_neutralises_formulas(self):
         self.run_cli("test", self.url); self.run_cli("crawl", self.url)
-        self.parser.write_text(PARSER.replace('"t"', '"=HYPERLINK(1)"').replace("price=10.0,", "price=8.0,"))
+        self.parser.write_text(PARSER.replace('"t" + url', '"=HYPERLINK(1)" + url').replace("price=10.0,", "price=8.0,"))
         self.run_cli("test", self.url); self.run_cli("crawl", self.url)
         self.assertEqual(self.run_cli("report")[0], 0)
         site = json.loads((self.dir / "reports/report.json").read_text())["sites"][self.url]
@@ -281,9 +282,12 @@ class SiteSkillTest(StoreCase):
         self.assertIn("composition reads differently on 10 of 10", problems[0])
         self.assertEqual(self.run_cli("crawl", self.url)[0], 2)
         self.assertTrue((self.dir / "samples/127.0.0.1/broken-1.html").exists())
-        # a repair that fills the field with the wrong thing passes the 20-product test, and is still refused
+        # a repair that fills the field with the wrong thing is caught by the test, and by the known records if someone insists
         self.parser.write_text(READING.replace("composition=page", 'composition="100% Seda"'))
-        self.assertEqual(self.run_cli("test", self.url)[0], 0)
+        code, out = self.run_cli("test", self.url)
+        self.assertEqual(code, 1)
+        self.assertIn("FIX composition", out)
+        self.assertEqual(self.run_cli("test", self.url, "--sure", "looks fine")[0], 0)
         self.assertEqual(self.run_cli("save", self.url)[0], 1)
         self.parser.write_text(READING.replace("composition=page", 'composition=page.split(": ")[1].split("<")[0]'))
         self.assertEqual(self.run_cli("test", self.url)[0], 0)
@@ -298,7 +302,7 @@ class SiteSkillTest(StoreCase):
     def test_catalog_collapse(self):
         saved = self.folder / "parser.py"
         saved.write_text(saved.read_text().replace("range(30)", "range(4)"))
-        self.assertIn("lists 4 products, was 30", self.check()[1][0])
+        self.assertIn("lists 4 records, was 30", self.check()[1][0])
 
     def test_correction_becomes_a_lasting_check(self):
         self.run_cli("correct", self.url + "p5", "--field", "category", "--value", "Knitwear", "--why", "was c")

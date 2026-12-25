@@ -1,7 +1,7 @@
 {
   "name": "ecommerce-research",
-  "version": "0.2.0",
-  "description": "Crawl online stores politely, with a parser tested on 20 products before any full crawl, and compare competitors on pricing, sales, new products, textiles and colors. It remembers each store and repairs its parser when the site changes.",
+  "version": "0.3.0",
+  "description": "Read any website that lists things (stores, jobs, events, properties, tables) into a spreadsheet, politely, and save the way to do it so any later session or agent reuses it. It repairs itself when a site changes, and compares stores on pricing, sales, new products, fabrics and colors.",
   "author": {
     "name": "nuvel",
     "url": "https://github.com/Folken2/nuvel"
@@ -12,6 +12,8 @@
   "keywords": [
     "ecommerce",
     "scraping",
+    "web-data",
+    "structured-data",
     "competitor-analysis",
     "pricing",
     "fashion",

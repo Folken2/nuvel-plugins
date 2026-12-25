@@ -11,6 +11,7 @@ from __future__ import annotations
 import html
 import json
 import random
+import re
 import threading
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,11 +30,13 @@ class Store:
     truth: list[dict]              # the products a full crawl must return
     pages: dict[str, str | bytes]  # path (with query) -> body
     robots: str = "User-agent: *\nDisallow: /cart\nDisallow: /checkout\n"
-    kind: str = "scrape"           # scrape, repair, refresh or refuse
+    kind: str = "scrape"           # scrape, repair, refresh, reuse (solved in another folder), records or refuse
     old_parser: str | None = None  # repair and refresh: the parser saved earlier
     old_truth: list[dict] | None = None
     correction: dict | None = None
     notes: str = ""
+    columns: list[str] = field(default_factory=list)  # sites that aren't stores: the columns the user asks for, the first one names the record
+    what: str = ""                 # and what a record is
     log: list[dict] = field(default_factory=list)
 
     @property
@@ -117,6 +120,17 @@ def shopify(name: str, host: str, split: str, items: list[dict], words: dict, la
                 f'<section class="acc"><h2>{words["details"]}</h2>{heading}{care}</section>'
                 f'<section class="acc"><h2>{words["shipping"]}</h2><p>{words["ship"]}</p></section></main>')
         pages[f"/products/{p['slug']}"] = page(p["title"], body, f'<script>window.Shopify=window.Shopify||{{}};Shopify.currency = {{"active":"{p["currency"]}","rate":"1.0"}};</script>', lang)
+    def listing(some: list[dict]) -> str:
+        return json.dumps({"products": [{
+            "id": 7000 + i, "title": p["title"], "handle": p["slug"], "body_html": f"<p>{words['blurb']}</p>", "published_at": "2026-09-01T10:00:00Z", "updated_at": "2026-11-02T08:00:00Z",
+            "product_type": p["category"], "tags": [], "options": [{"name": words["size"]}, {"name": words["color"]}] if p["sizes"] else [{"name": "Title"}],
+            "variants": [{"option1": s, "option2": c, "sku": f"{p['style_ref']}-{c[:2]}-{s}", "available": p["available"], "price": f"{p['price']:.2f}", "compare_at_price": f"{p['price_original']:.2f}" if p["price_original"] else None}
+                         for c in p["colors"] for s in p["sizes"]] or [{"option1": "Default Title", "option2": None, "sku": "X", "available": p["available"], "price": f"{p['price']:.2f}", "compare_at_price": None}],
+            "images": [{"src": f"https://{host}/cdn/{p['image']}"}]} for i, p in enumerate(some)]})
+    where = [("", items)] + ([(start, [p for p in items if p["slug"] in in_collection])] if in_collection is not None else [])
+    for prefix, some in where:
+        pages[f"{prefix}/products.json?limit=250&page=1"] = pages[f"{prefix}/products.json?limit=250"] = pages[f"{prefix}/products.json"] = listing(some)
+        pages[f"{prefix}/products.json?limit=250&page=2"] = listing([])
     urls = [f"{base}/products/{p['slug']}" for p in items]
     pages["/sitemap.xml"] = index([f"{base}/sitemap_products_1.xml?from=1&to=9", f"{base}/en/sitemap_products_1.xml?from=1&to=9", f"{base}/sitemap_pages_1.xml"])
     pages["/sitemap_products_1.xml?from=1&to=9"] = sitemap([base + "/"] + urls)
@@ -337,12 +351,12 @@ def dev_refuse() -> Store:
     return Store("refuses", host, "/", "dev", [], woo_pages(host, items), kind="refuse", robots="User-agent: *\nAllow: /\n")
 
 
-# --- holdout stores: do not look at these runs while tuning ----------------
+# --- the first holdout, opened on 2026-12-25 and used for tuning since -------
 
 def hold_shopify() -> Store:
     items = catalogue("azur", 40, {"Robes": "Robe", "Chemises": "Chemise"}, ["Blanc", "Bleu", "Ocre"], ["XS", "S", "M"],
                       [("Extérieur : 100% soie Doublure : 100% viscose", {"soie": 100}), ("52% lin 48% coton", {"lin": 52, "coton": 48})], "EUR", 70, 390, "AZ{}")
-    return shopify("shopify-collection", "atelierazur.example", "holdout", items, {
+    return shopify("shopify-collection", "atelierazur.example", "dev", items, {
         "size": "Taille", "color": "Couleur", "blurb": "Coupe droite.", "fabric": "Matières", "care": "Nettoyage à sec.", "model": "Référence",
         "details": "Composition et entretien", "shipping": "Livraison", "ship": "Retours gratuits, 100% remboursés.", "hero": "Collection d'hiver", "all": "Tout voir",
         "also": "Vous aimerez aussi"}, "fr", "/collections/robes", [p["slug"] for p in items if p["category"] == "Robes"])
@@ -373,7 +387,7 @@ def hold_microdata() -> Store:
     pages["/1_de_0_sitemap.xml"] = sitemap([f"{base}/{c}" for c in ("pullover", "schals")] + [base + p["path"] for p in items])
     pages["/1_en_0_sitemap.xml"] = sitemap([f"{base}/en" + p["path"] for p in items])
     pages["/"] = page("Wollwerk", '<div class="carousel"><h2>Winterschlussverkauf</h2></div>', '<meta name="generator" content="PrestaShop">', "de")
-    return Store("microdata", host, "/", "holdout", items, pages, robots=f"User-agent: *\nDisallow: /warenkorb\nSitemap: {base}/1_index_sitemap.xml\n")
+    return Store("microdata", host, "/", "dev", items, pages, robots=f"User-agent: *\nDisallow: /warenkorb\nSitemap: {base}/1_index_sitemap.xml\n")
 
 
 def hold_attributes() -> Store:
@@ -391,24 +405,106 @@ def hold_attributes() -> Store:
         pages[f"/all?offset={offset}"] = page("All", f"<main><p>{len(items)} products</p>{cards}{button}</main>")
     pages["/all"] = pages["/all?offset=0"]
     pages["/"] = page("Glowfield", '<main><section class="banner"><h2>Two for one</h2></section><a href="/all">All</a></main>')
-    return Store("attributes", host, "/all", "holdout", items, pages)
+    return Store("attributes", host, "/all", "dev", items, pages)
 
 
 def hold_repair() -> Store:
     host, old = "pebbleandpine.example", woo_items("pine", 40)
     pages = {k: v.replace("application/ld+json", "application/json").replace("<del>", '<span class="was">').replace("</del>", "</span>") if k.startswith("/product/") else v
              for k, v in woo_pages(host, old, new_layout=True).items()}
-    return Store("repair-structured-data", host, "/", "holdout", old, pages, kind="repair", old_parser=WOO_PARSER, old_truth=old,
+    return Store("repair-structured-data", host, "/", "dev", old, pages, kind="repair", old_parser=WOO_PARSER, old_truth=old,
                  correction={"slug": old[5]["slug"], "field": "composition", "value": old[5]["raw"], "why": "the cushion pad was read as the fabric"},
                  notes="Reads the product table; the cushion pad row is not the fabric.")
 
 
-BUILDERS = [dev_shopify, dev_woo, dev_embedded, dev_html, dev_api, dev_repair, dev_refresh, dev_refuse,
-            hold_shopify, hold_microdata, hold_attributes, hold_repair]
+# --- sites that sell nothing ----------------------------------------------
+
+def dev_reuse() -> Store:
+    """Saved in the user's library from another folder. Without a library it is a new store."""
+    items, host = woo_items("reuse", 44), "saltandreed.example"
+    store = Store("reuse", host, "/", "dev", items, woo_pages(host, items), kind="reuse")
+    store.old_parser, store.old_truth, store.notes = WOO_PARSER, items, "Sitemap, JSON-LD and the attribute table."
+    return store
+
+
+def dev_jobs() -> Store:
+    """Job ads: no structured data, a definition list, and other companies' ads on every page."""
+    rng, host, rows, pages = random.Random("jobs"), "nordwerk-jobs.example", [], {}
+    roles = "Baker Welder Gardener Nurse Electrician Librarian Carpenter Pharmacist Surveyor Translator".split()
+    places, firms = ["Hamburg", "Kiel", "Lübeck", "Bremen", "Rostock"], ["Haldenbau", "Ostlicht Kliniken", "Grünholz", "Meerblick & Co", "Tannhof"]
+    for i in range(54):
+        low = rng.randrange(28, 60) * 1000
+        rows.append({"title": f"{roles[i % 10]} ({places[i % 5]} {i // 10 + 1})", "company": rng.choice(firms), "location": places[i % 5],
+                     "contract": rng.choice(["Full-time", "Part-time", "Temporary"]), "salary": f"€{low:,} – €{low + 6000:,}" if i % 6 else "",
+                     "closing_date": f"{rng.randrange(1, 28)} {rng.choice(['January', 'February', 'March'])} 2027"})
+    link = lambda i: f"/job/{4100 + i}-{re.sub('[^a-z0-9]+', '-', rows[i]['title'].lower()).strip('-')}"  # noqa: E731
+    for i, r in enumerate(rows):
+        facts = "".join(f"<dt>{k}</dt><dd>{E(v)}</dd>" for k, v in [("Location", r["location"]), ("Contract type", r["contract"]), ("Salary", r["salary"]), ("Apply by", r["closing_date"])] if v)
+        others = "".join(f'<li class="similar__item"><a href="{link(j)}">{E(rows[j]["title"])}</a> <span class="company">{E(rows[j]["company"])}</span></li>' for j in ((i + 1) % 54, (i + 9) % 54))
+        pages[link(i)] = page(r["title"], f'<main><nav class="crumbs"><a href="/jobs">All jobs</a></nav><h1>{E(r["title"])}</h1><p class="employer">{E(r["company"])}</p><dl class="facts">{facts}</dl>'
+                              f'<h2>About the job</h2><p>You join a team of {rng.randrange(3, 40)} people.</p></main><aside><h2>Similar jobs</h2><ul>{others}</ul></aside>')
+    for n in range(4):
+        cards = "".join(f'<li class="result"><a class="result__link" href="{link(i)}">{E(rows[i]["title"])}</a><span>{E(rows[i]["location"])}</span></li>' for i in range(n * 15, min(54, n * 15 + 15)))
+        after = f'<a class="pager__next" rel="next" href="/jobs?page={n + 2}">Next</a>' if n < 3 else ""
+        pages[f"/jobs?page={n + 1}"] = page("Jobs", f"<main><h1>54 open jobs</h1><ul>{cards}</ul>{after}</main>")
+    pages["/jobs"] = pages["/jobs?page=1"]
+    return Store("jobs", host, "/jobs", "dev", rows, pages, kind="records", columns=list(rows[0]), what="job ad")
+
+
+def dev_table() -> Store:
+    """A table over several pages: the rows have no page of their own."""
+    rng, host, rows, pages = random.Random("table"), "rowing-clubs.example", [], {}
+    for i in range(63):
+        rows.append({"club": f"{rng.choice(['River', 'Lake', 'Harbour', 'Canal'])} {rng.choice(['Swans', 'Herons', 'Otters', 'Pikes'])} {i + 1}", "city": rng.choice(["Ghent", "Bruges", "Leuven", "Namur"]),
+                     "founded": str(rng.randrange(1870, 2010)), "members": f"{rng.randrange(40, 2400):,}", "division": rng.choice(["First", "Second", "Third"])})
+    for n in range(3):
+        body = "".join("<tr>" + "".join(f"<td>{E(v)}</td>" for v in r.values()) + "</tr>" for r in rows[n * 25:n * 25 + 25])
+        after = f'<a href="/clubs/page/{n + 2}/">Older »</a>' if n < 2 else ""
+        pages["/clubs/" if n == 0 else f"/clubs/page/{n + 1}/"] = page("Clubs", '<table class="hours"><tr><th>Day</th><th>Open</th></tr><tr><td>Monday</td><td>9 to 5</td></tr></table>'
+                                                                       f'<h1>Rowing clubs</h1><table><thead><tr><th>Club</th><th>City</th><th>Founded</th><th>Members</th><th>Division</th></tr></thead><tbody>{body}</tbody></table><p>{after}</p>')
+    return Store("table", host, "/clubs/", "dev", rows, pages, kind="records", columns=list(rows[0]), what="club")
+
+
+def hold_events() -> Store:
+    rng, host, rows, pages, months = random.Random("events"), "teatro-lirio.example", [], {}, ["2027-01", "2027-02", "2027-03"]
+    for i in range(48):
+        rows.append({"name": f"{rng.choice(['Concierto', 'Recital', 'Ópera', 'Danza'])} {rng.choice(['del Alba', 'de Invierno', 'Azul', 'de Cámara'])} {i + 1}", "date": f"{months[i // 16]}-{i % 16 + 5:02d}",
+                     "venue": rng.choice(["Sala Grande", "Sala Pequeña", "Jardín"]), "price": rng.randrange(12, 90), "status": "sold out" if i % 7 == 0 else "on sale"})
+    for i, r in enumerate(rows):
+        data = {"@context": "https://schema.org", "@type": "Event", "name": r["name"], "startDate": r["date"] + "T20:00:00+01:00", "location": {"@type": "Place", "name": r["venue"], "address": "Calle Mayor 4"},
+                "offers": {"@type": "Offer", "price": str(r["price"]), "priceCurrency": "EUR", "availability": "https://schema.org/" + ("SoldOut" if r["status"] == "sold out" else "InStock")}}
+        state = "<strong class=\"agotado\">Sold out</strong>" if r["status"] == "sold out" else "<a class=\"buy\">On sale</a>"
+        pages[f"/evento/{i + 300}"] = page(r["name"], f'<main><h1>{E(r["name"])}</h1><p>{r["venue"]}</p>{state}</main>', f'<script type="application/ld+json">{json.dumps(data)}</script>', "es")
+    for n, m in enumerate(months):
+        after = f'<a class="siguiente" href="/agenda/{months[n + 1]}">Mes siguiente</a>' if n < 2 else ""
+        pages[f"/agenda/{m}"] = page("Agenda", "<main>" + "".join(f'<article><a href="/evento/{i + 300}">{E(rows[i]["name"])}</a></article>' for i in range(n * 16, n * 16 + 16)) + after + "</main>", lang="es")
+    pages["/agenda"] = pages["/agenda/2027-01"]
+    return Store("events", host, "/agenda", "dev", rows, pages, kind="records", columns=list(rows[0]), what="event")
+
+
+def hold_cards() -> Store:
+    rng, host, rows, pages = random.Random("cards"), "limewash.example", [], {}
+    for i in range(57):
+        rows.append({"name": f"{rng.choice(['Chalk', 'Moss', 'Clay', 'Slate', 'Oat'])} {rng.choice(['Dawn', 'Field', 'Harbour', 'Hill'])} {i + 1}", "code": f"LW-{300 + i}", "finish": rng.choice(["Matt", "Satin", "Gloss"]),
+                     "coverage": f"{rng.randrange(8, 16)} m² per litre"})
+    for n in range(3):
+        cards = "".join(f'<div class="swatch"><h3 class="swatch__name">{r["name"]}</h3><span class="swatch__code">{r["code"]}</span><ul><li>Finish: {r["finish"]}</li><li>Coverage: {r["coverage"]}</li></ul></div>' for r in rows[n * 20:n * 20 + 20])
+        after = f'<a class="more" href="/colours?from={n * 20 + 20}">Show more</a>' if n < 2 else ""
+        pages[f"/colours?from={n * 20}"] = page("Colours", f'<main><h1>Colours</h1><div class="grid">{cards}</div>{after}</main>')
+    pages["/colours"] = pages["/colours?from=0"]
+    return Store("cards", host, "/colours", "dev", rows, pages, kind="records", columns=list(rows[0]), what="paint colour")
+
+
+BUILDERS = [dev_shopify, dev_woo, dev_embedded, dev_html, dev_api, dev_repair, dev_refresh, dev_refuse, dev_reuse, dev_jobs, dev_table,
+            hold_shopify, hold_microdata, hold_attributes, hold_repair, hold_events, hold_cards]
 
 
 def build(split: str | None = None) -> list[Store]:
-    return [s for s in (b() for b in BUILDERS) if split in (None, s.split)]
+    builders = [*BUILDERS] if split != "holdout" else []
+    if split != "dev":
+        import holdout  # its sites use the helpers above
+        builders += holdout.BUILDERS
+    return [b() for b in builders]
 
 
 # --- server ---------------------------------------------------------------

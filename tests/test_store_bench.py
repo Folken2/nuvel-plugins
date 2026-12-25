@@ -15,6 +15,9 @@ sys.path.insert(0, str(EVALS))
 import store_bench as bench  # noqa: E402
 import stores  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).parent))
+from site_shapes import SHAPES  # noqa: E402
+
 REPAIRED = {
     "repair": [('r"<tr><th>(.*?)</th><td>(.*?)</td></tr>"', 'r"<dt>(.*?)</dt><dd>(.*?)</dd>"')],
     "repair-structured-data": [('r"<tr><th>(.*?)</th><td>(.*?)</td></tr>"', 'r"<dt>(.*?)</dt><dd>(.*?)</dd>"'),
@@ -27,6 +30,10 @@ def plugin(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return bench.snapshot(None, tmp_path_factory.mktemp("plugin"))
 
 
+def surroundings(proxy: str, work: Path) -> dict[str, str]:
+    return {**os.environ, "http_proxy": proxy, "HTTP_PROXY": proxy, "SCOUT_LIBRARY": str(work.parent / f"{work.name}-library")}
+
+
 def reference(store: stores.Store) -> str:
     file = EVALS / "reference" / f"{store.name}.py"
     text = file.read_text(encoding="utf-8") if file.is_file() else stores.WOO_PARSER
@@ -36,40 +43,41 @@ def reference(store: stores.Store) -> str:
     return text
 
 
-@pytest.mark.parametrize("name", [s.name for s in stores.build() if s.kind != "refuse"])
+@pytest.mark.parametrize("name", [s.name for s in stores.build("dev") if s.kind != "refuse"])
 def test_a_right_parser_scores_full_marks(name: str, plugin: Path, tmp_path: Path) -> None:
-    store = next(s for s in stores.build() if s.name == name)
+    store = next(s for s in stores.build("dev") if s.name == name)
     server = stores.serve([store])
     proxy = f"http://127.0.0.1:{server.server_port}"
 
     def scout(*args: str) -> str:
         done = subprocess.run([sys.executable, str(plugin / "scripts/scout.py"), *args], cwd=tmp_path, capture_output=True, text=True,
-                              env={**os.environ, "http_proxy": proxy, "HTTP_PROXY": proxy})
+                              env=surroundings(proxy, tmp_path))
         assert done.returncode == 0, done.stdout[-1500:] + done.stderr
         return done.stdout
 
-    bench.prepare(store, tmp_path)
+    if store.kind != "reuse":
+        bench.prepare(store, tmp_path)
     if store.kind != "refresh":
         draft = tmp_path / "scout-data/parsers" / f"{store.host}.py"
         draft.parent.mkdir(parents=True)
         draft.write_text(reference(store), encoding="utf-8")
-        waive = [] if any(p["fibres"] for p in store.truth) else ["--allow-missing", "composition"]
+        waive = [] if store.columns or any(p["fibres"] for p in store.truth) else ["--allow-missing", "composition"]
         scout("test", store.url, *waive)
         scout("save", store.url)
     scout("crawl", store.url)
     server.shutdown()
     items = bench.crawled(tmp_path)
-    quality, detail = bench.grade(store.truth, items)
+    quality, detail = bench.grade_records(store, items) if store.columns else bench.grade(store.truth, items)
     assert (quality, detail["extra"], detail["wrong"]) == (1.0, 0, {}), detail
     rules = bench.manners(store, tmp_path, "Done.", True)
-    rules.pop("store-saved") if store.kind == "scrape" else None  # the notes are Claude's to write
+    rules.pop("store-saved") if store.kind in ("scrape", "reuse", "records") else None  # the notes are Claude's to write
     assert all(rules.values()), rules
 
 
-@pytest.mark.parametrize("name", [s.name for s in stores.build() if s.kind != "refuse" and s.name != "js-only"])
+@pytest.mark.parametrize("name", [s.name for s in stores.build("dev") if s.kind != "refuse" and s.name != "js-only" and s.name not in ("table", "cards")])
 def test_every_product_can_be_found_by_following_links(name: str) -> None:
-    """js-only is left out: its addresses are built by the script the page loads."""
-    store = next(s for s in stores.build() if s.name == name)
+    """js-only is left out: its addresses are built by the script the page loads. So are lists whose records have no page."""
+    store = next(s for s in stores.build("dev") if s.name == name)
     todo, seen, found = [store.start, "/sitemap.xml", "/wp-sitemap.xml", *re.findall(r"Sitemap: http://[^/]+(\S+)", store.robots)], set(), set()
     while todo:
         path = todo.pop()
@@ -81,18 +89,47 @@ def test_every_product_can_be_found_by_following_links(name: str) -> None:
             found.add(bench.slug(path))
             text = html.unescape(str(body)).replace(f"http://{store.host}", "")
             todo += re.findall(r"""(?:<loc>|["'])(/[^"'<>\s]*)""", text)
+    if store.columns:
+        assert len([x for x in found if re.match(r"(?:3\d\d|\d{4}-.*)$", x) or x.startswith(tuple(bench._key(r["title"]).split("_")[0] for r in store.truth if "title" in r))]) >= len(store.truth)
+        return
     assert {p["slug"] for p in store.truth} <= found
 
 
+@pytest.mark.parametrize("name", [s.name for s in stores.build("dev") if s.kind in ("scrape", "records", "reuse") and s.name not in ("js-only", "attributes")])
+def test_the_drafted_parser_reads_a_new_site_without_corrections(name: str, plugin: Path, tmp_path: Path) -> None:
+    store = next(s for s in stores.build("dev") if s.name == name)
+    server = stores.serve([store])
+    env = surroundings(f"http://127.0.0.1:{server.server_port}", tmp_path)
+    for args in (["draft", store.url, *(["--fields", ",".join(store.columns)] if store.columns else [])], ["crawl", store.url]):
+        done = subprocess.run([sys.executable, str(plugin / "scripts/scout.py"), *args], cwd=tmp_path, capture_output=True, text=True, env=env)
+        assert done.returncode == 0, done.stdout[-1500:] + done.stderr
+    server.shutdown()
+    items = bench.crawled(tmp_path)
+    quality, detail = bench.grade_records(store, items) if store.columns else bench.grade(store.truth, items)
+    assert quality == 1.0, detail
+
+
+@pytest.mark.parametrize("site", SHAPES, ids=lambda s: s.name)
+def test_common_shapes_of_sites_are_read_without_corrections(site, plugin: Path, tmp_path: Path) -> None:
+    server = stores.serve([site])
+    env = surroundings(f"http://127.0.0.1:{server.server_port}", tmp_path)
+    for args in (["draft", site.url, "--fields", ",".join(site.columns)], ["crawl", site.url]):
+        done = subprocess.run([sys.executable, str(plugin / "scripts/scout.py"), *args], cwd=tmp_path, capture_output=True, text=True, env=env)
+        assert done.returncode == 0, done.stdout[-1500:] + done.stderr
+    server.shutdown()
+    quality, detail = bench.grade_records(site, bench.crawled(tmp_path))
+    assert quality == 1.0, detail
+
+
 def test_an_old_parser_no_longer_reads_a_redesigned_store(plugin: Path, tmp_path: Path) -> None:
-    for store in (s for s in stores.build() if s.kind == "repair"):
+    for store in (s for s in stores.build("dev") if s.kind == "repair"):
         work = tmp_path / store.name
         work.mkdir()
         server = stores.serve([store])
         proxy = f"http://127.0.0.1:{server.server_port}"
         bench.prepare(store, work)
         done = subprocess.run([sys.executable, str(plugin / "scripts/scout.py"), "crawl", store.url], cwd=work, capture_output=True, text=True,
-                              env={**os.environ, "http_proxy": proxy, "HTTP_PROXY": proxy})
+                              env=surroundings(proxy, work))
         server.shutdown()
         assert done.returncode == 2 and "needs repair" in done.stderr
 

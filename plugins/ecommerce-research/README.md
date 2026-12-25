@@ -1,15 +1,25 @@
 # Ecommerce Research
 
-Reads online stores politely and compares them on pricing, sales, new products, fabrics and colors.
+Reads websites into tables, politely, and keeps every solution so nobody solves the same site twice. It also compares online stores.
 
-1. Ask: "Scrape https://store.com/collections/women"
-2. Claude checks the store's rules, writes a parser, and shows 20 sample products.
-3. You approve the sample, and Claude saves the site: its parser, notes and known-good products.
-4. It crawls everything. Then "Compare the stores" publishes a page with every product photo, price and link.
+It works on stores, and on any other site that lists things: job ads, events, properties, recipes, directories, articles, tables.
 
-Next time it re-checks the known products and crawls straight away. If the store was redesigned, Claude repairs the parser, and the repair only counts if every check passes. When you correct a value, that becomes a check too.
+1. Ask: "Scrape https://store.com/collections/women", or "Get title, company and salary of every job on https://site.com/jobs".
+2. Claude checks the site's rules, and the plugin works out by itself where the records are and drafts a parser. You see a sample of 20.
+3. You approve it, and Claude saves the site: its parser, notes and known-good records.
+4. It crawls everything into a CSV. For stores, "Compare the stores" publishes a page with every product photo, price and link.
 
-Sites saved by you live in `scout-data/sites/`. Keep that folder: it is what Claude has learned.
+## Solved once, reused everywhere
+
+Saved sites also go to a library, `~/.agents/site-library` (or the folder in `SCOUT_LIBRARY`). Any later session, in any folder, with any agent that has this plugin, finds the site there and crawls straight away. To share it with a team or another computer, copy or version that folder.
+
+Each crawl first re-reads the known records. If the site was redesigned, `repair` writes a new parser, and it only counts if every known record still reads the same. When you correct a value, that becomes a check too.
+
+## What it won't do
+
+It follows `robots.txt`, sends one request a second, and says who it is. When a site refuses, it stops and tells you. It doesn't log in, submit forms or get around blocks.
+
+Sites that need JavaScript are read through the JSON they load, or in Chrome if it is installed (macOS and Linux).
 
 Needs Python 3.9 or newer and open internet access. The comparison page also needs Pillow, which Claude installs in a local `.venv`. Results stay in `scout-data/`.
 

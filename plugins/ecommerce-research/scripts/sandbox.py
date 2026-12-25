@@ -21,6 +21,8 @@ ALLOWED = {
     "itertools": "chain count groupby islice takewhile",
     "scout": "HttpError ScoutError fibres visible_lines",
     "shopify": "ShopifyParser",
+    "general": "PageParser",
+    "pages": "Page flat money number",
 }
 ALLOWED = {k: set(v.split()) for k, v in ALLOWED.items()}
 BUILTINS = {n: getattr(builtins, n) for n in (
@@ -120,7 +122,7 @@ def load(path):
 class SiteFetch:
     """What a parser receives. It holds no reference through which the engine's Fetcher can be changed."""
 
-    __slots__ = ("get", "resolve")
+    __slots__ = ("get", "resolve", "render")
 
     def __init__(self, fetcher):
         def plain(url):
@@ -129,3 +131,4 @@ class SiteFetch:
             return url
         self.get = lambda url: fetcher.get(plain(url))
         self.resolve = lambda url: fetcher.resolve(plain(url))
+        self.render = lambda url: fetcher.render(plain(url))
