@@ -1,6 +1,6 @@
 ---
 name: prepare
-description: Prepare work for the user's open chief-of-staff tasks so they arrive ready for review — a draft reply for each task where someone asked them something by email — written as new documents in the registry, never sent. Runs right after each scheduled radar, and on demand when the user says "prepare my replies", "draft answers for my to-dos", "prepara les respostes", "prepárame los borradores", or "draft T-42". Reads the newest radar and the source threads; writes only new `prepared` documents in the registry.
+description: Prepare draft replies, never sent, for the user's open chief-of-staff tasks where someone asked them something by email. Runs right after each scheduled radar, and on demand when the user says "prepare my replies", "draft answers for my to-dos", "prepara les respostes", "prepárame los borradores", or "draft T-42".
 ---
 
 # Prepare
@@ -10,9 +10,9 @@ they can read, edit and send themselves. The draft is a document in the
 registry; nothing is sent, nothing is put in their mailbox. **The user always
 decides**: they review, change and send it, or ignore it.
 
-Rules that override everything below: `../../references/safety.md`.
-Registry contract (the `prepared` document is defined there):
-`../../references/registry-layout.md`. Source handling: `../../references/sources.md`.
+Rules that override everything below: `../../references/safety.md`. Registry:
+`../../references/registry-layout.md`; the `prepared` document:
+`../../references/prepared-format.md`.
 
 ## Tools you may use
 
@@ -24,23 +24,39 @@ Registry contract (the `prepared` document is defined there):
 - Never call send, reply, forward, draft, label, archive or any create/update
   tool on a source — a prepared reply is a registry document, not a mail draft.
 
-## Lessons and recipes
+## Load in two rounds
 
-Right after reading `config`, read the newest document in the registry's
-`lessons/` folder and apply every lesson scoped to `prepare` or `all` (tone,
-"a Marta de usted", how the user signs); they override this skill's defaults
-but never `safety.md`. Then read the newest `index` in `recipes/` (one read;
-no `index` → no recipe lookup) and, if one line's *When to use* matches,
-open only that recipe's newest version and follow its *Steps* and
-*Pitfalls*. No `lessons/` or `recipes/` folder yet → carry on without them.
+Started by the radar in this same conversation → all of it is already here: go
+to step 2.
+
+Every round re-reads the whole conversation, so ask for everything in a round
+at once, with one read call per file (a shell command that prints several is cut
+off, and you'd read them again):
+
+1. `../../references/registry-layout.md`, and the document names in `config/`, `lessons/`, `recipes/` and `runs/` (the
+   last 7 days).
+2. `../../references/safety.md` first: its rules hold for everything read beside it. With it, `../../references/prepared-format.md` and the newest `config`,
+   `lessons`, `index` and `radar`. Then pick the tasks and
+   read all their threads in one more round.
+
+That is all this skill needs: don't explore the plugin's folder, open a
+reference no step names, or read one twice. Write all the run's documents in one round too; a write that
+returned no error is saved: don't list or read it back. `lessons` scoped to `prepare` or `all` (tone, "a
+Marta de usted", how the user signs) override this skill's defaults, never
+`safety.md`. If a line of the newest `index` in
+`recipes/` matches this task, open only that recipe's newest version and follow
+its *Steps* and *Pitfalls*. No `lessons/` or `recipes/` folder → carry on
+without them.
 
 ## Steps
 
 1. **Load.** Find the registry, read the newest `config` (stop if `paused:
    true`) and the newest `radar` in `runs/`.
-2. **Pick at most 3 tasks**, in the radar's order (*Needs you now* first,
-   then *I owe*), that need a reply from the user and have an email thread as
-   their link (the `link` field in format 2):
+2. **Pick at most 3 tasks**: the first 3 that qualify, in the radar's order
+   (*Needs you now*, then all of *I owe*). A skipped task doesn't count, so keep
+   going down the list until you have 3 or it ends. A task qualifies when it
+   needs a reply from the user and has an email thread as its link (the `link`
+   field in format 2):
    - someone asked the user a question, for a decision, a confirmation or a
      document by email;
    - no `prepared T-<n>` document for that task in `runs/` since the task's
@@ -65,8 +81,8 @@ open only that recipe's newest version and follow its *Steps* and
      in the thread); first name from `owner.name`.
    - Never copy codes, passwords, bank or card numbers, even if the thread
      has them.
-5. **Save** one document per task, `runs/YYYY-MM-DD HHMM prepared T-<n>` in its day folder (`../../references/registry-layout.md` *Where run documents go*),
-   following the *`prepared`* contract in `registry-layout.md`; *Notes* lists
+5. **Save** one document per task, all with the run's one time in the name, `runs/YYYY-MM-DD HHMM prepared T-<n>` in its day folder (`../../references/registry-layout.md` *Where run documents go*),
+   following `prepared-format.md`; *Notes* lists
    the placeholders and anything the user should check.
 6. **Report.** Scheduled: one line ("2 replies ready for review: T-7, T-9").
    Interactive: the drafts and where they are. Always say the user reviews and

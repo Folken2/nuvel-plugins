@@ -2,6 +2,23 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.17.0 - 2026-12-24
+
+### Changed
+
+- **The assistant uses fewer tokens per run**: 21% to 31% fewer across our two
+  benchmark sets, most of it in the radar (39% to 49% fewer). The skills load
+  only the rules each run needs, in fewer steps, and do the same work.
+- One "not mine" or "keep open" no longer starts a learning run by itself: a
+  rule is only proposed from two decisions of the same kind, as before.
+
+### Fixed
+
+- `prepare` keeps going down your list until it has three replies, instead of
+  counting the tasks it skipped.
+- If a document is saved with the wrong content, the right one is saved right
+  after it, instead of asking you to delete a file.
+
 ## chief-of-staff 0.16.0 - 2026-12-10
 
 ### Removed

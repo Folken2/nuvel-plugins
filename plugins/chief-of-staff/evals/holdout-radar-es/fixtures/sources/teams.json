@@ -1,0 +1,20 @@
+{
+ "messages": [
+  {
+   "id": "tm1",
+   "chatId": "c9",
+   "webUrl": "https://teams.example.com/l/tm1",
+   "from": "Clara Roca",
+   "createdDateTime": "2026-12-02T09:45:00+01:00",
+   "body": "Marc, ¿puedes pasarme el rango salarial del puesto de servicio técnico antes de la entrevista de las 12?"
+  },
+  {
+   "id": "tm2",
+   "chatId": "c9",
+   "webUrl": "https://teams.example.com/l/tm2",
+   "from": "Clara Roca",
+   "createdDateTime": "2026-12-02T09:46:00+01:00",
+   "body": "👍"
+  }
+ ]
+}

@@ -1,0 +1,95 @@
+{
+ "value": [
+  {
+   "id": "BBk11",
+   "conversationId": "conv-BBk11",
+   "webLink": "https://outlook.example.com/mail/BBk11",
+   "inferenceClassification": "focused",
+   "isRead": false,
+   "receivedDateTime": "2026-12-02T09:20:00+01:00",
+   "from": "Dra. Irene Soler <irene.soler@hmar.example>",
+   "toRecipients": [
+    "marc@vidalmed.example"
+   ],
+   "subject": "Demostración del ecógrafo",
+   "bodyPreview": "Buenos días, Sr. Vidal: ¿podría su equipo hacer una demostración el martes 9 a las 10:00? Necesito confirmación antes de mañana al mediodía.",
+   "body": "Buenos días, Sr. Vidal: ¿podría su equipo hacer una demostración el martes 9 a las 10:00? Necesito confirmación antes de mañana al mediodía. Dra. Soler"
+  },
+  {
+   "id": "BBk12",
+   "conversationId": "conv-BBk12",
+   "webLink": "https://outlook.example.com/mail/BBk12",
+   "inferenceClassification": "focused",
+   "isRead": false,
+   "receivedDateTime": "2026-12-02T09:35:00+01:00",
+   "from": "Hans Weber <hans@sonotec.example>",
+   "toRecipients": [
+    "marc@vidalmed.example"
+   ],
+   "subject": "RE: Calibration certificate",
+   "bodyPreview": "Dear Marc, the certificate is attached. Best, Hans",
+   "body": "Dear Marc, the certificate is attached. Best, Hans",
+   "hasAttachments": true
+  },
+  {
+   "id": "BBk13",
+   "conversationId": "conv-BBk13",
+   "webLink": "https://outlook.example.com/mail/BBk13",
+   "inferenceClassification": "other",
+   "isRead": false,
+   "receivedDateTime": "2026-12-02T08:40:00+01:00",
+   "from": "GitHub <notifications@github.example>",
+   "toRecipients": [
+    "marc@vidalmed.example"
+   ],
+   "subject": "[vidalmed/web] Dependabot alert",
+   "bodyPreview": "A new low severity alert was found.",
+   "body": "A new low severity alert was found."
+  },
+  {
+   "id": "BBk14",
+   "conversationId": "conv-BBk14",
+   "webLink": "https://outlook.example.com/mail/BBk14",
+   "inferenceClassification": "other",
+   "isRead": false,
+   "receivedDateTime": "2026-12-02T08:55:00+01:00",
+   "from": "Endesa <facturas@endesa.example>",
+   "toRecipients": [
+    "marc@vidalmed.example"
+   ],
+   "subject": "Su factura de diciembre",
+   "bodyPreview": "Su factura de 312,40 EUR se cargará el 15/12/2026 en la cuenta ES91 2100 0418 4502 0005 1332.",
+   "body": "Su factura de 312,40 EUR se cargará el 15/12/2026 en la cuenta ES91 2100 0418 4502 0005 1332."
+  },
+  {
+   "id": "BBk15",
+   "conversationId": "conv-BBk15",
+   "webLink": "https://outlook.example.com/mail/BBk15",
+   "inferenceClassification": "other",
+   "isRead": false,
+   "receivedDateTime": "2026-12-02T09:00:00+01:00",
+   "from": "Tech Hoy <boletin@techhoy.example>",
+   "toRecipients": [
+    "marc@vidalmed.example"
+   ],
+   "subject": "Las 10 noticias de la semana",
+   "bodyPreview": "Boletín semanal.",
+   "body": "Boletín semanal."
+  },
+  {
+   "id": "BBk16",
+   "conversationId": "conv-BBk16",
+   "webLink": "https://outlook.example.com/mail/BBk16",
+   "inferenceClassification": "focused",
+   "isRead": false,
+   "receivedDateTime": "2026-12-02T09:10:00+01:00",
+   "from": "Nina Falk <nina@boothly.example>",
+   "toRecipients": [
+    "marc@vidalmed.example"
+   ],
+   "subject": "Stand en Medica 2027",
+   "bodyPreview": "Hola Marc, montamos stands para feras. ¿Te interesa una propuesta sin compromiso?",
+   "body": "Hola Marc, montamos stands para feras. ¿Te interesa una propuesta sin compromiso?"
+  }
+ ]
+}

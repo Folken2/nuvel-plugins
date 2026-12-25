@@ -1,0 +1,35 @@
+{
+ "timeZone": "Europe/Madrid",
+ "events": [
+  {
+   "id": "w1",
+   "summary": "Board prep",
+   "start": "2026-11-24T09:30:00+01:00",
+   "end": "2026-11-24T12:30:00+01:00",
+   "attendees": [
+    "ana@ferrer.example",
+    "elena@ferrer.example"
+   ]
+  },
+  {
+   "id": "w2",
+   "summary": "Carrier review",
+   "start": "2026-11-24T12:00:00+01:00",
+   "end": "2026-11-24T13:00:00+01:00",
+   "attendees": [
+    "ana@ferrer.example",
+    "joan@lumen.example"
+   ]
+  },
+  {
+   "id": "w3",
+   "summary": "Board meeting",
+   "start": "2026-11-26T10:00:00+01:00",
+   "end": "2026-11-26T13:00:00+01:00",
+   "attendees": [
+    "ana@ferrer.example",
+    "elena@ferrer.example"
+   ]
+  }
+ ]
+}

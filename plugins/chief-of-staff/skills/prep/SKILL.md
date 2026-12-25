@@ -12,21 +12,33 @@ Rules: `../../references/safety.md`. Registry: `../../references/registry-layout
 Read/search/list on email, calendar, chat and docs: Outlook mail search,
 Outlook calendar list events, Teams chat read, OneDrive search / list / read
 file, or the Gmail, Google Calendar and Drive equivalents (discover Microsoft
-tools by function, `sources.md` *Microsoft 365*). Create one new document in the
+tools by function, `microsoft-365.md`). Create one new document in the
 registry's `runs/` folder (plus what the `learn` skill writes when it runs).
 Never send mail, create drafts, reply, create /
 update / delete / respond-to calendar events, post Teams messages, or change
 files outside the registry.
 
-## Lessons and recipes
+## Load in two rounds
 
-Right after reading `config`, read the newest document in the registry's
-`lessons/` folder and apply every lesson scoped to `prep` or `all`; they
-override this skill's defaults but never `safety.md`. Then read the newest
-`index` in `recipes/` (one read; no `index` → no recipe lookup) and, if one
-line's *When to use* matches this preparation, open only that recipe's newest
-version and follow its *Steps* and *Pitfalls*. No `lessons/` or `recipes/`
-folder yet → carry on without them (`registry-layout.md`).
+Every round re-reads the whole conversation, so ask for everything in a round
+at once, with one read call per file (a shell command that prints several is cut
+off, and you'd read them again):
+
+1. `../../references/registry-layout.md`, and the document names in `config/`, `lessons/`, `recipes/`, `handoff/` and `runs/`; plus today's
+   calendar.
+2. `../../references/safety.md` first: its rules hold for everything read beside it. With it, the newest `config`, `lessons`, `index` and `radar`, the open
+   handoffs, the `prepared` documents of the last 7 days (without waiting for the
+   radar to say which), one
+   full-text search of `runs/` for the attendees, their company and the topic,
+   and the email threads with them.
+
+That is all this skill needs: don't explore the plugin's folder, open a
+reference no step names, or read one twice. Write all the run's documents in one round too; a write that
+returned no error is saved: don't list or read it back. `lessons` scoped to `prep` or `all` override
+this skill's defaults, never `safety.md`. If a line of the newest `index` in
+`recipes/` matches this task, open only that recipe's newest version and follow
+its *Steps* and *Pitfalls*. No `lessons/` or `recipes/` folder → carry on
+without them.
 
 Afterwards, if the user corrected the result or a recipe was used, run the
 `learn` skill (it acts on its own and adds one line to the reply).
@@ -53,10 +65,10 @@ Afterwards, if the user corrected the result or a recipe was used, run the
    with the *Other runs* journal header, then:
 
 ```markdown
-**Goal:** <what the user should walk out with — ask if unclear>
+**Goal:** <what the user should walk out with, tied to a priority and its date when there is one — ask if unclear>
 
 ## Who
-- <name> — <role/company>, <last interaction>, <what they care about>
+- <name> — <role/company>; last contact: <date and what it was>; cares about: <what they asked for or complained about>
 
 ## Where things stand
 - <3–6 bullets: history, decisions so far, numbers that matter>
@@ -68,8 +80,12 @@ Afterwards, if the user corrected the result or a recipe was used, run the
 1. …
 
 ## Watch out for
-- <risks, sensitivities, anything unresolved>
+- <risks, sensitivities, anything unresolved; a suspicious message sent in their name: what it asks, and to check it with them by a known contact>
 ```
 
-5. Reply with the prep and its link. Say what you couldn't find instead of
-   inventing it; label inferences ("likely", "seems").
+   Before saving, check each fact, figure and date against its source: one no
+   source states goes out, or becomes a question for the agenda. Don't add
+   dates, people or consequences the sources don't mention. Label inferences
+   ("likely", "seems"), and say what you couldn't find instead of inventing it
+   (no notes from an earlier meeting → say so in the journal).
+5. Reply with the prep and its link.

@@ -1,6 +1,6 @@
 ---
 name: learn
-description: Let the chief of staff learn from the user. Use before starting a multi-step or recurring task, to look for a matching recipe in the registry and follow it; right after the user corrects the assistant ("no, así no", "a Marta de usted", "eso no me interesa", "don't put newsletters in my brief"), at the end of a complex or multi-step task or one the user says will recur ("prepare a client proposal", "do the month-end check"), when the user approves or corrects the result of a task that followed a recipe, when a routine sees a new lasting preference in handoffs or config, and when the user says to drop something it learned ("bórrala", "esa no"). Writes lessons and private recipes (lightweight reusable how-tos) to the registry, acts on its own and tells the user afterwards in one line. Never blocks the user's task.
+description: Let the chief of staff learn from the user. Use before starting a multi-step or recurring task, to look for a matching recipe in the registry and follow it; right after the user corrects the assistant ("no, así no", "a Marta de usted", "eso no me interesa", "don't put newsletters in my brief"), at the end of a complex or multi-step task or one the user says will recur ("prepare a client proposal", "do the month-end check"), when the user approves or corrects the result of a task that followed a recipe, when a routine sees a new lasting preference in handoffs or config, and when the user says to drop something it learned ("bórrala", "esa no"). Writes lessons and private recipes to the registry.
 ---
 
 # Learn
@@ -17,12 +17,21 @@ It **acts on its own and tells the user afterwards**, in one line at the end of
 the reply. It never asks first, and it never delays, blocks or changes the
 result of the task the user asked for: learning happens after the work.
 
-Registry contract (the `lessons` document):
-`../../references/registry-layout.md`. The `recipe <slug>` and `index`
-documents, recipe states, stats and migration: `../../references/recipes.md`.
-Rules: `../../references/safety.md`.
-Host memory: `../../references/memory.md`. Categories:
-`../../references/recipe-categories.md`.
+First round: `../../references/registry-layout.md` and the names in `config/`,
+`lessons/` and `recipes/`. Second round: `../../references/safety.md` first (its
+rules hold for everything read beside it), the registry documents §1 names, and
+only the contracts this run needs:
+
+- a lesson → `../../references/lessons-format.md` (not needed to record a use or
+  an outcome);
+- a recipe or `index` → `../../references/recipes.md`, and
+  `../../references/recipe-categories.md` for a new recipe.
+
+Don't explore the
+plugin's folder or open a reference twice, read each file with its own read
+call (all in the same round), and write all the documents in one round; a write
+that returned no error is saved: don't read it back.
+Open `../../references/memory.md` only when the user asks how host memory works.
 
 ## Tools you may use
 
@@ -121,7 +130,7 @@ cualquier conversación, dime: "Recuerda que…"»).
 The user's decisions on the dashboard teach as much as their corrections,
 but they weren't said out loud, so a pattern in them becomes a **proposed**
 lesson that changes nothing until the user keeps it
-(`registry-layout.md`, *Proposed lessons*). Never put an inferred rule in the
+(`lessons-format.md`, *Proposed lessons*). Never put an inferred rule in the
 main list yourself.
 
 1. **Answers first.** For each `lesson — keep P-<n>`: move it to the main list
@@ -149,46 +158,28 @@ main list yourself.
 
 ## 3. Recipes
 
-A recipe is one document per version, `recipes/YYYY-MM-DD HHMM recipe <slug>`;
-the newest version per slug wins. Every rule below is spelled out in `recipes.md`.
+`recipes.md` has every rule; which one applies:
 
-- **Draft** after a complex task that no recipe matches, active or draft:
-  a new recipe with `status: draft` (slug, `category` and
-  starting stats as in `recipes.md` *Create*). Write the steps as they
-  actually worked, folding in what the user corrected along the way.
+- **Draft** after a complex task that no recipe matches, active or draft
+  (*Create*), with the steps as they actually worked.
 - **Promote** when a later complex task matches a draft's *When to use*: a
   new version with `status: active`, steps refined from both runs, and that
-  task counted as a use (*Use*). Compare only after the task, never before it.
-- **Active** straight away when the user says the task will recur (a new
-  recipe, or the matching draft promoted).
-- **Use**, written once, at the end of a task that followed a recipe:
-  `uses` +1, `days_used` +1 on a new date, `last_used` = today,
-  `last_outcome: silent`. No later run adds to `uses` or `days_used` for
-  that use.
+  task counted as a use. Compare only after the task, never before it.
+- **Active** straight away when the user says the task will recur.
+- **Use**, written once, at the end of a task that followed a recipe.
+  No later run adds to `uses` or `days_used` for that use.
 - **Outcome**, when the user reacts later in the same conversation: a
-  separate run whose new version changes only `successes` or `corrections`
-  and `last_outcome`. **Success is explicit approval only**: the user says
-  the result worked ("perfecto", "esto es lo que quería") → `successes` +1,
-  `last_outcome: success`. A correction → `corrections` +1, `last_outcome:
-  corrected`, the fix folded into *Steps* or *Pitfalls*; a correction after
-  an approval keeps the success. `last_outcome` is always the latest
-  outcome. Silence, leaving or a scheduled run → nothing more; the use
-  stays `silent`, no success.
+  separate run. **Success is explicit approval only**; silence, leaving or a
+  scheduled run → nothing more; a correction after
+  an approval keeps the success.
 - **Retire** on "bórrala" / "esa no": a new version with `status: retired`.
-- **Migrate** a recipe written before v0.4 on its next write (`recipes.md`
-  *Migration*).
+- **Migrate** a recipe written before v0.4 on its next write.
 
-**One document per recipe per run.** Work out the new version in memory
-first, then write **one** recipe document. Never write a second version of
-the same recipe in the same run: registry names have minute precision and
-the registry never overwrites. The use and its later outcome are two runs,
-so two versions (example in `recipes.md` *Stats*).
+**One document per recipe per run:** work out the new version in memory first.
 
-**Index.** Write a new `recipes/YYYY-MM-DD HHMM index` (format in
-`recipes.md` *Index*, active recipes only) in the same run whenever the set of
-active recipes or an active recipe's *When to use* changed (promote, direct
-active, retire, a new *When to use*), and also in any run that finds active
-recipes but no `index` (a registry from v0.3). Stats-only updates never touch
+**Index.** Write a new `index` in the same run whenever the set of active
+recipes or an active recipe's *When to use* changed, and also in
+any run that finds active recipes but no `index`. Stats-only updates never touch
 it.
 
 ## 4. Journal and tell the user
@@ -199,12 +190,17 @@ the lessons added or dropped, the recipes drafted, promoted, updated or
 retired (slug, status and version) and whether the `index` was written.
 
 Then add **one line** at the end of the reply, after the task's own answer, in
-the user's language:
+the user's language. It is everything the user reads about learning, with no
+notes or explanations before or after it:
 
 > He apuntado 1 corrección y he guardado un borrador de receta para *Preparar propuesta de cliente*. Dime si alguna sobra.
 
 When a recipe becomes active, say so in the same line («…y la receta
 *Preparar propuesta de cliente* ya está lista para la próxima vez»). Add the
-«Recuerda que…» offer when a stable fact was learnt. Never mention the
-`index` or stats in that line. In a scheduled run there is no one to
+«Recuerda que…» offer when a stable fact was learnt. Say what was noted in
+everyday words. Not "I promoted the
+draft to active (version 2) and updated the index". If the documents must be
+shown too, they come after it. Never mention the `index`,
+stats, counts, versions, slugs, categories or files; those go in
+the journal. In a scheduled run there is no one to
 tell: the journal is enough, and the weekly review reports it.

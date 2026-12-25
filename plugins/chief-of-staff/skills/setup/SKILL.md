@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Guided onboarding for the AI chief of staff, written for business owners and executives with no technical background. Use when the user installs or asks to set up, configure, reconfigure, move, pause or remove their chief of staff — e.g. "set up my chief of staff", "configura mi chief of staff", "connect my inbox and calendar so you keep me up to date", "change how often radar runs". Takes 10–15 minutes and at most five questions; it checks the email, calendar, chat and storage connectors, creates the registry folder in OneDrive, Google Drive or a local folder, seeds the assistant's memory, prepares the Claude Project instructions, schedules the radar, brief and weekly-review routines, runs the first radar live, and creates their to-do dashboard.
+description: Guided onboarding for the AI chief of staff, written for business owners and executives with no technical background. Use when the user installs or asks to set up, configure, reconfigure, move, pause or remove their chief of staff — e.g. "set up my chief of staff", "configura mi chief of staff", "connect my inbox and calendar so you keep me up to date", "change how often radar runs". Checks the connectors, creates the registry folder, schedules the routines, runs the first radar and creates the to-do dashboard.
 ---
 
 # Set up the chief of staff
@@ -43,7 +43,7 @@ If `storage.folders` has no `lessons` or `recipes`, create those folders and
 list them.
 
 Also read the newest document in `lessons/`, if any, and apply the lessons
-scoped to `setup` or `all` (`registry-layout.md` *`lessons`*). When the user
+scoped to `setup` or `all` (`lessons-format.md`). When the user
 corrects setup's work in a way that should stick, run the `learn` skill
 afterwards.
 
@@ -58,7 +58,7 @@ plain table:
 > Correo ✅ · Calendario ✅ · Teams ✅ · Carpeta ✅
 
 Email and calendar are the minimum; chat and documents are a bonus. For a
-technical user, issue tracking is one too: follow `../../references/sources.md`
+technical user, issue tracking is one too: follow `../../references/linear.md`
 *Linear* to tell whether to bring it up at all, and how (never as a question).
 
 If a connector is missing, name the official one in the host's own words and
@@ -166,7 +166,7 @@ three with that model and only those connectors; then read them back and check
 minutes. If you cannot create them yourself, give the user the exact name,
 text and schedule to paste, and record `manual`.
 
-Now write the first `config` document (contract in `registry-layout.md`): it
+Now write the first `config` document (contract in `../../references/config-format.md`): it
 needs the routines recorded and is what the first radar reads.
 
 ## 6. First radar

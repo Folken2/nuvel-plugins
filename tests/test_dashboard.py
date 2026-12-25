@@ -505,8 +505,8 @@ def test_parser_handoff_matches_the_registry_contract() -> None:
         'console.log(JSON.stringify(R.handoff("T-42","not mine","2026-11-17 14:05")));'))
     assert text == ("# Handoff · 2026-11-17 14:05\n\n- instruction: close — not mine\n- task: T-42\n"
                     "- from: dashboard (on behalf of the user)\n")
-    layout = (COS / "references/registry-layout.md").read_text()
-    assert "close — not mine" in layout and "dashboard (on behalf of\nthe user)" in layout
+    layout = (COS / "references/handoff-format.md").read_text()
+    assert "close — not mine" in layout and "dashboard (on behalf of the user)" in layout
 
 
 @pytest.mark.skipif(not NODE, reason="node not installed")
@@ -603,10 +603,10 @@ def test_registry_puts_every_run_document_in_its_day_folder_and_never_moves_one(
     """0.13.1: radars go in their day folder like every other kind. Scheduled runs can't move files without an approval prompt."""
     layout = (COS / "references/registry-layout.md").read_text(encoding="utf-8")
     for rule in ("#### Find or create a folder", "Check the returned title", "use the oldest",
-                 "**Never move, rename or edit a\ndocument**"):
+                 "**Never move, rename or edit a document**"):
         assert rule in layout, rule
     assert "#### The current radar" not in layout and "update_file" not in layout
-    finding = layout.split('## Finding "the newest"')[1].split("## Document contracts")[0]
+    finding = layout.split('## Finding "the newest"')[1].split("## Other runs")[0]
     assert "**Every reader, the radar included:**" in finding
     assert "`runs/now/`" in finding  # 0.13 registries keep their current radar there until a newer one exists
     radar = (COS / "skills/radar/SKILL.md").read_text(encoding="utf-8")
@@ -696,7 +696,7 @@ def test_delegation_handoff_round_trips() -> None:
                       "- task: T-3\n- link: <https://mail.google.com/mail/u/0/#all/1a2241f4bc5e6eff>\n- from: dashboard (on behalf of the user)\n")
     assert out[1] == {"task": "T-3", "reason": "delegated", "to": "Ana Puig <ana@example.com>", "followUp": "2026-12-04",
                       "link": "https://mail.google.com/mail/u/0/#all/1a2241f4bc5e6eff"}
-    assert "delegated to <Name\n<email>> — follow up" in (COS / "references/registry-layout.md").read_text()
+    assert "delegated to <Name <email>> — follow up" in (COS / "references/handoff-format.md").read_text()
     assert "delegated to <person> —" in (COS / "skills/radar/SKILL.md").read_text()
 
 

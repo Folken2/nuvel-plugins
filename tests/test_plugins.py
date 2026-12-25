@@ -129,13 +129,19 @@ def test_composio_not_in_user_flow() -> None:
 
 
 def test_microsoft_sections_marked_tested() -> None:
-    for name in ("sources.md", "storage.md", "registry-layout.md", "safety.md"):
+    for name in ("microsoft-365.md", "storage.md", "registry-layout.md", "safety.md"):
         text = (COS / "references" / name).read_text(encoding="utf-8")
         assert "Tested on a real tenant (2026-11)" in text, name
         assert "Unverified" not in text, name
 
 
 JARGON = ("MCP", "cron", "scope", "OAuth", "Entra", "API", "token", "folder ID", "connector ID", "JSON")
+
+
+def _contracts() -> str:
+    """The registry contracts, read together: each document's format is in its own file."""
+    names = ("registry-layout", "radar-format", "handoff-format", "prepared-format", "lessons-format", "config-format")
+    return "\n".join((COS / f"references/{n}.md").read_text(encoding="utf-8") for n in names)
 
 
 def _section(text: str, heading: str) -> str:
@@ -232,7 +238,7 @@ def test_use_is_written_once() -> None:
 
 def test_registry_layout_index_and_text_switch() -> None:
     text = (COS / "references/registry-layout.md").read_text(encoding="utf-8")
-    for token in ("draft|active|retired", "index`", "`recipes.md`"):
+    for token in ("index`", "`recipes.md`"):
         assert token in text, token
     assert "list `recipes/`" not in text
     # The recipe and index document contracts live in recipes.md.
@@ -261,7 +267,7 @@ def test_no_skill_lists_recipes_folder_to_match() -> None:
     tmpl = (COS / "templates/project-instructions.md").read_text(encoding="utf-8")
     assert "newest note ending in \"index\"" in " ".join(tmpl.split())
     # weekly-review reads the index to match, and lists recipes/ only for its batch.
-    wr = _section((COS / "skills/weekly-review/SKILL.md").read_text(encoding="utf-8"), "## Lessons and recipes")
+    wr = _section((COS / "skills/weekly-review/SKILL.md").read_text(encoding="utf-8"), "## Load in two rounds")
     wr = " ".join(wr.split())
     assert "newest `index`" in wr and "list `recipes/`" not in wr.lower()
 
@@ -296,7 +302,7 @@ def test_skill_md_line_cap() -> None:
 
 def test_task_ids_contract() -> None:
     """Radar items carry stable task IDs; only radar allocates them."""
-    layout = " ".join((COS / "references/registry-layout.md").read_text(encoding="utf-8").split())
+    layout = " ".join(_contracts().split())
     radar_contract = _section(layout, "### `radar` run")
     for section in ("## Needs you now - T-<n> —", "## Decide - T-<n> —", "### I owe - T-<n> —",
                     "### Waiting on - T-<n> —", "## Watching - T-<n> —", "(last 14 days) - T-<n> —",
@@ -321,7 +327,7 @@ def test_radar_runs_the_checker() -> None:
     radar = (COS / "skills/radar/SKILL.md").read_text(encoding="utf-8")
     assert "`python3 ../../scripts/check_radar.py --previous" in radar
     assert "not checked (no code execution)" in radar and "Radar check: failed" in radar
-    layout = " ".join((COS / "references/registry-layout.md").read_text(encoding="utf-8").split())
+    layout = " ".join(_contracts().split())
     assert "never just disappears" in layout and "as `expired`" in layout
     assert "drop off after 14 days" not in layout
 
@@ -339,13 +345,13 @@ def test_routines_get_a_model_and_only_needed_connectors() -> None:
     assert "Haiku" in proposal and "Sonnet" in proposal and "solo podrán usar" in proposal
     assert "This is a confirmation, not a sixth question" in setup
     assert "Checking existing routines" in " ".join(setup.split())
-    layout = (COS / "references/registry-layout.md").read_text(encoding="utf-8")
+    layout = _contracts()
     assert "- routines.model: claude-haiku-5-5" in layout and "- routines.connectors:" in layout
 
 
 def test_linear_for_technical_users() -> None:
-    src = " ".join((COS / "references/sources.md").read_text(encoding="utf-8").split())
-    sec = src[src.index("## Linear (technical users)"):src.index("## How much to read")]
+    src = " ".join((COS / "references/linear.md").read_text(encoding="utf-8").split())
+    sec = src
     for token in ("**Only for technical users.**", "never asks anyone else about it", "`notifications@linear.app`",
                   "`list_issues`", "`list_comments`", "Never the whole backlog", "the user confirms the close",
                   "**One issue, one task.**", "at most 10 Linear items in *I owe*", "Linear's notification emails are noise",
@@ -354,7 +360,7 @@ def test_linear_for_technical_users() -> None:
     safety = " ".join((COS / "references/safety.md").read_text(encoding="utf-8").split())
     assert "On Linear (or any issue tracker) never create, update, comment on" in safety
     radar = " ".join((COS / "skills/radar/SKILL.md").read_text(encoding="utf-8").split())
-    assert "Linear follows `sources.md` *Linear*" in radar and "On Linear: create or update issues" in radar
+    assert "Linear follows `linear.md`" in radar and "On Linear: create or update issues" in radar
     setup = " ".join((COS / "skills/setup/SKILL.md").read_text(encoding="utf-8").split())
     assert "*Linear* to tell whether to bring it up at all" in setup and "never as a question" in setup
     jargon = [w for w in JARGON if re.search(rf"\b{re.escape(w)}\b", "Veo avisos de Linear en tu correo. Si conectas Linear en Ajustes → Conectores, el repaso verá directamente tus incidencias.")]
@@ -376,7 +382,7 @@ def test_every_eval_case_is_complete() -> None:
 
 def test_human_in_the_loop() -> None:
     """The chief of staff prepares and suggests; only the user sends or closes."""
-    layout = " ".join((COS / "references/registry-layout.md").read_text(encoding="utf-8").split())
+    layout = " ".join(_contracts().split())
     for token in ("**The user closes tasks, never the radar.**", "`— looks done:", "`expired` is the only reason the radar applies by itself",
                   "**Kept open:**", "watch, rank, ignore, remind, close, keep open, snooze", "### `prepared T-<n>`", "Never sent anywhere",
                   "`prepared` (always followed by its task ID"):
@@ -398,7 +404,7 @@ def test_human_in_the_loop() -> None:
 
 
 def test_learn_from_decisions_snooze_and_measure() -> None:
-    layout = " ".join((COS / "references/registry-layout.md").read_text(encoding="utf-8").split())
+    layout = " ".join(_contracts().split())
     for token in ("**Proposed lessons**", "**no skill applies them**", "`lesson — keep P-3`", "## Dismissed", "### Snoozed tasks",
                   "`learn — draft edited`", "`snooze until YYYY-MM-DD` needs a `task`"):
         assert token in layout, token

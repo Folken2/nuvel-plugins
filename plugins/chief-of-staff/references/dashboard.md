@@ -111,7 +111,7 @@ messages name a task by its title.
 **Format 2 (typed tasks).** When the radar's *Cursors* say `- format: 2`, each
 task is a block of named fields (`kind`, `why`, `matters`, `ask`, `who`, `due`,
 `blocks`, `state`, `link`, `since`, `moved`; see
-`registry-layout.md`). The page shows them as written and does no ranking of
+`radar-format.md`). The page shows them as written and does no ranking of
 its own beyond sorting:
 
 - **Today's 3:** the first three of *Needs you now*, in the radar's rank.
@@ -171,7 +171,7 @@ Only on the viewer's click, with the viewer's own connectors:
 
 | action | writes |
 |---|---|
-| **Done** (status ring, or *Done* in the sheet) | after a 6-second undo window, one `handoff/YYYY-MM-DD HHMM handoff` with `instruction: close — done` and `task: T-<n>` (contract in `registry-layout.md`); the next radar moves the task to *Closed* |
+| **Done** (status ring, or *Done* in the sheet) | after a 6-second undo window, one `handoff/YYYY-MM-DD HHMM handoff` with `instruction: close — done` and `task: T-<n>` (contract in `handoff-format.md`); the next radar moves the task to *Closed* |
 | **Not mine** | the same, with `close — not mine` |
 | **Yes, it's done** (on a task marked `looks done`) | the same `close — done` handoff: the user confirms what the radar suggested |
 | **Not yet** (on a task marked `looks done`) | a `keep open` handoff; the radar drops the mark and suggests it again only on new evidence |

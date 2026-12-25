@@ -1,0 +1,55 @@
+{
+ "timeZone": "Europe/Madrid",
+ "events": [
+  {
+   "id": "e1",
+   "summary": "Budget review",
+   "start": "2026-11-18T11:00:00+01:00",
+   "end": "2026-11-18T12:00:00+01:00",
+   "attendees": [
+    "ana@ferrer.example",
+    "nuria@ferrer.example"
+   ],
+   "organizer": "nuria@ferrer.example",
+   "description": "Agenda: Q4 close, Barcelona budget"
+  },
+  {
+   "id": "e2",
+   "summary": "Website launch check",
+   "start": "2026-11-18T11:30:00+01:00",
+   "end": "2026-11-18T12:00:00+01:00",
+   "attendees": [
+    "ana@ferrer.example",
+    "laia@ferrer.example"
+   ],
+   "organizer": "laia@ferrer.example",
+   "description": "Agenda: launch checklist"
+  },
+  {
+   "id": "e3",
+   "summary": "Lunch with Lumen Logistics",
+   "start": "2026-11-18T13:00:00+01:00",
+   "end": "2026-11-18T14:15:00+01:00",
+   "attendees": [
+    "ana@ferrer.example",
+    "joan@lumen.example"
+   ],
+   "organizer": "joan@lumen.example",
+   "location": "Can Fisher, Barceloneta"
+  },
+  {
+   "id": "e4",
+   "summary": "Team planning",
+   "start": "2026-11-18T16:00:00+01:00",
+   "end": "2026-11-18T17:00:00+01:00",
+   "attendees": [
+    "ana@ferrer.example",
+    "nuria@ferrer.example",
+    "laia@ferrer.example",
+    "jordi@ferrer.example"
+   ],
+   "organizer": "ana@ferrer.example",
+   "description": ""
+  }
+ ]
+}
