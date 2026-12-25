@@ -503,8 +503,9 @@ def build(split: str | None = None) -> list[Store]:
     builders = []
     if split != "holdout":
         import opened
+        import opened_last
         import opened_later
-        builders += [*BUILDERS, *opened.BUILDERS, *opened_later.BUILDERS]
+        builders += [*BUILDERS, *opened.BUILDERS, *opened_later.BUILDERS, *opened_last.BUILDERS]
     if split != "dev":
         import holdout  # its sites use the helpers above
         builders += holdout.BUILDERS

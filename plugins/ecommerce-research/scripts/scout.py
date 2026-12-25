@@ -514,7 +514,7 @@ def cmd_test(a, workdir):
 
 
 def run_test(f, a, workdir, total=None):
-    from pages import MATERIALS, Page, key, names_for
+    from pages import MATERIALS, Page, group, key, names_for
     cls, sha, path = load_parser(f.key, workdir)
     parser = cls(f)
     columns = columns_of(parser)
@@ -538,6 +538,7 @@ def run_test(f, a, workdir, total=None):
     if unknown:
         raise ScoutError(f"No such field: {', '.join(unknown)}")
     seen, failures, fields, absent = doubts(products, f.pages, columns), [], {}, []
+    notes = []
     readable = sum(1 for p in products if (f.pages.get(p["url"]) or "{").lstrip()[:1] not in "{[")
     for name, need in (columns or REQUIRED).items():
         missing = [p["url"] for p in products if p.get(name) in (None, "", [])]
@@ -545,6 +546,9 @@ def run_test(f, a, workdir, total=None):
         fields[name] = f"{share_:.0%}"
         if not columns and name in IF_SOLD and share_ < need and name not in waived and name not in seen and readable > .8 * len(sample) and len(errors) <= 1:
             absent.append(name)
+        elif columns and .3 <= share_ < need and name not in waived and not errors and any(getattr(parser, k, None) for k in ("LINKS",)) and not any(
+                key(k) in names_for(name) for u in missing[:8] if u in f.pages for k in Page(f.pages[u], u).facts):
+            notes.append(f"CHECK: {name} is blank on {len(missing)} of {len(sample)}, whose pages have no such label, as on {missing[0]}. Right?")
         elif share_ < need and name not in waived:
             failures.append(f"{name}: only {share_:.0%} have it, {need:.0%} needed. Missing on {missing[0] if missing else 'pages that failed'}")
     sure = a.sure or before.get("sure")
@@ -575,7 +579,7 @@ def run_test(f, a, workdir, total=None):
     if unopened and not partial and not sure:
         failures.append(f"{len(unopened)} numbered list pages were not opened, such as {unopened[0]}. Put them in LISTS")
     extra = {} if columns else next((x for x in (Page(f.pages[p["url"]], p["url"]).unread(p) for p in products[:5] if p["url"] in f.pages) if x), {})
-    notice, notes = "", []
+    notice = ""
     if absent or failures or not before:  # what one page says that the parser did not read: the reader can't know every wording
         shown_ = [p for p in products if (f.pages.get(p["url"]) or "{").lstrip()[:1] not in "{["]
         lacking = [p for p in shown_ if any(p.get(n) in (None, "", []) for n in absent)]
@@ -588,7 +592,7 @@ def run_test(f, a, workdir, total=None):
             row = Page(f.pages[a.url], a.url).dom.one(rows)
             above = [n for n in row.parent.parent.walk() if re.fullmatch("h[1-6]", n.tag)][:4] if row and row.parent and row.parent.parent else []
             if row:
-                notice = "One row, as elements: " + brief(" ".join(f"<{n.tag}" + (f'.{n.get("class")}' if n.get("class") else "") + "> " + " ".join(" ".join(c for c in n.children if isinstance(c, str)).split()) for n in row.walk()), 900)
+                notice = "One row, as elements: " + brief(" ".join(f"<{n.tag}" + (f'.{n.get("class")}' if n.get("class") else "") + "> " + " ".join(" ".join(c for c in n.children if isinstance(c, str)).split()) for n in group(row).walk()), 900)
                 notice += "".join(f"\nHeading near the rows: {n.tag}.{n.get('class') or ''} {brief(n.text)}" for n in above if n not in row.walk())
         some = [n for n in absent if any(p.get(n) not in (None, "", []) for p in products)]
         for n in some:  # read on some pages: the others lack it, unless one of them has its label or a fabric
@@ -599,6 +603,8 @@ def run_test(f, a, workdir, total=None):
                 absent.remove(n)
                 waived = sorted({*waived, n})
                 notes.append(f"CHECK: {n} is blank on {len(blank_)} of {len(products)}, such as {blank_[0]['url']}. Its text is below: is it there?")
+        if not columns and (rest or extra) and products and not any(p.get("sizes") for p in products) and not before:
+            notes.append("CHECK: sizes is blank on every record. Right?")
         if absent and (rest or extra):
             failures.append(f"{', '.join(absent)}: not found. If the text below or a CHECK line has it, add a SELECT; if the site really does not publish it, `test URL --allow-missing {' '.join(absent)}`")
         elif absent:

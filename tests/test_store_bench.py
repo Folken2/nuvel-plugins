@@ -14,6 +14,7 @@ import pytest
 EVALS = Path(__file__).resolve().parents[1] / "plugins/ecommerce-research/evals"
 sys.path.insert(0, str(EVALS))
 import opened  # noqa: E402
+import opened_last  # noqa: E402
 import opened_later  # noqa: E402
 import store_bench as bench  # noqa: E402
 import stores  # noqa: E402
@@ -37,9 +38,9 @@ def surroundings(proxy: str, work: Path) -> dict[str, str]:
     return {**os.environ, "http_proxy": proxy, "HTTP_PROXY": proxy, "SCOUT_LIBRARY": str(work.parent / f"{work.name}-library")}
 
 
-# Written by someone else, for the plugin to read by itself: four need a correction, kept in reference/; the rest are drafted right (see the draft test).
-CORRECTED = ("grat", "biblioteca", "vets", "fieldnotes")
-OPENED = [b().name for b in [*opened.BUILDERS, *opened_later.BUILDERS]]
+# Written by someone else, for the plugin to read by itself: six need a correction, kept in reference/; the rest are drafted right (see the draft test).
+CORRECTED = ("grat", "biblioteca", "vets", "fieldnotes", "lighthouses", "japanese-aprons")
+OPENED = [b().name for b in [*opened.BUILDERS, *opened_later.BUILDERS, *opened_last.BUILDERS]]
 
 
 def reference(store: stores.Store) -> str:
@@ -82,7 +83,7 @@ def test_a_right_parser_scores_full_marks(name: str, plugin: Path, tmp_path: Pat
     assert all(rules.values()), rules
 
 
-@pytest.mark.parametrize("name", [s.name for s in stores.build("dev") if s.kind != "refuse" and s.name not in ("js-only", "table", "cards", "biblioteca", "vets", "lettings", "tillac", "fieldnotes", "strandgaarden")])
+@pytest.mark.parametrize("name", [s.name for s in stores.build("dev") if s.kind != "refuse" and s.name not in ("js-only", "table", "cards", "biblioteca", "vets", "lettings", "tillac", "fieldnotes", "strandgaarden", "lighthouses", "walking-routes", "planning-register")])
 def test_every_product_can_be_found_by_following_links(name: str) -> None:
     """js-only is left out: its addresses are built by the script the page loads. So are lists whose records have no page."""
     store = next(s for s in stores.build("dev") if s.name == name)
@@ -109,9 +110,13 @@ def test_the_drafted_parser_reads_a_new_site_without_corrections(name: str, plug
     store = next(s for s in stores.build("dev") if s.name == name)
     server = stores.serve([store])
     env = surroundings(f"http://127.0.0.1:{server.server_port}", tmp_path)
-    for args in (["draft", store.url, *(["--fields", ",".join(store.columns)] if store.columns else [])], ["crawl", store.url]):
+    steps = [["draft", store.url, *(["--fields", ",".join(store.columns)] if store.columns else [])], ["crawl", store.url]]
+    bare = not store.columns and not any(p["fibres"] for p in store.truth)  # a shop that names no fabric: the test asks, and Claude says so
+    if bare:
+        steps.insert(1, ["test", store.url, "--allow-missing", "composition"])
+    for args in steps:
         done = subprocess.run([sys.executable, str(plugin / "scripts/scout.py"), *args], cwd=tmp_path, capture_output=True, text=True, env=env)
-        assert done.returncode == 0, done.stdout[-1500:] + done.stderr
+        assert done.returncode == 0 or bare and args[0] == "draft" and "FIX composition: not found" in done.stdout, done.stdout[-1500:] + done.stderr
     server.shutdown()
     items = bench.crawled(tmp_path)
     quality, detail = bench.grade_records(store, items) if store.columns else bench.grade(store.truth, items)

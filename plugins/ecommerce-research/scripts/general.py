@@ -4,10 +4,10 @@ from __future__ import annotations
 import json, re
 from urllib.parse import urljoin, urlsplit
 
-from pages import Page, dig, flat, key, names_for, number, unlabel, walk
+from pages import Page, dig, flat, group, key, names_for, number, unlabel, walk
 from scout import Frozen, HttpError, ScoutError
 
-NEXT = re.compile(r"(?:next|siguiente|suivante?|successiv[ao]|weiter|nächste|próxim[ao]|volgende|older|show more|load more|ver más|voir plus|afficher plus|mehr anzeigen|meer (?:tonen|laden)|carregar mais|mostra altri|vis flere|visa fler|næste|neste|nästa|následující|další|następna|więcej|sonraki|seuraava|»|›|→|>)", re.I)
+NEXT = re.compile(r"(?:next|siguiente|suivante?|successiv[ao]|weiter|nächste|próxim[ao]|volgende|older|oudere|ältere|äldre|次へ|次の|次ページ|下一页|下一頁|다음|show more|load more|ver más|voir plus|afficher plus|mehr anzeigen|meer (?:tonen|laden)|carregar mais|mostra altri|vis flere|visa fler|næste|neste|nästa|následující|další|następna|więcej|sonraki|seuraava|»|›|→|>)", re.I)
 
 
 LIST_PAGE = re.compile(r"/(?:page|pagina|página|pag|seite|strona|sida|side)[/_-]?\d+(?:\.\w+)?/?$", re.I)
@@ -64,6 +64,9 @@ def next_page(page, seen, records=None):
                 return fresh(v)
     # numbered links: the one after this page's number
     m = re.search(r"([?&](?:page|p|pg|paged|pagina|page_num|seite|str|strona|strana|side|sida|sayfa|seite_nr)=|/(?:page|pagina|página|pag|seite|strona|sida|side)[/_-]?)(\d+)", here)
+    if not m:  # /shirts/2, when it links to /shirts/3
+        tail = re.search(r"(/)(\d{1,3})/?$", here)
+        m = tail if tail and any(n.text.strip("[]() ") == str(int(tail.group(2)) + 1) and path_of(urljoin(page.url, n.get("href"))) == f"{here[:tail.start(2)]}{int(tail.group(2)) + 1}{here[tail.end(2):]}" for n in page.dom.select("a[href]")) else None
     number_now = int(m.group(2)) if m else 1
     for n in page.dom.select("a[href]"):
         if n.text.strip("[]() ") == str(number_now + 1) and re.search(rf"(?<!\d){number_now + 1}(?!\d)", n.get("href")) and fresh(n.get("href")):
@@ -183,7 +186,7 @@ class PageParser(metaclass=Frozen):
                 out.append(self._finish(*self._json_record(item, page.url)))
         else:
             for n in page.dom.select(self.ROWS):
-                scope = Page("", page.url, scope=n, cents=self.CENTS)
+                scope = Page("", page.url, scope=group(n), cents=self.CENTS)
                 out.append(self._finish(scope, self.read(scope)))
         out = [r for r in out if any(v not in (None, "", []) for v in r.values())]
         return out
@@ -299,6 +302,8 @@ def tables(page):
 def product(page):
     now, before, currency = page.prices()
     ref = page.fact("style_ref") or (page._named(names_for("style_ref")[1:]) or [None])[0]
+    if ref and len(str(ref)) < 4 and not re.search(r"\d", str(ref)):  # a currency's "symbol"
+        ref = None
     for source in (page.schema, page.data):
         if not ref or len(str(ref)) > 40:
             ref = next((flat(v) for k in ("productGroupID", "model", "modelCode", "model_code", "mpn", "style", "sku", "reference", "ref", "code") for v in [(source or {}).get(k)] if v), None)

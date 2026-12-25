@@ -256,6 +256,9 @@ def test_text_already_read_is_not_reported_as_left() -> None:
     ("<div>Was: <span class=price>$90.00</span></div><div><b>Now:</b> <span class=price>$60.00</span></div><p>Prices are in Australian dollars.</p>", 60, 90, "AUD"),
     ("<p class=price><del><span>£<b>1,400.95</b></span></del> <ins><span>£<b>900.50</b></span></ins></p>", 900.5, 1400.95, "GBP"),
     ("<p class=price>CHF 1’262.95</p>", 1262.95, None, "CHF"),
+    ("<p>De: R$ 1.129,90</p><p>Por: <b>R$ 840,90</b></p>", 840.9, 1129.9, "BRL"),
+    ("<div><span class=now>Now £60.00</span> <span class=then>Was £90.00</span></div>", 60, 90, "GBP"),
+    ("<dl><dt>通常価格</dt><dd>2,310円（税込）</dd><dt>セール価格</dt><dd>1,650円（税込）</dd></dl>", 1650, 2310, "JPY"),
 ])
 def test_prices_as_shops_write_them(body: str, now: float, before: float | None, currency: str) -> None:
     assert page(body).prices() == (now, before, currency)
@@ -265,6 +268,8 @@ def test_prices_as_shops_write_them(body: str, now: float, before: float | None,
     '<div><span>Kleur</span><button aria-label="Kies kleur Rood"></button><button aria-label="Kies kleur Blauw"></button></div>',
     '<fieldset><legend>Colour</legend><label><input type=radio name=c value=1> Rood</label><label><input type=radio name=c value=2> Blauw</label></fieldset>',
     '<div><p>Cor</p><button title="Rood"></button><button title="Blauw"></button></div>',
+    '<div><h4>Choose a colour</h4><button>Rood</button><button>Blauw</button></div>',
+    '<table><tr><th></th><th>Rood</th><th>Blauw</th></tr><tr><th>S</th><td>○</td><td>×</td></tr><tr><th>85×120cm</th><td>3</td><td>0</td></tr></table>',
     '<script type="text/x-config">{"attributes": [{"code": "color", "options": [{"label": "Rood"}, {"label": "Blauw"}]}]}</script>',
 ])
 def test_colors_behind_buttons_radios_and_settings(body: str) -> None:
@@ -287,6 +292,8 @@ def test_a_heading_above_a_group_belongs_to_its_rows() -> None:
     ('<a href="/list.php?cat=2&str=2">[2]</a> <a href="/list.php?cat=2&str=3">[3]</a>', "/list.php?cat=2&str=2"),
     ('<a href="/list?from=20"><img src="r.gif" alt="Siguiente"></a>', "/list?from=20"),
     ('<a href="/list?start=12">Meer tonen</a>', "/list?start=12"),
+    ('<a href="/routes/pagina/3/">Oudere berichten</a>', "/routes/pagina/3/"),
+    ('<a href="/list?p=2">次へ≫</a>', "/list?p=2"),
 ])
 def test_the_next_page_under_other_names(link: str, url: str) -> None:
     assert next_page(Page(f"<main>{link}</main>", "http://a.example/list.php?cat=2&str=1"), set()) == "http://a.example" + url
@@ -300,3 +307,19 @@ def test_numbered_lists_nobody_opened_fail_the_test(site: Site, tmp_path: Path) 
     site.pages["/list-1"] = '<main><h1>More</h1><a href="/p/3-lamp">Lamp 3</a><a href="/list-5">Older</a></main>'
     code, out = run(tmp_path, "test", f"{site.url}/shop")
     assert code == 1 and "1 numbered list pages were not opened" in out and "Color: Red" not in out, out
+
+
+def test_options_in_the_json_of_several_records_are_this_ones() -> None:
+    state = {f"Product:{slug}.items.0": {"variations": [{"name": "Color", "values": [color]}]} for slug, color in (("tent", "Red"), ("lamp-1", "Grey"), ("lamp-10", "Blue"))}
+    assert Page(f"<main><h1>Lamp</h1></main><script>window.__STATE__ = {json.dumps(state)}</script>", "http://a.example/p/lamp-1").options("colors") == ["Grey"]
+
+
+def test_the_page_after_shirts_2_is_shirts_3() -> None:
+    page_ = Page('<main><a href="/shirts">1</a> <a href="/shirts/3">3</a></main>', "http://a.example/shirts/2")
+    assert next_page(page_, set()) == "http://a.example/shirts/3"
+
+
+def test_records_under_headings_with_no_element_of_their_own(site: Site, tmp_path: Path) -> None:
+    site.pages["/lights"] = "<main><h1>Lights</h1><h2>North</h2>" + "".join(f"<h3>Light {i}</h3><p>First lit in <b>{1800 + i}</b>. Height: {i} m. Range: {i} miles.</p>" for i in range(1, 9)) + "</main>"
+    code, out = run(tmp_path, "draft", f"{site.url}/lights", "--fields", "name,first lit,height,range")
+    assert code == 0 and "ROWS = 'h3'" in out and "name: Light 1 | first_lit: 1801 | height: 1 m | range: 1 miles" in out, out

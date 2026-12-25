@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 from urllib.parse import urljoin, urlsplit
 
 from general import PageParser, biggest_list, next_page, page_links, path_of, tables
-from pages import Page, flat, key, names_for, same, walk
+from pages import Page, flat, group, key, names_for, same, walk
 from scout import Blocked, HttpError, ScoutError
 
 TOTAL = re.compile(r"\b(\d{1,3}(?:[.,]\d{3})+|\d+)\s+(?:open |available )?(?:resultaten|peças|itens|véhicules?|annonces?|produkter|varor|varer|genstande|produktów|produktů|products?|items?|results?|productos?|artículos?|articles?|produits?|articoli|prodotti|produkte?|artikel|jobs?|offers?|ofertas?|offres?|listings?|events?|entries|records|resultados?|ergebnisse)\b", re.I)
@@ -126,6 +126,10 @@ def repeated(page, fields):
         if len(cls) == 2:  # "talk talk--methods": the second may be a kind of record
             count[f"{n.tag}.{cls[0]}"] += 1
             first[f"{n.tag}.{cls[0]}"].append(n)
+        if not cls and re.fullmatch("h[2-6]", n.tag):  # records written one after another, each under its heading
+            count[n.tag] += 1
+            first[n.tag].append(n)
+            continue
         if n.tag in ("html", "body", "br", "option", "td", "th", "img") or not cls and n.tag not in ("li", "article", "tr"):
             continue
         sig = n.tag + "".join(f".{c}" for c in cls)
@@ -137,10 +141,10 @@ def repeated(page, fields):
         first[sig].append(n)
     best = (0, None)
     for sig, times in count.most_common(60):
-        if times < 3 or len(first[sig][0].text) < 6:
+        if times < 3 or len(first[sig][0].text) < 6 and not re.fullmatch("h[2-6]", sig):
             continue
         alike = page.dom.select(sig)
-        rows = [Page("", page.url, scope=n) for n in [alike[int(i * len(alike) / 5)] for i in range(5)][:max(3, min(5, len(alike)))]]
+        rows = [Page("", page.url, scope=group(n)) for n in [alike[int(i * len(alike) / 5)] for i in range(5)][:max(3, min(5, len(alike)))]]
         if fields:
             reads = [{f: r.find(f)[0] for f in fields} for r in rows]
             for r, one in zip(rows, reads):
@@ -333,7 +337,7 @@ def on_this_page(page, names):
 def one_step_away(fetch, page, url, best, names):
     """The lists are one link from the start, such as the categories of a shop: (best links, list addresses)."""
     everywhere = [urljoin(url, n.get("href")).split("#")[0] for n in page.dom.select("a[href]")]
-    own = [u for u in dict.fromkeys(everywhere) if urlsplit(u).netloc == urlsplit(url).netloc and u not in best[2] and u != url]
+    own = [u for u in dict.fromkeys(everywhere) if urlsplit(u).netloc == urlsplit(url).netloc and (best[0] < .5 or u not in best[2]) and u != url]
     own.sort(key=lambda u: (urlsplit(url).path.strip("/") != "" and not u.startswith(url.rstrip("/") + "/"), not re.search(r"shop|collection|categor|catalog|product|tienda|boutique|jobs|list", u, re.I)))
     good, queue, tried = [], own[:8], set()
     while queue and len(tried) < 12:
@@ -437,7 +441,10 @@ def draft(fetch, robots, url, fields, data=None, rendered=False):
                 more = []
                 for u in inner[:4]:
                     try:
-                        more += [u] if len(Page(fetch.get(u), u).dom.select(here[1]["ROWS"])) >= max(3, len(page.dom.select(here[1]["ROWS"])) / 3) else []
+                        rows = Page(fetch.get(u), u).dom.select(here[1]["ROWS"])
+                        read = Page("", u, scope=group(rows[-1])) if rows else None
+                        full = not names or read and sum(read.find(f)[0] not in (None, "") for f in names[1:]) >= .5 * here[0] * len(names[1:])
+                        more += [u] if full and len(rows) >= max(3, len(page.dom.select(here[1]["ROWS"])) / 3) else []
                     except HttpError:
                         continue
                 settings["LISTS"] = [path_of(u) for u in more + (inner[4:60] if len(more) == 4 else [])]
