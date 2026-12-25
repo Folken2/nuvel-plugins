@@ -488,3 +488,33 @@ def test_a_list_says_how_many_it_holds() -> None:
 def test_a_logo_as_main_heading_is_not_the_title() -> None:
     p = Page('<body><h1><a href="/">Shop</a></h1><div class=path><ol><li><a href="/">Home</a></li><li><a href="/list">Coats</a></li></ol></div><h2>Nuri</h2><b class=price>€7.00</b></body>'.replace("<body>", "<head><title>Nuri - Shop</title></head><body>"), "http://a.example/p/1")
     assert (p.title, p.category) == ("Nuri", "Coats")
+
+
+def test_an_amount_in_pieces_is_one_price() -> None:
+    p = page('<p class=now><span class=amt><span>£</span><span>1,170</span><span class=dec>.95</span></span></p>')
+    assert p.prices()[0] == 1170.95
+    assert page("<p class=price><span>$</span><span>19</span><sup>99</sup></p>").prices()[0] == 19.99
+    assert page("<p><b>3</b><b>5</b></p>").lines[-2:] == ["3", "5"]
+
+
+def test_the_state_of_the_stock_may_be_a_class_name() -> None:
+    p = page('<b class=price>€7.00</b><div class="stock unavailable"><span>Loppu</span></div>')
+    assert p.available is False
+    assert page('<b class=price>€7.00</b><div class="stock available"><span>On</span></div>').available is True
+
+
+def test_a_last_list_page_with_one_record() -> None:
+    from general import PageParser
+    parser = type("P", (PageParser,), {"LINKS": r"/[^/?#]+"})(None)
+    p = Page('<main><h1>Bowls</h1><ol><li><a href="/bowl-halla.html">Bowl Halla</a><b class=price>€36.90</b></li></ol></main><footer><a href="/terms">Terms</a></footer>', "http://a.example/bowls.html?p=3")
+    assert parser.record_links(p) == ["http://a.example/bowl-halla.html"]
+
+
+def test_other_pages_with_the_same_rows_are_pointed_out() -> None:
+    row = lambda x: f"<li class=spot><h3>{x}</h3><p class=q>Good</p></li>"
+    menu = '<nav><a href="/">South</a><a href="/east/">East</a><a href="/kinds/">Kinds</a></nav>'
+    served = {"http://a.example/": menu + "<ul>" + "".join(map(row, "abc")) + "</ul>", "http://a.example/east/": menu + "<ul>" + "".join(map(row, "defg")) + "</ul>",
+              "http://a.example/kinds/": menu + "<ul><li class=spot>Lake<li class=spot>River<li class=spot>Sea</ul>"}
+    f = type("F", (), {"pages": served, "robots": None, "get": lambda self, u: served[u]})()
+    parser = type("P", (), {"ROWS": "li.spot", "read_lists": ["http://a.example/"]})()
+    assert scout.other_lists(f, parser, "http://a.example/") == ["http://a.example/east/"]

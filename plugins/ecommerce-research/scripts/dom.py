@@ -99,7 +99,27 @@ def dom(markup):
     b = _Builder()
     b.feed(markup)
     b.close()
+    for n in [n for n in b.root.walk() if n.tag in ("span", "p", "div", "b", "strong", "ins", "del", "s", "bdi", "a") and 2 <= sum(isinstance(c, Node) for c in n.children) <= 4]:
+        _whole_amount(n)
     return b.root
+
+
+def _whole_amount(n):
+    """<i>£</i><i>936</i><i>.76</i> is one text: £936.76."""
+    if any(isinstance(c, str) and c.strip() for c in n.children):
+        return
+    leaves = [c for c in n.children if isinstance(c, Node)]
+    if any(any(isinstance(x, Node) for x in c.children) or c.tag in ("a", "option", "li", "td", "button", "input", "img", "del", "s", "ins") for c in leaves):
+        return
+    texts = [c.text for c in leaves]
+    digits = [i for i, t in enumerate(texts) if re.search(r"\d", t)]
+    if len(digits) < 1 or any(len(t) > 10 for t in texts) or not all(re.fullmatch(r"[\d.,\s'’]+|[^\w\s]{1,2}|[A-Z]{2,3}|kr\.?|zł|Kč|Ft|lei|TL|[.,]", t) for t in texts) or not any(re.fullmatch(r"[^\d.,]+", t) for t in texts):
+        return
+    if len(digits) == 2 and digits[1] == digits[0] + 1 and re.fullmatch(r"\d{2}", texts[digits[1]]) and re.search(r"cent|dec|frac|sup", f"{leaves[digits[1]].get('class') or ''} {leaves[digits[1]].tag}", re.I) and not re.search(r"[.,]$", texts[digits[0]]):
+        texts[digits[1]] = "." + texts[digits[1]]
+    elif len(digits) == 2 and not re.match(r"[.,]", texts[digits[1]]) and not re.search(r"[.,]$", texts[digits[0]]) and "." not in texts and "," not in texts or len(digits) > 2:
+        return
+    n.children = ["".join(texts)]
 
 
 PART = re.compile(r"""([\w-]+|\*)|\.([\w-]+)|\#([\w-]+)|\[([\w:-]+)(?:([*^$~]?=)["']?([^"'\]]*)["']?)?\]""")

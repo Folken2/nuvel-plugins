@@ -11,9 +11,9 @@ SYMBOLS = {"€": "EUR", "£": "GBP", "$": "USD", "¥": "JPY", "₹": "INR", "z�
 _SIGN = r"R\$|US\$|A\$|C\$|[€£$¥₹₺₩₽₴₫฿₪]|円|원|lei\b|zł|kr\b|Kč|TL\b|\bRs\.?|(?<=\d\d\d\s)Ft\b|(?<=\d\d\d)Ft\b|CHF|EUR|USD|GBP|PLN|RON|SEK|NOK|DKK|CZK|HUF|TRY|INR|AUD|CAD|NZD|JPY|KRW|BRL|MXN|ZAR|SGD|AED|\bR(?=\s?\d)"
 _NUM = r"\d{1,2}(?:,\d\d)+,\d{3}(?:\.\d{1,2})?(?!\d)|\d{1,3}(?:[.,'’\u00a0\u202f ]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
 MONEY = re.compile(rf"(?:({_SIGN})\s*({_NUM}))|(?:({_NUM})\s*({_SIGN}))")
-OLD_PRICE = re.compile(r"\b(?:old|was|regular|compare|original|before|strike|striked|crossed|barre|tachado|anterior|list-price|rrp|msrp|previous|non sale|line through|antes|původní|vorher|tidigere|førpris|voorheen|then|teika)\b", re.I)
+OLD_PRICE = re.compile(r"\b(?:old|was|regular|compare|original|before|strike|striked|crossed|barre|tachado|anterior|list-price|rrp|msrp|previous|non sale|line through|antes|původní|vorher|tidigere|førpris|voorheen|then|teika|eski|normaali\w*|stara|vechi|régi|gammel|gammal|ancien|alt(?:er)? preis|παλιά|старая|стара)\b", re.I)
 OLD_LABEL = re.compile(r"(?:was|before|original(?: price)?|(?:original )?price was|regular price|instead of|rrp|list price|antes|de|statt|vorher|avant|prima|van|før|tidigere|ord\.? ?pris|původně|wcześniej|cena regularna|běžná cena|通常価格|定価|メーカー希望小売価格)\s*:?$", re.I)
-SOLD_OUT = re.compile(r"sold[ -]?out|out of stock|agotado|sin stock|épuisé|rupture|esaurito|non disponibile|ausverkauft|nicht verfügbar|esgotado|uitverkocht|udsolgt|utsolgt|slutsåld|slut i lager|ej i lager|wyprzedan|niedostępn|brak w magazynie|chwilowo brak|loppuunmyyty|vyprodáno|tükendi|niet op voorraad|nicht (?:auf lager|lieferbar)|indisponível|売り切れ|品切れ|完売|售罄|품절|elfogyott|nincs (?:készleten|raktáron)|stoc epuizat|indisponibil|esgotat|exhaurit|εξαντλ|нет в наличии|распродано|немає в наявності|rasprodano|razprodano|vypredan|изчерпан|hết hàng|habis|stokta yok|indisponible|currently unavailable", re.I)
+SOLD_OUT = re.compile(r"sold[ -]?out|out of stock|agotado|sin stock|épuisé|rupture|esaurito|non disponibile|ausverkauft|nicht verfügbar|esgotado|uitverkocht|udsolgt|utsolgt|slutsåld|slut i lager|ej i lager|wyprzedan|niedostępn|brak w magazynie|chwilowo brak|loppuunmyyty|loppu varastosta|loppunut|vyprodáno|tükendi|niet op voorraad|nicht (?:auf lager|lieferbar)|indisponível|売り切れ|品切れ|完売|售罄|품절|elfogyott|nincs (?:készleten|raktáron)|stoc epuizat|indisponibil|esgotat|exhaurit|εξαντλ|нет в наличии|распродано|немає в наявності|rasprodano|razprodano|vypredan|изчерпан|hết hàng|habis|stokta yok|indisponible|currently unavailable", re.I)
 SIZE = re.compile(r"\d{1,3}(?:[.,/-]\d+)?|[XSML]{1,4}|\d?XL|one size|free|フリー|\d+ ?[x×] ?\d+ ?(?:cm|mm|in)?|\d+ ?(?:ml|cm|l|g|kg)", re.I)
 CHOOSE = re.compile(r"^(?:choose|select|pick|elige|selecciona|escolha|choisi\w*|wählen?|scegli|kies|välj|vælg|velg|wybierz|vyberte)\s+(?:(?:an?|your|the|el|la|un|una|uma|o|une|votre|ihre|eine|din|je|een|il|lo)\s+)?", re.I)
 RELATED = re.compile(r"related|similar|recommend|upsell|cross-?sell|also|aussi|recently|carousel|newsletter|cookie|consent|suggest|featured|nearby", re.I)
@@ -40,10 +40,10 @@ WORDS = {
     "track": "stream theme topic strand",
     "title": "name headline product_name job_title heading titulo título titre titolo nombre",
     "category": "categoría categoria catégorie kategorie product_type producttype type department section taxonomy departamento categories kategoria kategori κατηγορία категория категорія danh_mục kategorija kategória カテゴリ 분류 分类",
-    "composition": "material materials fabric fabrics composición composicion composition matière matiere matières materiale materiali tejido tejidos tissu zusammensetzung materiaal materiais skład materiał svršek obermaterial tyg tecido composição samenstelling stof kvalitet materiał_główny složení materiál kumaş malzeme koostumus sammensætning 素材 材質 소재 anyag kumaş υλικό σύνθεση ύφασμα материал состав ткань матеріал склад материя material_principal chất_liệu bahan gewebe materijal sastav materiales matériaux materialien",
+    "composition": "material materials fabric fabrics composición composicion composition matière matiere matières materiale materiali tejido tejidos tissu zusammensetzung materiaal materiais skład materiał svršek obermaterial tyg tecido composição samenstelling stof kvalitet materiał_główny složení materiál kumaş malzeme koostumus sammensætning 素材 材質 소재 anyag kumaş υλικό σύνθεση ύφασμα материал состав ткань матеріал склад материя material_principal chất_liệu bahan gewebe materijal sastav materiales matériaux materialien materiaali materjal",
     "style_ref": "model modelo modèle modell modello model_code modelcode style style_code sku ref reference référence reference_number réf artikelnummer article_number art_nr item_code product_code mpn código codigo codice indeks artikelnr artnr art_nr varenummer produktkode tuotenumero referência referencia codice_articolo varenummer varenr ürün_kodu referentienummer kod_produktu symbol 品番 型番 商品番号 商品コード 상품코드 모델명 품번 kód_zboží kód_produktu kód stok_kodu cikkszám cod_produs cod κωδικός κωδικός_προϊόντος μοντέλο артикул код код_товара модель код_товару mã_sản_phẩm kode_produk šifra kataložka",
     "colors": "color colour colours coloris couleur couleurs farbe farben farge farger farver colore colori finish finishes kleur cor kolor kolory färg färger cor cores farve kleuren barva renk väri カラー 色 颜色 색상 szín színek culoare culori χρώμα χρώματα цвет цвета колір кольори цвят màu màu_sắc warna boja boje barva farba värit culori",
-    "sizes": "size volume volumes capacity capacities talla tallas taille tailles taglia taglie größe grösse maat tamanho rozmiar rozmiary storlek storlekar tamanhos größen groesse groessen größe_eu størrelse maten velikost beden koko サイズ 尺码 사이즈 용량 méret méretek mărime marime mărimi mida talla μέγεθος μεγέθη размер размеры розмір розміри kích_thước kích_cỡ ukuran veličina veľkosť velikost tamaño tamaños medida medidas koot misura misure",
+    "sizes": "size volume volumes capacity capacities talla tallas taille tailles taglia taglie größe grösse maat tamanho rozmiar rozmiary storlek storlekar tamanhos größen groesse groessen größe_eu størrelse maten velikost beden koko サイズ 尺码 사이즈 용량 méret méretek mărime marime mărimi mida talla μέγεθος μεγέθη размер размеры розмір розміри kích_thước kích_cỡ ukuran veličina veľkosť velikost tamaño tamaños medida medidas koot misura misure ebat ebatlar mitat mõõdud",
     "origin": "made_in country_of_origin origen origine herkunft fabricado_en fabriqué_en",
     "company": "employer organisation organization hiringorganization firm empresa entreprise azienda firma unternehmen arbeitgeber recruiter",
     "street": "streetaddress street_address address_line1 calle rue strasse straße via ulica",
@@ -304,8 +304,10 @@ class Page(metaclass=Frozen):
     @property
     def title(self):
         def make():
-            for css in ("h1", "h2", "h3", "h4", "a") if self.is_row else ("h1",):
+            for css in ("h1", "h2", "h3", "h4", "summary", "a") if self.is_row else ("h1",):
                 for n in self.nodes(css):
+                    if n.tag == "summary" and n.text:  # <summary>Long Lake <mark>Good</mark></summary>
+                        return " ".join(" ".join(c for c in n.children if isinstance(c, str)).split()) or n.text
                     if n.text and (self.is_row or not self._logo(n)):
                         return n.text
             named = flat(self.schema.get("name") or self.schema.get("headline")) if self.schema else None
@@ -398,6 +400,12 @@ class Page(metaclass=Frozen):
                 names = [x for x in (x.strip() for x in re.split(r"(?:^|\s)[»›>/→＞]\s", line)) if x]
                 if len(names) > 1 and title and names[-1] == title:
                     return names
+            for n in self.dom.select("p, div, nav, small"):  # Home / Lamps, above the title and without it
+                first = next((c for c in n.children if isinstance(c, Node) or c.strip()), None)
+                if isinstance(first, Node) and first.tag == "a" and urlsplit(urljoin(self.url, first.get("href"))).path in ("", "/") and first.get("href") and len(n.text) < 100:
+                    names = [x.strip() for x in re.split(r"\s[»›>/→＞]\s", " ".join(n.text.split())) if x.strip()]
+                    if 2 <= len(names) <= 5 and names[0] == first.text:
+                        return names
             for n in self.dom.walk():  # a short row of links from the home page, above the title, that is no menu
                 if n.tag in ("h1", "h2") and n.text and n.text == title:
                     break
@@ -912,6 +920,9 @@ class Page(metaclass=Frozen):
         for n in self.nodes():  # a label, then buttons that may name their choice only in an attribute
             if len(n.text) < 40 and key(CHOOSE.sub("", re.sub(r"\W+$", "", n.text))) in names and n.parent and n.tag in ("span", "p", "label", "div", "h3", "h4", "h5", "strong", "b", "legend", "dt") and not n.one("button, a, input"):
                 after = n.parent.children[n.parent.children.index(n) + 1:]
+                plain_ = [x for x in after if isinstance(x, Node) and x.text]
+                if plain_ and len({(x.tag, (x.get("class") or "x").split()[0]) for x in plain_}) == 1 and plain_[0].tag in ("span", "label") and plain_[0].get("class") and n.tag in ("label", "span", "strong", "b") and all(len(x.text) < 30 and not x.select("a, button, input") for x in plain_):
+                    return [x.text for x in plain_]  # <label>Size</label><span class=size>S</span><span class=size>M</span>
                 items = [c for x in after if isinstance(x, Node) for c in x.walk() if c.tag in ("button", "a", "input") or c is x and c.tag in ("span", "label", "li") and c.get("title")]
                 got = [re.sub(r"^.*\b(?:" + "|".join(map(re.escape, names)) + r")\b\W*", "", c.text or c.get("title") or c.get("aria-label") or c.get("value") or c.get("alt") or "", flags=re.I).strip() for c in items]
                 got = [x for x in dict.fromkeys(got) if x and len(x) < 40]
@@ -964,6 +975,9 @@ class Page(metaclass=Frozen):
             options = {id(x) for n in self.nodes("option") for x in [n]}
             for n in self.nodes():
                 own = " ".join(c for c in n.children if isinstance(c, str))
+                state = re.sub(r"[_-]", " ", n.get("class") or "").lower()  # <div class="stock unavailable">, whatever the language
+                if n.text and re.search(r"\bstock unavailable\b|\bunavailable stock\b|\bout ?of ?stock\b", state) and len(n.text) < 60 and not n.one("select, button, input") and n.tag in ("div", "p", "span", "strong") and not self._one_choice(n):
+                    return False
                 if id(n) not in options and len(own) < 60 and SOLD_OUT.search(own) and not self._one_choice(n):
                     return False
             return True

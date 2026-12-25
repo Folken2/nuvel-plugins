@@ -1,6 +1,5 @@
-"""Ten made-up websites nobody tuned the scraper on. Written blind: don't open it to tune.
-
-Same format as stores.py: a truth, and the pages that publish it. Standard library only; deterministic.
+"""Made-up websites written by someone who had not seen the scraper: blind set 7, opened on 2026-12-25 and used for
+tuning since. Same format as `stores.py`.
 """
 
 from __future__ import annotations
@@ -94,7 +93,7 @@ def f1() -> Store:
         pages[path] = pages[f"{path}?p=1"]
     pages["/"] = make("Kuurapaja", f'<main><h1>Käsin dreijattua Fiskarista</h1><p>Ilmainen toimitus yli 80 € tilauksiin.</p><ol>{"".join(tile(p) for p in items[:4])}</ol></main>')
     pages["/toimitus"], pages["/yhteys"] = make("Toimitus", "<main><p>Toimitus 2–4 arkipäivää, 5,90 €.</p></main>"), make("Yhteys", "<main><p>Avoinna ma–pe 10–17.</p></main>")
-    return Store("kuurapaja", host, "/", "holdout", items, pages, robots="User-agent: *\nDisallow: /checkout/\nDisallow: /customer/\n")
+    return Store("kuurapaja", host, "/", "dev", items, pages, robots="User-agent: *\nDisallow: /checkout/\nDisallow: /customer/\n")
 
 
 def f2() -> Store:
@@ -134,7 +133,7 @@ def f2() -> Store:
     pages["/tum-urunler"] = pages["/tum-urunler?sayfa=1"]
     pages["/"] = make("Anasayfa", '<div class="slider"><a href="/tum-urunler"><h2>Yıl sonu fırsatları</h2></a></div>' + "".join(card(p) for p in items[20:24]))
     pages["/hakkimizda"], pages["/magazalar"] = make("Hakkımızda", "<p>1974'ten beri Denizli'de dokuyoruz.</p>"), make("Mağazalar", "<p>Denizli, İzmir ve Bursa.</p>")
-    return Store("pamukhane", host, "/tum-urunler", "holdout", items, pages, robots="User-agent: *\nDisallow: /sepet\nDisallow: /arama\n")
+    return Store("pamukhane", host, "/tum-urunler", "dev", items, pages, robots="User-agent: *\nDisallow: /sepet\nDisallow: /arama\n")
 
 
 def f3() -> Store:
@@ -184,7 +183,7 @@ def f3() -> Store:
     pages["/xmlsitemap.php"] = index([f"{base}/xmlsitemap.php?type=pages&page=1", f"{base}/xmlsitemap.php?type=products&page=1"])
     pages["/xmlsitemap.php?type=pages&page=1"] = sitemap([f"{base}/shipping-returns/", f"{base}/our-story/"])
     pages["/xmlsitemap.php?type=products&page=1"] = sitemap([f"{base}/{p['slug']}/" for p in items])
-    return Store("tussocklane", host, "/shop-all/", "holdout", items, pages, robots=f"User-agent: *\nDisallow: /cart.php\nDisallow: /account.php\nSitemap: {base}/xmlsitemap.php\n")
+    return Store("tussocklane", host, "/shop-all/", "dev", items, pages, robots=f"User-agent: *\nDisallow: /cart.php\nDisallow: /account.php\nSitemap: {base}/xmlsitemap.php\n")
 
 
 def f4() -> Store:
@@ -225,7 +224,7 @@ def f4() -> Store:
         pages[path] = pages[f"{path}filter/page=1/"]
     pages["/ua/"] = make("Дзиґа", '<div class="frontBrands"><h1>Іграшки, що живуть довго</h1></div>' + "".join(f'<a class="tile" href="{u}">{c}</a>' for c, u in cats.items()))
     pages["/ua/dostavka/"], pages["/ua/kontakty/"] = make("Доставка", "<p>Доставка поштою 1–3 дні, від 70 ₴.</p>"), make("Контакти", "<p>Львів, пн–пт 9:00–18:00</p>")
-    return Store("dzyga", host, "/ua/", "holdout", items, pages)
+    return Store("dzyga", host, "/ua/", "dev", items, pages)
 
 
 def flat(value: object) -> list:
@@ -273,7 +272,7 @@ def f5() -> Store:
     pages["/productos"] = pages["/productos?page=1"]
     pages["/"] = make("Mochilas y bolsos", '<main><h1>Para la micro y para el cerro</h1><a href="/productos">Ver todo</a></main>', {"aviso": "Despacho gratis sobre $50.000"})
     pages["/taller"], pages["/cambios"] = make("El taller", "<main><p>Somos seis personas y nueve máquinas.</p></main>", {}), make("Cambios", "<main><p>Tienes 30 días para cambiar tu compra.</p></main>", {})
-    return Store("quillay", host, "/", "holdout", items, pages)
+    return Store("quillay", host, "/", "dev", items, pages)
 
 
 def f6() -> Store:
@@ -298,7 +297,7 @@ def f6() -> Store:
         tabs = "".join(f'<li>{r}</li>' if r == region else f'<li><a href="{link(r)}">{r}</a></li>' for r in regions)
         pages[link(region)] = doc(f"Bathing spots: {region}", f'<ul class="tabs">{tabs}</ul><main><h1>Bathing spots in the {region.lower()}</h1>{body}</main><aside><h2>Before you swim</h2><p>Never swim alone. Water under 10 °C is dangerous.</p></aside>', "en-IE", top, foot)
     pages["/about/"] = doc("About", "<main><p>Results are Excellent, Good, Sufficient or Poor.</p></main>", "en-IE", top, foot)
-    return Store("dipwatch", host, "/", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="bathing spot")
+    return Store("dipwatch", host, "/", "dev", rows, pages, kind="records", columns=list(rows[0]), what="bathing spot")
 
 
 def f7() -> Store:
@@ -327,7 +326,7 @@ def f7() -> Store:
         pages["/grants/" if n == 1 else f"/grants/page/{n}/"] = make("Grants", f'<main><h1>Grants</h1><ul class="wp-block-post-template">{posts}</ul><nav>{nxt}</nav></main>')
     pages["/"] = make("Home", '<main><h1>Find money for a good idea</h1><a class="wp-block-button__link" href="/grants/">Browse grants</a></main>')
     pages["/tips/"], pages["/privacy/"] = make("Tips", "<main><p>Say what changes, and for whom.</p></main>"), make("Privacy", "<main><p>We count visits.</p></main>")
-    return Store("smallgrants", host, "/", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="grant")
+    return Store("smallgrants", host, "/", "dev", rows, pages, kind="records", columns=list(rows[0]), what="grant")
 
 
 def f8() -> Store:
@@ -358,7 +357,7 @@ def f8() -> Store:
     pages[follow] = make("Categoria:Ponti della Valsorda", f'<p>Questa categoria contiene 25 pagine.</p>(<a href="/wiki/{cat}">pagina precedente</a>) (pagina successiva){groups(rows[15:])}')
     pages["/wiki/Pagina_principale"] = pages["/"] = make("Pagina principale", f'<p>Benvenuti. Vedi i <a href="/wiki/{cat}">ponti della valle</a>.</p>')
     pages["/wiki/Aiuto"] = make("Aiuto", "<p>Tutti possono scrivere una voce.</p>")
-    return Store("valsorda", host, f"/wiki/{cat}", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="bridge", robots="User-agent: *\nDisallow: /index.php?title=Speciale:\n")
+    return Store("valsorda", host, f"/wiki/{cat}", "dev", rows, pages, kind="records", columns=list(rows[0]), what="bridge", robots="User-agent: *\nDisallow: /index.php?title=Speciale:\n")
 
 
 def f9() -> Store:
@@ -385,7 +384,7 @@ def f9() -> Store:
         pages[f"/petitions?page={n}"] = make("Petitions", f'<main><h1>Petitions</h1><div class="view-content">{teasers}</div><ul class="pager__items">{nxt}</ul></main><aside>{popular}</aside>')
     pages["/petitions"] = pages["/petitions?page=0"]
     pages["/"], pages["/petition-rules"] = make("Home", '<main><h1>Welcome</h1><a href="/petitions">Sign a petition</a></main>'), make("Rules", "<main><p>A petition with 5,000 signatures is debated.</p></main>")
-    return Store("eastmarch", host, "/petitions", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="petition")
+    return Store("eastmarch", host, "/petitions", "dev", rows, pages, kind="records", columns=list(rows[0]), what="petition")
 
 
 def f10() -> Store:
@@ -415,7 +414,7 @@ def f10() -> Store:
     pages["/"], pages["/journal/"] = make("Home", '<main><h1>Softer rooms</h1><a href="/shop/">Shop everything</a></main>'), make("Journal", "<main><p>How to wash a wool rug.</p></main>")
     pages["/sitemap.xml"] = index([f"{base}/sitemap-pages.xml", f"{base}/sitemap-shop.xml"])
     pages["/sitemap-pages.xml"], pages["/sitemap-shop.xml"] = sitemap([f"{base}/journal/"]), sitemap([f"{base}/product/{p['slug']}/" for p in items])
-    return Store("burrowbeam", host, "/", "holdout", items, pages, robots=f"User-agent: *\nDisallow: /basket/\nSitemap: {base}/sitemap.xml\n", kind="repair", old_parser=WOO_PARSER, old_truth=old,
+    return Store("burrowbeam", host, "/", "dev", items, pages, robots=f"User-agent: *\nDisallow: /basket/\nSitemap: {base}/sitemap.xml\n", kind="repair", old_parser=WOO_PARSER, old_truth=old,
                  correction={"slug": old[4]["slug"], "field": "composition", "value": old[4]["raw"], "why": "the cushion pad was read as the fabric"},
                  notes="Reads the product table; the cushion pad row is not the fabric.")
 

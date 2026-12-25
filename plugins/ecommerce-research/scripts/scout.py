@@ -279,6 +279,7 @@ NOT_FIBRE = re.compile(r"\b(?:el|la|los|las|le|les|the|of|off|der|die|das|il|gli
 def fibres(raw):
     """Outer fabric as {fibre: percent}. Accepts '83% Viscosa' and 'Viscosa 83%'. Empty unless it totals 100."""
     # Drop labels such as 'FORRO:'. One word, or a run of capitals: a longer match would eat the fibre before it.
+    raw = re.sub(r"(?:^|(?<=[:;|\n])|(?<=\s[-–])|(?<=[%.]\s))\s*[^\W\d]+(?: [^\W\d]+){1,2}\s*:(?=\s*%)", " . ", raw or "")  # "Dış kumaş: %100 Pamuk"
     raw = re.sub(r"(?:[A-ZÀ-Ý]+ )*[A-ZÀ-Ý]+\s*:|[^\W\d]+\s*:", " ", raw or "")
     raw = LABELS.sub(" . ", raw)
     if re.search(r"(?:^|[^\d\s])\s*%\s?\d", raw):  # "%70 Pamuk %30 Akrilik"
@@ -543,6 +544,36 @@ def linked_elsewhere(parser, items, sample, texts):
     return [u for u, n in seen.most_common() if n <= max(2, pages / 3)]  # a link on most pages is a menu
 
 
+def other_lists(f, parser, url):
+    """Pages in the menu that hold the same kind of rows and were not read, such as the other regions of a list."""
+    from general import path_of
+    from pages import Page
+    rows, read = getattr(parser, "ROWS", None), {u.rstrip("/") for u in getattr(parser, "read_lists", [])}
+    if not rows or url not in f.pages or getattr(parser, "RENDER", False):
+        return []
+    here, out, tried = Page(f.pages[url], url), [], 0
+    names, build = {n.text for n in here.dom.select(rows)}, lambda n: {(x.tag, x.get("class") or "") for x in n.walk()}
+    usual = Counter(p for n in here.dom.select(rows) for p in build(n))
+    usual = {p for p, n in usual.items() if n >= .5 * max(1, len(here.dom.select(rows)))}
+    for u in dict.fromkeys(urljoin(url, n.get("href")).split("#")[0] for n in here.dom.select("a[href]")):
+        same = urlsplit(u).netloc == urlsplit(url).netloc
+        if not same or u.rstrip("/") in read or re.search(r"\.(?:pdf|zip|csv|jpe?g|png|xml)$|log-?in|sign-?(?:in|up)|cart|basket|privacy|about|contact|[?&](?:sort|order|dir|lang|print)", path_of(u), re.I) or f.robots and not f.robots.allowed(u):
+            continue
+        tried += 1
+        if tried > 8:
+            break
+        try:
+            found = {n.text for n in Page(f.get(u), u).dom.select(rows) if len(build(n) & usual) >= .7 * len(usual)}
+        except Blocked:
+            raise
+        except (HttpError, ScoutError):
+            continue
+        if len(found) > 2 and len(found - names) > .5 * len(found):
+            out.append(u)
+            names |= found
+    return out
+
+
 def cut_short(products, pages, columns):
     """{field: (how many, value, the whole text, address)} for values that end before the text on the page does: "1 h" of "1 h 15"."""
     from pages import Page
@@ -646,6 +677,10 @@ def run_test(f, a, workdir, total=None):
         if len(told) >= 2 and len(told) > .05 * len(items):
             failures.append(f"the sampled records link to {len(told)} records that the lists did not give, such as {told[0]}. Some lists or their next pages were not read: find them (`look {a.url} --html a`) and put them in LISTS. "
                             "Only if the user asked for one part of the site: `--sure \"other parts of the site\"`")
+    if not partial and not sure:
+        others = other_lists(f, parser, a.url)
+        if others:
+            failures.append(f"{len(others)} other pages hold rows of the same kind that were not read: {', '.join(urlsplit(u).path + ('?' + urlsplit(u).query if urlsplit(u).query else '') for u in others)}. Put them in LISTS. Only if the user asked for this page alone: `--sure \"only this page\"`")
     if not total and not partial:
         counts = [(n, l) for u in getattr(parser, "read_lists", [a.url])[:40] if u in f.pages for n, l in stated(Page(f.pages[u], u), getattr(parser, "ROWS", None))] if not getattr(parser, "TABLE", None) else []
         if not any(abs(n - len(items)) <= .02 * n for n, _ in counts):

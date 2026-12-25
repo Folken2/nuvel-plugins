@@ -7,12 +7,12 @@ from urllib.parse import urljoin, urlsplit
 from pages import Page, dig, flat, group, key, names_for, number, unlabel, walk
 from scout import Frozen, HttpError, ScoutError
 
-NEXT = re.compile(r"(?:next|siguiente|suivante?|successiv[ao]|weiter|nächste|próxim[ao]|volgende|older|oudere|ältere|äldre|次へ|次の|次ページ|下一页|下一頁|다음|show more|load more|ver más|voir plus|afficher plus|mehr anzeigen|meer (?:tonen|laden)|carregar mais|mostra altri|vis flere|visa fler|næste|neste|nästa|následující|další|następna|więcej|sonraki|seuraava|»|›|→|>)", re.I)
+NEXT = re.compile(r"(?:next|siguiente|suivante?|successiv[ao]|weiter|nächste|próxim[ao]|volgende|older|oudere|ältere|äldre|次へ|次の|次ページ|下一页|下一頁|다음|show more|load more|ver más|voir plus|afficher plus|mehr anzeigen|meer (?:tonen|laden)|carregar mais|mostra altri|vis flere|visa fler|næste|neste|nästa|následující|další|następna|więcej|sonraki|seuraava|далі|дальше|далее|следующая|напред|επόμεν\w*|tiếp|berikutnya|sljedeć\w*|naslednja|ďalšia|toliau|järgmine|»|›|→|>)", re.I)
 
 
 # Numbers in an address that are not pages: another category, another order
 NOT_PAGES = re.compile(r"(?:.*cat.*|kat.*|c|id|.*_id|tag|brand|sort|order|lang|year|month|date|size|limit|per_?page|view|filter.*|store|shop|type|.*color.*|min.*|max.*)$", re.I)
-LIST_PAGE = re.compile(r"/(?:page|pagina|página|pag|seite|strona|sida|side)[/_-]?\d+(?:\.\w+)?/?$", re.I)
+LIST_PAGE = re.compile(r"/(?:page|pagina|página|pag|seite|strona|sida|side)[/_=-]?\d+(?:\.\w+)?/?$", re.I)
 
 
 def path_of(url):
@@ -65,7 +65,7 @@ def next_page(page, seen, records=None):
             if isinstance(v, str) and key(path.split(".")[-1]) in ("next", "next_page", "next_url", "next_page_url") and re.match(r"(?:https?:/)?/\S+$|\?\S+$", v) and fresh(v):
                 return fresh(v)
     # numbered links: the one after this page's number
-    m = re.search(r"([?&](?:page|p|pg|paged|pagina|page_num|seite|str|strona|strana|side|sida|sayfa|seite_nr)=|/(?:page|pagina|página|pag|seite|strona|sida|side)[/_-]?)(\d+)", here)
+    m = re.search(r"([?&](?:page|p|pg|paged|pagina|page_num|seite|str|strona|strana|side|sida|sayfa|seite_nr)=|/(?:page|pagina|página|pag|seite|strona|sida|side)[/_=-]?)(\d+)", here)
     if not m:  # /shirts/2, when it links to /shirts/3
         tail = re.search(r"(/)(\d{1,3})/?$", here)
         m = tail if tail and any(n.text.strip("[]() ") == str(int(tail.group(2)) + 1) and path_of(urljoin(page.url, n.get("href"))) == f"{here[:tail.start(2)]}{int(tail.group(2)) + 1}{here[tail.end(2):]}" for n in page.dom.select("a[href]")) else None
@@ -89,7 +89,7 @@ def _numbered(page, here, fresh, records):
         u = path_of(urljoin(page.url, n.get("href")))
         if not fresh(u) or len(n.text.split()) > 6 or records and re.fullmatch(records, u) and not LIST_PAGE.search(u):
             continue
-        added = re.fullmatch(re.escape(here.rstrip("/")) + r"(?:/?[?&]([\w\[\]]+)=|/([^\W\d]+)[/_-])(\d{1,5})/?", u) or re.fullmatch(re.escape(here.rstrip("/")) + r"/()()(\d{1,3})[/_-]?[^\W\d]+/?", u) or re.fullmatch(re.escape(here.rstrip("/")) + r"/()()(2)/?", u)
+        added = re.fullmatch(re.escape(here.rstrip("/")) + r"(?:/?[?&]([\w\[\]]+)=|/([^\W\d]+)[/_-])(\d{1,5})/?", u) or re.fullmatch(re.escape(here.rstrip("/")) + r"/()()(\d{1,3})[/_-]?[^\W\d]+/?", u) or re.fullmatch(re.escape(here.rstrip("/")) + r"/()()(2)/?", u) or re.fullmatch(re.escape(here.rstrip("/")) + r"/[\w-]+/([^\W\d]+)()[=/_-](\d{1,5})/?", u)
         then = re.split(r"(\d+)", u)
         moved = [i for i in range(len(now)) if now[i] != then[i]] if len(now) == len(then) else []
         if added and int(added.group(3)) and not NOT_PAGES.fullmatch(added.group(1) or added.group(2) or ""):
@@ -177,7 +177,12 @@ class PageParser(metaclass=Frozen):
         return [r for u, r in out.items() if u not in seen]  # /shop/page2.html may look like a record
 
     def record_links(self, page):
-        return [u for u in page_links(page) if re.fullmatch(self.LINKS or "", path_of(u)) and not LIST_PAGE.search(urlsplit(u).path)]
+        menu = {urljoin(page.url, n.get("href")).split("#")[0] for n in page.dom.select("nav a[href], header a[href]") if not n.one("h2, h3, h4")}  # a banner may repeat a category
+        ours = lambda urls: [u for u in dict.fromkeys(urls) if re.fullmatch(self.LINKS or "", path_of(u)) and not LIST_PAGE.search(urlsplit(u).path)]
+        # A last page with one record looks like that record's neighbour, so what stands outside the menus counts too.
+        found = ours(page_links(page))
+        return [u for u in found if u not in menu] or found or ours(urljoin(page.url, n.get("href")).split("#")[0] for n in page.main.select("a[href]")
+                                              if urlsplit(urljoin(page.url, n.get("href"))).netloc == urlsplit(page.url).netloc and not any(a.tag in ("nav", "header", "footer", "aside") for a in n.ancestors))
 
     def _from_sitemaps(self, url):
         out = {}
