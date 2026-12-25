@@ -435,6 +435,10 @@ def finish(p, url, columns):
     p["url"] = url
     if columns:
         return p
+    for k in ("colors", "sizes"):
+        if isinstance(p.get(k), str):  # a parser's own code may return the text as it stands
+            from pages import Page
+            p[k] = Page.several(p[k])
     p["fibres"] = fibres(p.get("composition"))
     original = p.get("price_original")
     if not original or not p.get("price") or original <= p["price"]:
@@ -539,6 +543,26 @@ def linked_elsewhere(parser, items, sample, texts):
     return [u for u, n in seen.most_common() if n <= max(2, pages / 3)]  # a link on most pages is a menu
 
 
+def cut_short(products, pages, columns):
+    """{field: (how many, value, the whole text, address)} for values that end before the text on the page does: "1 h" of "1 h 15"."""
+    from pages import Page
+    out = {}
+    for p in products:
+        if pages.get(p["url"], "").lstrip()[:1] != "<":
+            continue
+        page = Page(pages[p["url"]], p["url"])
+        parts = [" ".join(c.split()) for n in page.nodes() for c in n.children if isinstance(c, str) and c.strip()]
+        for c in columns or ("title", "category", "style_ref"):
+            v = p.get(c)
+            if not isinstance(v, str) or len(v) < 2 or v in parts or any(x.endswith((v, v + ".")) for x in parts):
+                continue
+            whole = next((x for x in parts if re.search(rf"(?<!\w){re.escape(v)} ?[\w.,/-]{{1,12}}$", x) and len(x) < len(v) + 40), None)
+            if whole:
+                n, *first = out.get(c, (0, v, whole, p["url"]))
+                out[c] = (n + 1, *first)
+    return out
+
+
 def stated(page, rows=None):
     """[(number, line)] of what a list page says about how much it holds, outside its records and their names."""
     from pages import group, money
@@ -632,6 +656,8 @@ def run_test(f, a, workdir, total=None):
         double = [(p["url"], t) for p in products if not p.get("price_original") and f.pages.get(p["url"], "").lstrip()[:1] == "<" for t in [Page(f.pages[p["url"]], p["url"]).second_price] if t]
         if double:
             notes.append(f"CHECK: price_original is blank on {len(double)} pages that show a second amount by the price, such as {brief(double[0][1], 140)!r} on {double[0][0]}. Is it the old price?")
+    for c, (n, value, line, u) in cut_short(products, f.pages, columns).items():
+        notes.append(f"CHECK: {c} looks cut short on {n} of {len(products)}: {value!r} where {u} says {line!r}")
     extra = {} if columns else next((x for x in (Page(f.pages[p["url"]], p["url"]).unread(p) for p in products[:5] if p["url"] in f.pages) if x), {})
     notice = ""
     if absent or failures or not before:  # what one page says that the parser did not read: the reader can't know every wording
@@ -998,6 +1024,9 @@ def cmd_save(a, workdir):
         if not a.seen:
             raise ScoutError("Not saved: pass --seen with your own reading of the records the test showed at its end.")
         apart = witness.differences(tested["witnesses"], witness.told(a.seen))
+        hidden = witness.unseen(tested["witnesses"], witness.told(a.seen))
+        for x in hidden:
+            print(f"Note: {x}")
         if apart:
             print("Not saved. Your reading and the parser's differ:")
             for x in apart:

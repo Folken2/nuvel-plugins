@@ -580,8 +580,8 @@ class Page(metaclass=Frozen):
         return None
 
     # --- finding a field by name
-    def pick(self, spec):
-        """One explicit place: "h1", "img.photo@src", "label: Salary", "json: pricing.sale", "schema: offers.price"."""
+    def pick(self, spec, own=False):
+        """`own` leaves out what belongs to related records. One explicit place: "h1", "img.photo@src", "label: Salary", "json: pricing.sale", "schema: offers.price"."""
         kind, _, rest = spec.partition(":")
         if kind in ("json", "schema") and rest:
             return flat(dig(self.data if kind == "json" else self.schema, rest.strip()))
@@ -600,6 +600,8 @@ class Page(metaclass=Frozen):
         css, _, attr = spec.partition("@")
         for n in (self.dom.select(css.strip()) if css.strip() else [self.dom]):
             value = n.get(attr.strip()) if attr else n.text
+            if value and own and not self.is_row and any(self._aside(a) and a.tag not in ("header", "form") for a in [n, *n.ancestors]):
+                continue
             if value:
                 return urljoin(self.url, value) if attr.strip() in ("href", "src") else value
         return None
@@ -809,6 +811,12 @@ class Page(metaclass=Frozen):
                     currency = told or next((c for w, c in DOLLARS if re.search(w, said, re.I)), None) or next((c for t, c in DOLLAR_SITES if (urlsplit(self.url).hostname or "").endswith(t)), currency)
             return now, before if before and now is not None and before > now else None, currency
         return self._once("prices", make)
+
+    @staticmethod
+    def several(value):
+        """The values that one text lists: "Red, Blue / Green"."""
+        apart = r"\s*[/|;]\s*|,\s+" if re.search(r"\d,\d.*[/|;]|[/|;].*\d,\d", value) else r"\s*[,/|;]\s*"
+        return [x for x in dict.fromkeys(x.strip() for x in re.split(apart, value)) if x]
 
     def options(self, field):
         """Choices for `sizes` or `colors`: structured data, embedded variants, select boxes, swatches, labels."""

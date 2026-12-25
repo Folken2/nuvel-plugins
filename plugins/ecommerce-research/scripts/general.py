@@ -291,11 +291,11 @@ class PageParser(metaclass=Frozen):
 
     def _finish(self, page, record):
         for field, specs in self.SELECT.items():
-            value = next((v for v in (page.pick(s) for s in ([specs] if isinstance(specs, str) else specs)) if v not in (None, "", [])), None)
+            value = next((v for v in (page.pick(s, field in ("price", "price_original")) for s in ([specs] if isinstance(specs, str) else specs)) if v not in (None, "", [])), None)
             if field in ("price", "price_original") and value is not None:
                 value = number(value)
             if field in ("colors", "sizes") and isinstance(value, str):
-                value = [x for x in re.split(r"\s*[,/|;]\s*", value) if x]
+                value = Page.several(value)
             record[field] = value
         record.update(self.fix(page, record) or {})
         return record

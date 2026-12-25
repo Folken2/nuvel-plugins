@@ -426,3 +426,29 @@ def test_the_logo_as_main_heading_does_not_bring_in_other_prices() -> None:
     p = Page("<html><head><title>Nuri - Shop</title></head><body><div><h1><a href=/>Shop</a></h1></div><div><h2>Nuri</h2><b class=price>€77.00</b></div>"
              "<div><h3>Boshqalar</h3><ul><li><a href=/p/b>Daon</a><s>€120.00</s> €90.00</li></ul></div></body></html>", "http://a.example/p/nuri")
     assert p.prices() == (77, None, "EUR")
+
+
+def test_a_value_only_the_page_data_has_is_noted_not_refused() -> None:
+    import witness
+    asked = [{"url": "u", "text": "Lamp | €20.00 | S | M", "record": {"price": 20.0, "price_original": 45.0, "available": False, "sizes": ["S M"]}}]
+    mine = [{"price": 20, "price_original": "", "available": True, "sizes": ["S", "M"]}]
+    assert [x.split(" of ")[0] for x in witness.differences(asked, mine)] == ["sizes"]
+    assert [x.split(" of ")[0] for x in witness.unseen(asked, mine)] == ["price_original", "available"]
+    asked[0]["text"] += " | Before €45.00 | Sold out"
+    assert len(witness.differences(asked, mine)) == 3 and not witness.unseen(asked, mine)
+
+
+def test_a_price_is_never_picked_from_a_related_record() -> None:
+    p = page('<b class=price>€60.00</b><section><h2>You may also like</h2><div><a href="/x/2">Desk</a><b class=special>€40.00</b></div></section>')
+    assert (p.pick("b.special", True), p.pick("b.price", True), p.pick("b.special")) == (None, "€60.00", "€40.00")
+
+
+def test_values_cut_short_are_pointed_out() -> None:
+    pages = {"http://a.example/r/1": "<main><h1>Soup</h1><li><b>Cooking</b> 1 h 15</li></main>", "http://a.example/r/2": "<main><h1>Pie</h1><li><b>Cooking</b> 1 h</li></main>"}
+    read = [{"url": u, "cooking": "1 h"} for u in pages]
+    assert scout.cut_short(read, pages, {"cooking": .8}) == {"cooking": (1, "1 h", "1 h 15", "http://a.example/r/1")}
+
+
+def test_a_text_of_several_colors_becomes_a_list() -> None:
+    assert scout.finish({"price": 1.0, "colors": "Musta, Sammal", "sizes": "3 dl / 5 dl"}, "u", {})["sizes"] == ["3 dl", "5 dl"]
+    assert Page.several("1 l / 1,5 l") == ["1 l", "1,5 l"]

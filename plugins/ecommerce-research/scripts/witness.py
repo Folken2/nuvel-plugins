@@ -97,6 +97,23 @@ def told(given):
     return out
 
 
+def unseen(witnesses, given):
+    """What the parser read and this text does not show: it comes from the page's data, which is no contradiction."""
+    return [f"{k} of {w['url']}: the parser has {json.dumps(read, ensure_ascii=False)} from the page's data; its text does not show it" for w, mine in zip(witnesses, given)
+            for k, read in w["record"].items() if _data_only(w, k, read, {key(a): b for a, b in mine.items()}.get(key(k)))]
+
+
+def _data_only(w, field, read, want):
+    from pages import SOLD_OUT
+    if field == "available":
+        return read is False and want is True and not SOLD_OUT.search(w["text"])
+    if want not in ("", [], {}) or read in (None, "", []):
+        return False
+    text, parts = _plain(w["text"]), [x for x in (read if isinstance(read, list) else [read])]
+    amounts = {v for v, _ in money(w["text"])}
+    return not any(x in amounts if isinstance(x, float) else any(len(p) > 1 and p in text for p in [_plain(x), *_plain(x).split()] if p) for x in parts)
+
+
 def differences(witnesses, given):
     """Where the two readings differ, as lines."""
     if len(given) != len(witnesses):
@@ -109,7 +126,7 @@ def differences(witnesses, given):
             out.append(f"{w['url']}: --seen lacks {', '.join(missing)}")
         for k, read in w["record"].items():
             want = mine.get(key(k))
-            if key(k) in mine and want is not None and not same(k, read, want):
+            if key(k) in mine and want is not None and not same(k, read, want) and not _data_only(w, k, read, want):
                 out.append(f"{k} of {w['url']}: you read {json.dumps(want, ensure_ascii=False)}, the parser {json.dumps(read, ensure_ascii=False)}")
     return out
 

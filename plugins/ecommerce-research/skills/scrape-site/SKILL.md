@@ -33,7 +33,7 @@ Show the user a short table of the sample, the total, and any content signals or
 
 ## 2. Save
 
-Once the user agrees: `save URL --notes "..." --seen '[{...}, {...}]'`, with your reading of the two pages (or a file that holds it). If a value differs, look at the page: correct the parser when it is wrong, or your reading when you are. Never change yours only to get past it. The notes say what you had to find out: where the records are, where an unusual field comes from, what to watch for. A sentence or three.
+Once the user agrees: `save URL --notes "..." --seen '[{...}, {...}]'`, with your reading of the two pages (or a file that holds it). A `Note` names a value that only the page's data has, such as stock or an old price: that is normal, and the save goes on. If a value differs, look at the page: correct the parser when it is wrong, or your reading when you are. Never change yours only to get past it. The notes say what you had to find out: where the records are, where an unusual field comes from, what to watch for. A sentence or three.
 
 ## 3. Crawl
 
