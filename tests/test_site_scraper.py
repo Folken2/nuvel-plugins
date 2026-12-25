@@ -527,3 +527,25 @@ def test_a_page_filled_by_its_scripts_shows_its_data_to_the_reader() -> None:
     assert "LM-20" in text and "4500" in text and "x.jpg" not in text
     html = "<main><h1>Lamp</h1><p>€45.00</p><p>LM-20</p></main>" + html[html.index("<script"):]
     assert "script" not in witness.shown({"url": "u", "title": "Lamp", "price": 45.0, "style_ref": "LM-20"}, {"u": html}, None, [])
+
+
+def test_every_currency_is_seen_and_words_are_not() -> None:
+    from pages import money
+    read = {"Rp 441.000": (441000, "IDR"), "12.890,00 RSD": (12890, "RSD"), "RM 45.90": (45.9, "MYR"), "S/ 89.90": (89.9, "PEN"), "₱1,250.00": (1250, "PHP"), "35,00 лв.": (35, "BGN"), "NZ$45": (45, "NZD")}
+    assert {k: money(k)[0] for k in read} == read
+    assert [money(x) for x in ("TOP 10", "ALL 50", "5 KM", "XS 20")] == [[], [], [], []]
+
+
+def test_what_is_saved_or_said_in_a_banner_is_not_the_price() -> None:
+    p = Page("<body><div>Free delivery over €60.00</div><main><h1>Boot</h1><p>Old price: <strike>€90.00</strike><br>Now: <b>€70.00</b><br>You save: €20.00</p></main></body>", "http://a.example/p/1")
+    assert p.prices() == (70, 90, "EUR")
+
+
+def test_one_menu_for_color_and_size() -> None:
+    p = page("<label for=v>Color / Size</label><select id=v><option>Moss / Small - €24.00</option><option>Moss / Large - €24.00</option></select>")
+    assert (p.options("colors"), p.options("sizes")) == (["Moss"], ["Small", "Large"])
+
+
+def test_a_store_is_not_cut_down_to_a_few_columns() -> None:
+    assert scout.is_store(["title", "price"]) and scout.is_store(["name", "price", "size", "availability"])
+    assert not scout.is_store(["title", "company", "salary"]) and not scout.is_store(["address", "rent", "rooms"]) and not scout.is_store(["title", "price", "bedrooms"])

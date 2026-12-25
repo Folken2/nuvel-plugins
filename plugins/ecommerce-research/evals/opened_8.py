@@ -1,7 +1,5 @@
-"""Held-out made-up sites: 5 stores, 4 sites that sell nothing and 1 redesign.
-
-Written blind, without reading the scraper. Don't open this file while working on
-the scraper: once its sites have been looked at, they belong with the opened ones.
+"""Made-up websites written by someone who had not seen the scraper: blind set 8, opened on 2026-12-25 and used for
+tuning since. Same format as `stores.py`.
 """
 
 from __future__ import annotations
@@ -96,7 +94,7 @@ def f1() -> Store:
     pages["/koleksi.html"] = pages["/koleksi.html?p=1"]
     pages["/"] = shell("Beranda", f'<h1>Busana sehari-hari dari Yogyakarta</h1><a class="action primary" href="{base}/koleksi.html">Belanja sekarang</a>')
     fill(pages, shell, menu)
-    return Store("sekarlawas", host, "/koleksi.html", "holdout", items, pages, robots="User-agent: *\nDisallow: /checkout/\nDisallow: /customer/\nDisallow: /catalogsearch/\n")
+    return Store("sekarlawas", host, "/koleksi.html", "dev", items, pages, robots="User-agent: *\nDisallow: /checkout/\nDisallow: /customer/\nDisallow: /catalogsearch/\n")
 
 
 def f2() -> Store:
@@ -139,7 +137,7 @@ def f2() -> Store:
     tiles = "".join(f'<td><a href="{u}"><img src="/slike/kat{u}.jpg" alt="{t}"><br>{t}</a></td>' for u, t in menu.items())
     pages["/"] = shell("Početna", f'<h1>Dobro došli</h1><table class="kategorije"><tr>{tiles}</tr></table><p>Domaća obuća od 1974. godine.</p>')
     fill(pages, shell, more)
-    return Store("obucatisa", host, "/", "holdout", items, pages, robots="User-agent: *\nDisallow: /korpa\nDisallow: /nalog\n")
+    return Store("obucatisa", host, "/", "dev", items, pages, robots="User-agent: *\nDisallow: /korpa\nDisallow: /nalog\n")
 
 
 def f3() -> Store:
@@ -185,7 +183,7 @@ def f3() -> Store:
     pages["/sitemap-pages.xml"] = sitemap([base + u for u in ["/", *menu]])
     pages["/sitemap-shop.xml"] = sitemap([f"{base}/shop/{p['slug']}/" for p in items])
     fill(pages, shell, menu)
-    return Store("thatheralane", host, "/", "holdout", items, pages, robots=f"User-agent: *\nDisallow: /cart/\n\nSitemap: {base}/sitemap.xml\n")
+    return Store("thatheralane", host, "/", "dev", items, pages, robots=f"User-agent: *\nDisallow: /cart/\n\nSitemap: {base}/sitemap.xml\n")
 
 
 def f4() -> Store:
@@ -225,7 +223,7 @@ def f4() -> Store:
     pages["/san-pham"] = pages["/san-pham?trang=1"]
     pages["/"] = shell("Trang chủ", f'<div class="jumbotron"><h1>Gốm thủ công</h1><a class="btn" href="/san-pham">Xem sản phẩm</a></div><h2>Nổi bật</h2><div class="row">{"".join(card(p) for p in items[:4])}</div>')
     fill(pages, shell, menu)
-    return Store("gombensu", host, "/san-pham", "holdout", items, pages, robots="User-agent: *\nDisallow: /gio-hang\nDisallow: /thanh-toan\n")
+    return Store("gombensu", host, "/san-pham", "dev", items, pages, robots="User-agent: *\nDisallow: /gio-hang\nDisallow: /thanh-toan\n")
 
 
 def f5() -> Store:
@@ -260,7 +258,7 @@ def f5() -> Store:
         pages["/boutique/" if n == 1 else f"/boutique/page-{n}/"] = shell("Boutique", f'<h1>Boutique</h1><ul class="grille">{cards}</ul><p class="pages">{around}</p>')
     pages["/"] = shell("Accueil", '<h1>Des sacs qui se réparent</h1><p><a href="/boutique/">Voir les sacs</a></p>')
     fill(pages, shell, menu)
-    return Store("sacsdujorat", host, "/boutique/", "holdout", items, pages)
+    return Store("sacsdujorat", host, "/boutique/", "dev", items, pages)
 
 
 # --- sites that sell nothing ----------------------------------------------
@@ -292,7 +290,7 @@ def f6() -> Store:
         pages["/lost-property" if n == 0 else f"/lost-property/{n + 1}"] = shell("Lost property", f'<h1>Lost property</h1><p>We keep what is found on our trams for three months. Quote the reference when you call.</p>{out}<p>{after}</p>')
     pages["/"] = shell("Home", '<h1>Trams for Eskmouth</h1><p>Left something behind? See <a href="/lost-property">lost property</a>.</p>')
     fill(pages, shell, menu)
-    return Store("eskmouth", host, "/lost-property", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="lost item")
+    return Store("eskmouth", host, "/lost-property", "dev", rows, pages, kind="records", columns=list(rows[0]), what="lost item")
 
 
 def f7() -> Store:
@@ -323,7 +321,7 @@ def f7() -> Store:
         pages[f"/browse/{letter}"] = shell(f"Typefaces: {letter.upper()}", f'<div class="flex flex-wrap py-6">{strip}</div><h1 class="text-sm uppercase">{letter.upper()}</h1><ul class="divide-y">{cards}</ul>')
     pages["/"] = shell("Home", '<h1 class="text-6xl">A shelf of typefaces</h1><a class="underline" href="/browse/a">Start with A</a>')
     fill(pages, shell, menu)
-    return Store("typeshelf", host, "/browse/a", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="typeface")
+    return Store("typeshelf", host, "/browse/a", "dev", rows, pages, kind="records", columns=list(rows[0]), what="typeface")
 
 
 def f8() -> Store:
@@ -361,7 +359,7 @@ def f8() -> Store:
     pages["/decisions"] = pages["/decisions?page=0"]
     pages["/"] = shell("Home", '<h1>Ardmore Tenancy Tribunal</h1><p>Read our <a href="/decisions">decisions</a>.</p>')
     fill(pages, shell, menu)
-    return Store("ardmore", host, "/decisions", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="tribunal decision")
+    return Store("ardmore", host, "/decisions", "dev", rows, pages, kind="records", columns=list(rows[0]), what="tribunal decision")
 
 
 def f9() -> Store:
@@ -390,7 +388,7 @@ def f9() -> Store:
     pages["/koren/"] = shell("Koren", f"<p>Bij de bond zijn {len(rows)} koren aangesloten.</p>{blocks}")
     pages["/"] = shell("Welkom", '<p>De bond voor koren in de Lage Venen. <a href="/koren/">Bekijk alle koren</a>.</p>')
     fill(pages, shell, menu)
-    return Store("lagevenen", host, "/koren/", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="choir")
+    return Store("lagevenen", host, "/koren/", "dev", rows, pages, kind="records", columns=list(rows[0]), what="choir")
 
 
 # --- a redesign -----------------------------------------------------------
@@ -424,7 +422,7 @@ def f10() -> Store:
     pages["/page-sitemap.xml"] = sitemap([base + u for u in ["/", *menu]])
     pages["/product-sitemap.xml"] = sitemap([f"{base}/product/{p['slug']}/" for p in items])
     fill(pages, lambda title, body: shell(title, f"<main>{body}</main>"), menu)
-    return Store("combefleece", host, "/", "holdout", items, pages, robots=f"User-agent: *\nDisallow: /basket/\nSitemap: {base}/sitemap_index.xml\n", kind="repair", old_parser=WOO_PARSER, old_truth=old,
+    return Store("combefleece", host, "/", "dev", items, pages, robots=f"User-agent: *\nDisallow: /basket/\nSitemap: {base}/sitemap_index.xml\n", kind="repair", old_parser=WOO_PARSER, old_truth=old,
                  correction={"slug": old[4]["slug"], "field": "composition", "value": old[4]["raw"], "why": "the cushion pad was read as the fabric"},
                  notes="Reads the product table; the cushion pad row is not the fabric.")
 

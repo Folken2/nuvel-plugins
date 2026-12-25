@@ -7,15 +7,21 @@ from urllib.parse import urljoin, urlsplit
 from dom import SILENT, Node, dom
 from scout import Frozen
 
-SYMBOLS = {"€": "EUR", "£": "GBP", "$": "USD", "¥": "JPY", "₹": "INR", "zł": "PLN", "kr": "SEK", "CHF": "CHF", "R$": "BRL", "₺": "TRY", "Kč": "CZK", "US$": "USD", "A$": "AUD", "C$": "CAD", "円": "JPY", "₩": "KRW", "원": "KRW", "₽": "RUB", "₴": "UAH", "₫": "VND", "฿": "THB", "₪": "ILS", "lei": "RON", "TL": "TRY", "Ft": "HUF", "Rs": "INR", "R": "ZAR", "Rs.": "INR"}
-_SIGN = r"R\$|US\$|A\$|C\$|[€£$¥₹₺₩₽₴₫฿₪]|円|원|lei\b|zł|kr\b|Kč|TL\b|\bRs\.?|(?<=\d\d\d\s)Ft\b|(?<=\d\d\d)Ft\b|CHF|EUR|USD|GBP|PLN|RON|SEK|NOK|DKK|CZK|HUF|TRY|INR|AUD|CAD|NZD|JPY|KRW|BRL|MXN|ZAR|SGD|AED|\bR(?=\s?\d)"
+SYMBOLS = {"€": "EUR", "£": "GBP", "$": "USD", "¥": "JPY", "₹": "INR", "zł": "PLN", "kr": "SEK", "CHF": "CHF", "R$": "BRL", "₺": "TRY", "Kč": "CZK", "US$": "USD", "A$": "AUD", "C$": "CAD", "円": "JPY", "₩": "KRW", "원": "KRW", "₽": "RUB", "₴": "UAH", "₫": "VND", "฿": "THB", "₪": "ILS", "lei": "RON", "TL": "TRY", "Ft": "HUF", "Rs": "INR", "R": "ZAR", "Rs.": "INR",
+           "NT$": "TWD", "HK$": "HKD", "S$": "SGD", "NZ$": "NZD", "AU$": "AUD", "CA$": "CAD", "MX$": "MXN", "Rp": "IDR", "RM": "MYR", "S/": "PEN", "din": "RSD", "дин": "RSD", "лв": "BGN", "ден": "MKD", "KSh": "KES", "грн": "UAH", "руб": "RUB",
+           "₦": "NGN", "₱": "PHP", "₸": "KZT", "₾": "GEL", "₲": "PYG", "₡": "CRC", "₵": "GHS", "৳": "BDT", "₭": "LAK", "֏": "AMD", "₼": "AZN", "៛": "KHR", "₮": "MNT", "Dhs": "AED", "元": "CNY", "ر.س": "SAR", "د.إ": "AED"}
+# Every other currency in use, by its code. ALL, CUP, MOP and TOP are left out: they are words too.
+CODES = ("AFN AMD AOA ARS AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BSD BTN BWP BYN BZD CDF CLP CNY COP CRC DJF DOP DZD EGP ETB FJD GEL GHS GMD GNF GTQ GYD HKD HNL HTG IDR ILS IQD IRR ISK JMD JOD KES KGS KHR KWD KZT LAK LBP LKR "
+         "LYD MAD MDL MGA MKD MMK MNT MUR MVR MWK MYR MZN NAD NGN NIO NPR OMR PAB PEN PGK PHP PKR PYG QAR RSD RUB RWF SAR SCR SZL THB TND TTD TWD TZS UAH UGX UYU UZS VES VND VUV XAF XOF XPF YER ZMW").split()
+_SIGN = r"NT\$|HK\$|NZ\$|AU\$|CA\$|MX\$|\bS\$|\bRp(?=\W?\s?\d)|\bRM(?=\s?\d)|\bS/(?=\s?\d)|(?<=\d )din\b|дин\b|лв\b|ден\b|\bKSh|грн|руб|\bDhs|ر\.س|د\.إ|[₦₱₸₾₲₡₵৳₭֏₼៛₮元]|\b(?:" + "|".join(CODES) + r")\b|R\$|US\$|A\$|C\$|[€£$¥₹₺₩₽₴₫฿₪]|円|원|lei\b|zł|kr\b|Kč|TL\b|\bRs\.?|(?<=\d\d\d\s)Ft\b|(?<=\d\d\d)Ft\b|CHF|EUR|USD|GBP|PLN|RON|SEK|NOK|DKK|CZK|HUF|TRY|INR|AUD|CAD|NZD|JPY|KRW|BRL|MXN|ZAR|SGD|AED|\bR(?=\s?\d)"
 _NUM = r"\d{1,2}(?:,\d\d)+,\d{3}(?:\.\d{1,2})?(?!\d)|\d{1,3}(?:[.,'’\u00a0\u202f ]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
-MONEY = re.compile(rf"(?:({_SIGN})\s*({_NUM}))|(?:({_NUM})\s*({_SIGN}))")
-OLD_PRICE = re.compile(r"\b(?:old|was|regular|compare|original|before|strike|striked|crossed|barre|tachado|anterior|list-price|rrp|msrp|previous|non sale|line through|antes|původní|vorher|tidigere|førpris|voorheen|then|teika|eski|normaali\w*|stara|vechi|régi|gammel|gammal|ancien|alt(?:er)? preis|παλιά|старая|стара)\b", re.I)
-OLD_LABEL = re.compile(r"(?:was|before|original(?: price)?|(?:original )?price was|regular price|instead of|rrp|list price|antes|de|statt|vorher|avant|prima|van|før|tidigere|ord\.? ?pris|původně|wcześniej|cena regularna|běžná cena|通常価格|定価|メーカー希望小売価格)\s*:?$", re.I)
-SOLD_OUT = re.compile(r"sold[ -]?out|out of stock|agotado|sin stock|épuisé|rupture|esaurito|non disponibile|ausverkauft|nicht verfügbar|esgotado|uitverkocht|udsolgt|utsolgt|slutsåld|slut i lager|ej i lager|wyprzedan|niedostępn|brak w magazynie|chwilowo brak|loppuunmyyty|loppu varastosta|loppunut|vyprodáno|tükendi|niet op voorraad|nicht (?:auf lager|lieferbar)|indisponível|売り切れ|品切れ|完売|售罄|품절|elfogyott|nincs (?:készleten|raktáron)|stoc epuizat|indisponibil|esgotat|exhaurit|εξαντλ|нет в наличии|распродано|немає в наявності|rasprodano|razprodano|vypredan|изчерпан|hết hàng|habis|stokta yok|indisponible|currently unavailable", re.I)
+MONEY = re.compile(rf"(?:({_SIGN})\.?\s*({_NUM}))|(?:({_NUM})\s*({_SIGN}))")
+OLD_PRICE = re.compile(r"\b(?:old|was|regular|compare|original|before|strike|striked|crossed|barre|tachado|anterior|list-price|rrp|msrp|previous|non sale|line through|antes|původní|vorher|tidigere|førpris|voorheen|then|teika|avant|eski|normaali\w*|stara|vechi|régi|gammel|gammal|ancien|alt(?:er)? preis|παλιά|старая|стара)\b", re.I)
+SAVED = re.compile(r"(?:\b(?:you )?sav(?:e|ing)s?|spar(?:e|en|t|en sie)?|ahorr\w+|économi\w+|risparmi\w*|oszczęd\w+|ušteda|uštedite|ušetříte|bespaar|poupe\w*|economiz\w+|economisi\w+|kazan\w+|hemat|tiết kiệm|säästä\w*|megtakarít\w+|экономия)\W*(?:up to)?\W*$", re.I)
+OLD_LABEL = re.compile(r"(?:was|before|original(?: price)?|(?:original )?price was|regular price|instead of|rrp|list price|antes|de|statt|vorher|avant|au lieu de|en lugar de|invece di|stara cena|harga normal|giá gốc|prima|van|før|tidigere|ord\.? ?pris|původně|wcześniej|cena regularna|běžná cena|通常価格|定価|メーカー希望小売価格)\s*:?$", re.I)
+SOLD_OUT = re.compile(r"sold[ -]?out|out of stock|agotado|sin stock|épuisé|rupture|esaurito|non disponibile|ausverkauft|nicht verfügbar|esgotado|uitverkocht|udsolgt|utsolgt|slutsåld|slut i lager|ej i lager|wyprzedan|niedostępn|brak w magazynie|chwilowo brak|loppuunmyyty|loppu varastosta|rasprodato|nema na stanju|stok habis|loppunut|vyprodáno|tükendi|niet op voorraad|nicht (?:auf lager|lieferbar)|indisponível|売り切れ|品切れ|完売|售罄|품절|elfogyott|nincs (?:készleten|raktáron)|stoc epuizat|indisponibil|esgotat|exhaurit|εξαντλ|нет в наличии|распродано|немає в наявності|rasprodano|razprodano|vypredan|изчерпан|hết hàng|habis|stokta yok|indisponible|currently unavailable", re.I)
 SIZE = re.compile(r"\d{1,3}(?:[.,/-]\d+)?|[XSML]{1,4}|\d?XL|one size|free|フリー|\d+ ?[x×] ?\d+ ?(?:cm|mm|in)?|\d+ ?(?:ml|cm|l|g|kg)", re.I)
-CHOOSE = re.compile(r"^(?:choose|select|pick|elige|selecciona|escolha|choisi\w*|wählen?|scegli|kies|välj|vælg|velg|wybierz|vyberte)\s+(?:(?:an?|your|the|el|la|un|una|uma|o|une|votre|ihre|eine|din|je|een|il|lo)\s+)?", re.I)
+CHOOSE = re.compile(r"^(?:choose|select|pick|elige|selecciona|escolha|choisi\w*|wählen?|scegli|kies|välj|vælg|velg|wybierz|vyberte|izaberite|izaberi|odaberite|pilih|seçin\w*|επιλέξτε|выберите|оберіть)\s+(?:(?:an?|your|the|el|la|un|una|uma|o|une|votre|ihre|eine|din|je|een|il|lo)\s+)?", re.I)
 RELATED = re.compile(r"related|similar|recommend|upsell|cross-?sell|also|aussi|recently|carousel|newsletter|cookie|consent|suggest|featured|nearby", re.I)
 # The heading over other records: "You may also like", "Kunden kauften auch"
 OTHERS = re.compile(r"^(?:\W*)(?:you (?:may|might)|(?:customers?|people|others?) (?:also|who)|more (?:like|from)|other \w+|related|similar|recommended|recently|goes well|pairs|frequently|complete the|"
@@ -40,10 +46,10 @@ WORDS = {
     "track": "stream theme topic strand",
     "title": "name headline product_name job_title heading titulo título titre titolo nombre",
     "category": "categoría categoria catégorie kategorie product_type producttype type department section taxonomy departamento categories kategoria kategori κατηγορία категория категорія danh_mục kategorija kategória カテゴリ 분류 分类",
-    "composition": "material materials fabric fabrics composición composicion composition matière matiere matières materiale materiali tejido tejidos tissu zusammensetzung materiaal materiais skład materiał svršek obermaterial tyg tecido composição samenstelling stof kvalitet materiał_główny složení materiál kumaş malzeme koostumus sammensætning 素材 材質 소재 anyag kumaş υλικό σύνθεση ύφασμα материал состав ткань матеріал склад материя material_principal chất_liệu bahan gewebe materijal sastav materiales matériaux materialien materiaali materjal",
+    "composition": "material materials fabric fabrics composición composicion composition matière matiere matières materiale materiali tejido tejidos tissu zusammensetzung materiaal materiais skład materiał svršek obermaterial tyg tecido composição samenstelling stof kvalitet materiał_główny složení materiál kumaş malzeme koostumus sammensætning 素材 材質 소재 anyag kumaş υλικό σύνθεση ύφασμα материал состав ткань матеріал склад материя material_principal chất_liệu bahan gewebe materijal sastav materiales matériaux materialien materiaali materjal bahan gornji_deo extérieur",
     "style_ref": "model modelo modèle modell modello model_code modelcode style style_code sku ref reference référence reference_number réf artikelnummer article_number art_nr item_code product_code mpn código codigo codice indeks artikelnr artnr art_nr varenummer produktkode tuotenumero referência referencia codice_articolo varenummer varenr ürün_kodu referentienummer kod_produktu symbol 品番 型番 商品番号 商品コード 상품코드 모델명 품번 kód_zboží kód_produktu kód stok_kodu cikkszám cod_produs cod κωδικός κωδικός_προϊόντος μοντέλο артикул код код_товара модель код_товару mã_sản_phẩm kode_produk šifra kataložka",
-    "colors": "color colour colours coloris couleur couleurs farbe farben farge farger farver colore colori finish finishes kleur cor kolor kolory färg färger cor cores farve kleuren barva renk väri カラー 色 颜色 색상 szín színek culoare culori χρώμα χρώματα цвет цвета колір кольори цвят màu màu_sắc warna boja boje barva farba värit culori",
-    "sizes": "size volume volumes capacity capacities talla tallas taille tailles taglia taglie größe grösse maat tamanho rozmiar rozmiary storlek storlekar tamanhos größen groesse groessen größe_eu størrelse maten velikost beden koko サイズ 尺码 사이즈 용량 méret méretek mărime marime mărimi mida talla μέγεθος μεγέθη размер размеры розмір розміри kích_thước kích_cỡ ukuran veličina veľkosť velikost tamaño tamaños medida medidas koot misura misure ebat ebatlar mitat mõõdud",
+    "colors": "color colour colours coloris couleur couleurs farbe farben farge farger farver colore colori finish finishes kleur cor kolor kolory färg färger cor cores farve kleuren barva renk väri カラー 色 颜色 색상 szín színek culoare culori χρώμα χρώματα цвет цвета колір кольори цвят màu màu_sắc warna boja boje barva farba värit culori warna boja",
+    "sizes": "size volume volumes capacity capacities talla tallas taille tailles taglia taglie größe grösse maat tamanho rozmiar rozmiary storlek storlekar tamanhos größen groesse groessen größe_eu størrelse maten velikost beden koko サイズ 尺码 사이즈 용량 méret méretek mărime marime mărimi mida talla μέγεθος μεγέθη размер размеры розмір розміри kích_thước kích_cỡ ukuran veličina veľkosť velikost tamaño tamaños medida medidas koot misura misure ebat ebatlar mitat mõõdud ukuran veličina veličinu",
     "origin": "made_in country_of_origin origen origine herkunft fabricado_en fabriqué_en",
     "company": "employer organisation organization hiringorganization firm empresa entreprise azienda firma unternehmen arbeitgeber recruiter",
     "street": "streetaddress street_address address_line1 calle rue strasse straße via ulica",
@@ -402,7 +408,7 @@ class Page(metaclass=Frozen):
                     return names
             for n in self.dom.select("p, div, nav, small"):  # Home / Lamps, above the title and without it
                 first = next((c for c in n.children if isinstance(c, Node) or c.strip()), None)
-                if isinstance(first, Node) and first.tag == "a" and urlsplit(urljoin(self.url, first.get("href"))).path in ("", "/") and first.get("href") and len(n.text) < 100:
+                if isinstance(first, Node) and first.tag == "a" and first.get("href") and (up := urlsplit(urljoin(self.url, first.get("href"))).path) and urlsplit(self.url).path.startswith(up) and up.rstrip("/") != urlsplit(self.url).path.rstrip("/") and len(n.text) < 100:
                     names = [x.strip() for x in re.split(r"\s[»›>/→＞]\s", " ".join(n.text.split())) if x.strip()]
                     if 2 <= len(names) <= 5 and names[0] == first.text:
                         return names
@@ -745,8 +751,8 @@ class Page(metaclass=Frozen):
     def shown_prices(self):
         """[(amount, currency, struck out)] in reading order."""
         def make():
-            seen, out, where = set(), [], []
-            self._memo["price_nodes"] = where
+            seen, out, where, spots = set(), [], [], []  # `spots`: the element of each amount in `out`
+            self._memo["price_nodes"], self._memo["price_spots"] = where, spots
             for n in self.nodes():
                 own = " ".join(" ".join(c for c in n.children if isinstance(c, str)).split())
                 whole = n.text if len(n.text) < 40 else own
@@ -762,6 +768,10 @@ class Page(metaclass=Frozen):
                     named = any(re.search(r"pri[cx]|prec|prei|prez|preço|amount", f"{a.get('class') or ''} {a.get('itemprop') or ''} {a.get('id') or ''}", re.I) for a in up)
                     said, last = own if money(own) else whole, 0
                     for (v, c), m in zip(found, MONEY.finditer(said)):  # "Was £90.00", "De: R$ 90,00"
+                        if SAVED.search(said[last:m.start()]):  # "You save £12.00"
+                            last = m.end()
+                            continue
+                        spots.append(n)
                         out.append((v, c, struck or bool(OLD_LABEL.match(said[last:m.start()].strip())), named))
                         last = m.end()
             return out
@@ -787,7 +797,9 @@ class Page(metaclass=Frozen):
         """Whether the first price belongs to one of several alike blocks, as in a list of products."""
         def make():
             self.shown_prices()
-            node = next(iter(self._memo["price_nodes"]), None)
+            h1, order = self.dom.one("h1"), {id(n): i for i, n in enumerate(self.nodes())}
+            after = [n for n in self._memo["price_nodes"] if h1 and order.get(id(n), 0) > order.get(id(h1), 10**9)]  # not "free delivery from 5.000" above it
+            node = next(iter(after or self._memo["price_nodes"]), None)
             while node and node.parent and node is not self.main:
                 alike = [c for c in node.parent.children if isinstance(c, Node) and c.tag == node.tag and c.get("class") == node.get("class") and money(c.text) and c.one("a[href]")]
                 if len(alike) >= 3 and (node.one("a[href]") is not None):
@@ -803,7 +815,7 @@ class Page(metaclass=Frozen):
             live = [x for x in shown if not x[2] and x[3]] or [x for x in shown if not x[2]] or shown[:1]
             if len(live) > 1 and not any(x[3] for x in live):  # "Shipping 25.00" in a menu comes before the title, the price after it
                 h1, order = self.dom.one("h1"), {id(n): i for i, n in enumerate(self.nodes())}
-                spots = [n for n in self._memo["price_nodes"] for _ in money(" ".join(c for c in n.children if isinstance(c, str))) or money(n.text)]
+                spots = self._memo["price_spots"]
                 if h1 and id(h1) in order and len(spots) == len(shown):
                     live = [x for x, n in zip(shown, spots) if not x[2] and order.get(id(n), 0) > order[id(h1)]] or live
             now = before = currency = None
@@ -886,9 +898,16 @@ class Page(metaclass=Frozen):
                     return across if sized(across) == (field == "sizes") else down
         for n in self.nodes("select"):
             label = " ".join([n.get("name") or "", n.get("id") or "", n.get("aria-label") or "", n.get("class") or "", _label_before(n)])
-            tokens = {key(t) for t in re.split(r"[^\w]+|_", label)}
+            told_ = next((x.text for x in self.dom.select(f'label[for="{n.get("id")}"]')), "") if n.get("id") and '"' not in n.get("id") else ""
+            tokens = {key(t) for t in re.split(r"[^\w]+|_", label)} | {key(told_), key(CHOOSE.sub("", told_))}
             choices = [self._choice(o) for o in n.select("option")]
             choices = [c for c in choices if c]
+            label_ = _label_before(n) or next((x.text for x in self.dom.select(f'label[for="{n.get("id")}"]')), "") if '"' not in (n.get("id") or "") else ""
+            heads = [key(x) for x in label_.split("/")]
+            if len(heads) > 1 and choices and all(len(c.split(" / ")) == len(heads) for c in choices):  # "Color / Size": "Moss / Small"
+                at = next((i for i, h in enumerate(heads) if h in names or h.split("_")[0] in names), None)
+                if at is not None:
+                    return list(dict.fromkeys(c.split(" / ")[at].strip() for c in choices))
             letters = choices and all(SIZE.fullmatch(c) for c in choices)
             if tokens & set(names) or (field == "sizes" and letters and not re.search(r"qty|quant|cantidad|menge", label, re.I)):
                 return choices
@@ -903,6 +922,8 @@ class Page(metaclass=Frozen):
             first = next((c for c in box.children if isinstance(c, Node)), None) if box else None
             if own and first is not None and first.text == own and not first.one("input") and len(own) < 40:
                 said = [own, name or ""]  # the group's own label, not the one of the group before it
+            elif own and len(own) < 40:
+                said.append(CHOOSE.sub("", own))
             if {key(t) for x in said for t in (x, *re.split(r"[^\w]+|_", x)) if t} & set(names):
                 got = []
                 for n in inputs:
@@ -918,8 +939,15 @@ class Page(metaclass=Frozen):
                 if got:
                     return got
         for n in self.nodes():  # a label, then buttons that may name their choice only in an attribute
-            if len(n.text) < 40 and key(CHOOSE.sub("", re.sub(r"\W+$", "", n.text))) in names and n.parent and n.tag in ("span", "p", "label", "div", "h3", "h4", "h5", "strong", "b", "legend", "dt") and not n.one("button, a, input"):
+            if len(n.text) < 40 and key(CHOOSE.sub("", re.sub(r"\W+$", "", n.text))) in names and n.parent and n.tag in ("span", "p", "label", "div", "h2", "h3", "h4", "h5", "strong", "b", "legend", "dt") and not n.one("button, a, input"):
                 after = n.parent.children[n.parent.children.index(n) + 1:]
+                near = next((x for x in after if isinstance(x, Node)), None)  # <h2>Colour</h2><ul><li><img alt="Oat"></li></ul>
+                pictures = [i.get("alt") for i in near.select("img[alt]") if i.get("alt")] if near is not None and near.tag in ("ul", "ol", "div") and not near.text else []
+                if pictures and all(len(x) < 40 for x in pictures):
+                    return list(dict.fromkeys(pictures))
+                listed = [x for x in near.children if isinstance(x, Node)] if near is not None and near.tag in ("ul", "ol") else []
+                if listed and all(x.tag == "li" and 0 < len(x.text) < 40 and not x.select("a, button, input") for x in listed):
+                    return list(dict.fromkeys(x.text for x in listed))
                 plain_ = [x for x in after if isinstance(x, Node) and x.text]
                 if plain_ and len({(x.tag, (x.get("class") or "x").split()[0]) for x in plain_}) == 1 and plain_[0].tag in ("span", "label") and plain_[0].get("class") and n.tag in ("label", "span", "strong", "b") and all(len(x.text) < 30 and not x.select("a, button, input") for x in plain_):
                     return [x.text for x in plain_]  # <label>Size</label><span class=size>S</span><span class=size>M</span>
@@ -928,6 +956,10 @@ class Page(metaclass=Frozen):
                 got = [x for x in dict.fromkeys(got) if x and len(x) < 40]
                 if got:
                     return got
+        said = [re.match(r"([^\d:]{2,20}?)\s*:\s*(\S.{0,38})$", n.get("aria-label") or n.get("title") or "") for n in self.nodes("button, a, input, label, span")]  # aria-label="Colour: Slate"
+        got = [m.group(2) for m in said if m and key(m.group(1)) in names]
+        if len(got) > 0:
+            return list(dict.fromkeys(got))
         value = self.fact(field)
         return plain(value) if value and len(value) < 200 else []
 
@@ -1071,7 +1103,7 @@ KRONER = {"no": "NOK", "nb": "NOK", "nn": "NOK", "dk": "DKK", "da": "DKK", "is":
 DOLLARS = ((r"australian dollar|\bAUD\b", "AUD"), (r"canadian dollar|\bCAD\b", "CAD"), (r"new zealand dollar|\bNZD\b", "NZD"), (r"singapore dollar|\bSGD\b", "SGD"), (r"hong kong dollar|\bHKD\b", "HKD"),
            (r"pesos? mexican|\bMXN\b", "MXN"), (r"pesos? argentin|\bARS\b", "ARS"), (r"pesos? chilen|\bCLP\b", "CLP"), (r"pesos? colombian|\bCOP\b", "COP"), (r"pesos? uruguay|\bUYU\b", "UYU"))
 DOLLAR_SITES = ((".au", "AUD"), (".ca", "CAD"), (".nz", "NZD"), (".sg", "SGD"), (".hk", "HKD"), (".mx", "MXN"), (".ar", "ARS"), (".cl", "CLP"), (".co", "COP"), (".uy", "UYU"))
-ZERO_DECIMAL = {"JPY", "KRW", "CLP", "VND", "ISK", "IDR", "COP", "HUF", "PYG"}
+ZERO_DECIMAL = {"JPY", "KRW", "CLP", "VND", "ISK", "IDR", "COP", "HUF", "PYG", "UGX", "TZS", "XAF", "XOF", "MMK", "LAK", "KHR"}
 
 
 def _json_prices(data, shown, cents=None):

@@ -346,7 +346,7 @@ def product(page):
         ref = unlabel(ref, names_for("style_ref"))
     else:  # "Model TH-1237. Made in small batches"
         words = "|".join(re.escape(w.replace("_", " ")) for w in names_for("style_ref") if len(w) > 2)
-        ref = next((m.group(1) for m in (re.search(rf"\b(?:{words})\b[\s:.#]{{1,3}}([A-Z0-9][\w./-]*\d[\w-]*)", x, re.I) for x in page.lines if len(x) < 300) if m), None)
+        ref = next((m.group(1) for m in (re.search(rf"\b(?:{words})\b[\s:.#]{{1,3}}(?:n[°ºo]\.?\s*)?([A-Z0-9][\w./-]*\d[\w-]*)", x, re.I) for x in page.lines if len(x) < 300) if m), None)
     category = flat(page.schema.get("category")) if page.schema else None
     if isinstance(category, str) and re.search(r"[>/]", category):
         category = re.split(r"\s*[>/]\s*", category)[-1]

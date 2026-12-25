@@ -427,6 +427,15 @@ def discover(parser, url, robots=None):
     return [x for u, x in found.items() if u not in closed]
 
 
+def is_store(fields):
+    """Whether these columns are what the store reader gives anyway. "title, price" of a store read as plain columns would lose the rest."""
+    from pages import key, names_for
+    of = lambda f, *known: any(key(f) == k or key(f) in names_for(k) for k in known)
+    return any(of(f, "price", "price_original") and key(f) not in ("rent", "cost") for f in fields) and all(
+        key(f) in ("title", "name", "product", "url", "image", "photo", "currency", "available", "availability", "stock", "in_stock", "sale_price", "old_price", "description", "brand")
+        or of(f, "price", "price_original", "category", "colors", "sizes", "style_ref", "composition") for f in fields)
+
+
 def columns_of(parser):
     """{column: share of records that need it}, or {} for a store."""
     return {str(k): float(v) for k, v in dict(getattr(parser, "FIELDS", None) or {}).items()}
@@ -646,6 +655,14 @@ def run_test(f, a, workdir, total=None):
         elif share_ < need and name not in waived:
             failures.append(f"{name}: only {share_:.0%} have it, {need:.0%} needed. Missing on {missing[0] if missing else 'pages that failed'}")
     sure = a.sure or before.get("sure")
+    if columns and is_store(list(columns)):
+        failures.append("the FIELDS are those of a store: remove FIELDS from the parser, and the store reader gives price, currency, stock, colors, sizes and fabric in their own columns")
+    names_ = list(columns or ())
+    for i, one in enumerate(names_):  # a label that belongs to another column, such as "Case number" read as the case's name
+        for two in names_[i + 1:]:
+            both = [p for p in products if p.get(one) not in (None, "", []) and p.get(two) not in (None, "", [])]
+            if len(both) >= 5 and all(str(p[one]) == str(p[two]) for p in both) and len({str(p[one]) for p in both}) > 2 and not sure:
+                failures.append(f"{one} and {two} hold the same on every record, such as {brief(str(both[0][one]))!r}. One of them is read from the wrong place" + (f": the name of a record is usually its heading, SELECT = {{{json.dumps(one)}: \"h1\"}}" if i == 0 else ""))
     for name, found in seen.items():
         if len(found) > .1 * len(sample) and not sure:
             failures.append(f"{name}: on {len(found)} pages the parser {'waives' if name in waived else 'misses'} what the page seems to have, such as {found[0][1]!r} on {found[0][0]}")
@@ -804,6 +821,9 @@ def cmd_draft(a, workdir):
         print(f"Already solved: {folder}. Run `crawl {a.url}`; its notes are in SKILL.md there.")
         return 0
     fields = [x.strip() for x in (a.fields or "").split(",") if x.strip()]
+    if fields and is_store(fields):
+        print("These are fields of a store, which is read in full: title, category, prices, currency, stock, colors, sizes, style, fabric and picture. --fields is for other sites.")
+        fields, a.fields = [], None
     known = bool(folder) and a.url in read_checks(folder).get("start_urls", {})
     if folder and not known:  # solved for another address: the same parser may read this one, or this is another list
         from pages import key as name_of
