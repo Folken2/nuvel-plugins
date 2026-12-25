@@ -55,8 +55,17 @@ def site(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     s.server.server_close()
 
 
+def seen(workdir: Path) -> list[str]:
+    """--seen as someone who read both records right would give it."""
+    kept = max((workdir / "tests").glob("*.json"), key=lambda f: f.stat().st_mtime, default=None)
+    asked = json.loads(kept.read_text(encoding="utf-8"))["witnesses"] if kept else []
+    return ["--seen", json.dumps([w["record"] for w in asked])] if asked else []
+
+
 def run(folder: Path, *args: str) -> tuple[int, str]:
     out = io.StringIO()
+    if args[0] == "save" and "--seen" not in args:
+        args = (*args, *seen(folder))
     with redirect_stdout(out), redirect_stderr(out):
         code = scout.main(["--workdir", str(folder), *args])
     return code, out.getvalue()
@@ -322,7 +331,7 @@ def test_the_page_after_shirts_2_is_shirts_3() -> None:
 def test_records_under_headings_with_no_element_of_their_own(site: Site, tmp_path: Path) -> None:
     site.pages["/lights"] = "<main><h1>Lights</h1><h2>North</h2>" + "".join(f"<h3>Light {i}</h3><p>First lit in <b>{1800 + i}</b>. Height: {i} m. Range: {i} miles.</p>" for i in range(1, 9)) + "</main>"
     code, out = run(tmp_path, "draft", f"{site.url}/lights", "--fields", "name,first lit,height,range")
-    assert code == 0 and "ROWS = 'h3'" in out and "name: Light 1 | first_lit: 1801 | height: 1 m | range: 1 miles" in out, out
+    assert code == 0 and "ROWS = 'h3'" in out and "name: Light 3 | first_lit: 1803 | height: 3 m | range: 3 miles" in out, out
 
 
 def test_records_linked_from_records_prove_a_list_was_missed(site: Site, tmp_path: Path) -> None:
@@ -336,7 +345,7 @@ def test_records_linked_from_records_prove_a_list_was_missed(site: Site, tmp_pat
 def test_a_count_on_the_list_is_compared_in_any_language(site: Site, tmp_path: Path) -> None:
     shop(site, "<p>Color: Red</p><p>Material: Brass</p><p>SKU: L1</p>", listed=12, total="42 mahsulot")
     _, out = run(tmp_path, "draft", f"{site.url}/shop")
-    assert "the list page says '42 mahsulot', and 12 were found" in out, out
+    assert "a list page says '42 mahsulot', and 12 records were found" in out, out
 
 
 @pytest.mark.parametrize("here, link, url", [
@@ -360,3 +369,52 @@ def test_a_second_amount_by_the_price_is_pointed_out(site: Site, tmp_path: Path)
 def test_other_products_prices_are_not_this_ones() -> None:
     p = page('<p class=price>€60.00</p><section><h2>Boshqalar</h2><div><a href="/p/2">Desk</a><del class=price>€90.00</del><b class=price>€70.00</b></div></section>')
     assert p.prices() == (60, None, "EUR")
+
+
+def test_save_needs_a_second_reading_that_agrees(site: Site, tmp_path: Path) -> None:
+    shop(site, "<p>Color: Red</p><p>Material: Brass</p><p>SKU: L1</p>")
+    code, out = run(tmp_path, "draft", f"{site.url}/shop")
+    asked = json.loads(next((tmp_path / "tests").glob("*.json")).read_text(encoding="utf-8"))["witnesses"]
+    sample = out.split("Before saving")[0]
+    assert code == 0 and len(asked) == 2 and all(w["url"] + "\n" not in sample for w in asked), out
+    right = [w["record"] for w in asked]
+    code, out = run(tmp_path, "save", f"{site.url}/shop", "--seen", json.dumps([right[0], {**right[1], "currency": "NOK"}]))
+    assert code == 1 and 'you read "NOK", the parser "EUR"' in out and not (tmp_path / "sites").exists(), out
+    code, out = run(tmp_path, "save", f"{site.url}/shop", "--seen", json.dumps(right[:1]))
+    assert code == 1 and "2 were asked for" in out, out
+    assert run(tmp_path, "save", f"{site.url}/shop", "--seen", json.dumps(right))[0] == 0
+
+
+@pytest.mark.parametrize("field, read, want, agree", [
+    ("price", 1799.0, "kr 1 799,-", True), ("price", 9.0, 19.0, False), ("colors", ["Red", "Blue"], "blue, red", True),
+    ("sizes", ["Small Large"], ["Small", "Large"], False), ("available", True, False, False), ("price_original", None, "", True),
+    ("composition", "Shell: 80% cotton, 20% linen", "cotton 80%, linen 20%", True), ("since", "on air since 1978", 1978, False),
+])
+def test_two_readings_are_compared_by_value(field: str, read: object, want: object, agree: bool) -> None:
+    import witness
+    assert witness.same(field, read, want) is agree
+
+
+def test_a_link_that_robots_closes_does_not_stop_the_rest(site: Site, tmp_path: Path) -> None:
+    shop(site, "<p>Color: Red</p><p>Material: Brass</p><p>SKU: L1</p>")
+    site.pages["/robots.txt"] = "User-agent: *\nDisallow: /p/0-lamp\n"
+    _, out = run(tmp_path, "draft", f"{site.url}/shop")
+    assert "STOPPED" not in out and "23 records found" in out and "Left out: 1 records" in out, out
+
+
+def test_a_sold_out_size_is_not_a_sold_out_product() -> None:
+    table = "<p class=price>€9.00</p><table><tr><th>Size</th><th>Stock</th></tr><tr><td>S</td><td>{}</td></tr><tr><td>M</td><td>{}</td></tr></table>"
+    assert page(table.format("in stock", "sold out")).available
+    assert not page(table.format("sold out", "sold out")).available
+    assert not page("<p class=price>€9.00</p><p>Sold out</p>").available
+
+
+def test_a_list_under_a_label_is_several_values() -> None:
+    p = page("<h3>Colour</h3><ul><li>Clay</li><li>Moss</li></ul><h3>Size</h3><ul><li>Small</li><li>Large</li></ul><p>Made in small batches.</p>")
+    assert (p.options("colors"), p.options("sizes")) == (["Clay", "Moss"], ["Small", "Large"])
+
+
+@pytest.mark.parametrize("lang, said, currency", [("nb", "", "NOK"), ("da", "", "DKK"), ("sv", "", "SEK"), ("en", "All prices in NOK", "NOK")])
+def test_kr_is_the_krone_of_the_page(lang: str, said: str, currency: str) -> None:
+    p = Page(f'<html lang="{lang}"><body><main><h1>Genser</h1><p class=price>kr 499</p></main><footer>{said}</footer></body></html>', "http://a.example/vare/genser")
+    assert p.prices() == (499, None, currency)

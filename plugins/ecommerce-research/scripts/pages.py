@@ -7,8 +7,8 @@ from urllib.parse import urljoin, urlsplit
 from dom import SILENT, Node, dom
 from scout import Frozen
 
-SYMBOLS = {"€": "EUR", "£": "GBP", "$": "USD", "¥": "JPY", "₹": "INR", "zł": "PLN", "kr": "SEK", "CHF": "CHF", "R$": "BRL", "₺": "TRY", "Kč": "CZK", "US$": "USD", "A$": "AUD", "C$": "CAD", "円": "JPY", "₩": "KRW", "원": "KRW", "₽": "RUB", "₴": "UAH", "₫": "VND", "฿": "THB", "₪": "ILS", "lei": "RON", "TL": "TRY", "Ft": "HUF", "Rs": "INR", "Rs.": "INR"}
-_SIGN = r"R\$|US\$|A\$|C\$|[€£$¥₹₺₩₽₴₫฿₪]|円|원|lei\b|zł|kr\b|Kč|TL\b|\bRs\.?|(?<=\d\d\d\s)Ft\b|(?<=\d\d\d)Ft\b|CHF|EUR|USD|GBP|PLN|RON|SEK|NOK|DKK|CZK|HUF|TRY|INR|AUD|CAD|NZD|JPY|KRW|BRL|MXN|ZAR|SGD|AED"
+SYMBOLS = {"€": "EUR", "£": "GBP", "$": "USD", "¥": "JPY", "₹": "INR", "zł": "PLN", "kr": "SEK", "CHF": "CHF", "R$": "BRL", "₺": "TRY", "Kč": "CZK", "US$": "USD", "A$": "AUD", "C$": "CAD", "円": "JPY", "₩": "KRW", "원": "KRW", "₽": "RUB", "₴": "UAH", "₫": "VND", "฿": "THB", "₪": "ILS", "lei": "RON", "TL": "TRY", "Ft": "HUF", "Rs": "INR", "R": "ZAR", "Rs.": "INR"}
+_SIGN = r"R\$|US\$|A\$|C\$|[€£$¥₹₺₩₽₴₫฿₪]|円|원|lei\b|zł|kr\b|Kč|TL\b|\bRs\.?|(?<=\d\d\d\s)Ft\b|(?<=\d\d\d)Ft\b|CHF|EUR|USD|GBP|PLN|RON|SEK|NOK|DKK|CZK|HUF|TRY|INR|AUD|CAD|NZD|JPY|KRW|BRL|MXN|ZAR|SGD|AED|\bR(?=\s?\d)"
 _NUM = r"\d{1,3}(?:[.,'’\u00a0\u202f ]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
 MONEY = re.compile(rf"(?:({_SIGN})\s*({_NUM}))|(?:({_NUM})\s*({_SIGN}))")
 OLD_PRICE = re.compile(r"\b(?:old|was|regular|compare|original|before|strike|striked|crossed|barre|tachado|anterior|list-price|rrp|msrp|previous|non sale|line through|antes|původní|vorher|tidigere|førpris|voorheen|then|teika)\b", re.I)
@@ -41,8 +41,8 @@ WORDS = {
     "title": "name headline product_name job_title heading titulo título titre titolo nombre",
     "category": "categoría categoria catégorie kategorie product_type producttype type department section taxonomy departamento categories kategoria kategori",
     "composition": "material materials fabric fabrics composición composicion composition matière matiere matières materiale materiali tejido tejidos tissu zusammensetzung materiaal materiais skład materiał svršek obermaterial tyg tecido composição samenstelling stof kvalitet materiał_główny složení materiál kumaş malzeme koostumus sammensætning 素材 材質 소재 anyag kumaş",
-    "style_ref": "model modelo modèle modell modello model_code modelcode style style_code sku ref reference référence reference_number réf artikelnummer article_number art_nr item_code product_code mpn código codigo codice indeks artikelnr artnr referência referencia codice_articolo varenummer varenr ürün_kodu referentienummer kod_produktu symbol 品番 型番 商品番号 商品コード 상품코드 모델명 kód_zboží kód_produktu kód stok_kodu cikkszám cod_produs cod",
-    "colors": "color colour colours coloris couleur couleurs farbe farben colore colori finish finishes kleur cor kolor kolory färg färger cor cores farve kleuren barva renk väri カラー 色 颜色 색상 szín színek culoare culori",
+    "style_ref": "model modelo modèle modell modello model_code modelcode style style_code sku ref reference référence reference_number réf artikelnummer article_number art_nr item_code product_code mpn código codigo codice indeks artikelnr artnr art_nr varenummer produktkode tuotenumero referência referencia codice_articolo varenummer varenr ürün_kodu referentienummer kod_produktu symbol 品番 型番 商品番号 商品コード 상품코드 모델명 kód_zboží kód_produktu kód stok_kodu cikkszám cod_produs cod",
+    "colors": "color colour colours coloris couleur couleurs farbe farben farge farger farver colore colori finish finishes kleur cor kolor kolory färg färger cor cores farve kleuren barva renk väri カラー 色 颜色 색상 szín színek culoare culori",
     "sizes": "size volume volumes capacity capacities talla tallas taille tailles taglia taglie größe grösse maat tamanho rozmiar rozmiary storlek storlekar tamanhos größen groesse groessen größe_eu størrelse maten velikost beden koko サイズ 尺码 사이즈 용량 méret méretek mărime marime mărimi mida talla",
     "origin": "made_in country_of_origin origen origine herkunft fabricado_en fabriqué_en",
     "company": "employer organisation organization hiringorganization firm empresa entreprise azienda firma unternehmen arbeitgeber recruiter",
@@ -256,13 +256,16 @@ class Page(metaclass=Frozen):
                     block = block.parent
                 if money(block.text) and not block.one("select, h1"):
                     others.add(id(block))
-            if 0 < len(others) <= 12:  # on a record's page its own price is left; on a list there is none
+            if 0 < len(others) <= 12:  # a record's page says its own price before theirs; a list has none there
                 stack = [title.parent]
                 while stack and stack[-1] is not self.main and stack[-1].parent:
                     stack.append(stack[-1].parent)
-                left = [n for n in stack[-1].walk() if len(n.text) < 40 and money(n.text) and id(n) not in others and not any(id(a) in others for a in n.ancestors)]
-                if left:
-                    out |= others
+                for n in stack[-1].walk():
+                    if id(n) in others:
+                        break
+                    if len(n.text) < 40 and money(n.text) and not any(a.tag in ("header", "nav") for a in n.ancestors):
+                        out |= others
+                        break
             return out
         return False if self.is_row else id(node) in self._once("aside", make)
 
@@ -524,10 +527,11 @@ class Page(metaclass=Frozen):
                 for c in after:
                     if isinstance(c, Node) and c.tag in ("h1", "h2", "h3", "h4", "h5", "summary", "strong", "b", "label"):
                         break
-                    t = (c.text if c.tag not in SILENT and c.tag != "select" and not self._aside(c) else "") if isinstance(c, Node) else " ".join(c.split())
+                    items = [x.text for x in c.children if isinstance(x, Node) and x.text] if isinstance(c, Node) and c.tag in ("ul", "ol") else []
+                    t = ", ".join(items) if len(items) > 1 and all(len(x) < 30 and not re.search(r"[,:]", x) for x in items) else (c.text if c.tag not in SILENT and c.tag != "select" and not self._aside(c) else "") if isinstance(c, Node) else " ".join(c.split())
                     if t:
                         value.append(t)
-                        if n.tag in ("strong", "b"):
+                        if n.tag in ("strong", "b") or "," in t and len(items) > 1 and t == ", ".join(items):
                             break
                 add(n.text, "\n".join(value)[:2000].lstrip(": \n"))
             for n in self.nodes():  # <div>SKU <span>1234</span></div>
@@ -719,7 +723,8 @@ class Page(metaclass=Frozen):
                     continue
                 found = money(own) or (money(whole) if not any(money(c.text) for c in n.children if isinstance(c, Node)) else [])
                 if found:
-                    seen.add(id(n))
+                    if not money(own):  # read from the whole element: its parts say nothing more
+                        seen.add(id(n))
                     where.append(n)
                     up = [n, *[a for a in n.ancestors][:3]]
                     struck = any(a.tag in ("del", "s", "strike") or OLD_PRICE.search(re.sub(r"[_-]|(?<=[a-z])(?=[A-Z])", " ", f"{a.get('class') or ''} {a.get('data-price-type') or ''}")) or "line-through" in (a.get("style") or "") for a in up[:3]) or any(a.tag in ("del", "s", "strike") for a in [*n.ancestors][:6]) or bool(OLD_LABEL.match(_label_before(n)))
@@ -787,12 +792,16 @@ class Page(metaclass=Frozen):
             if now is None and self.data:
                 now, before, currency = _json_prices(self.data, [x[0] for x in shown], self.cents)
             if now is None and live:
-                now, currency = live[0][0], live[0][1] if live[0][1] != "USD" else None
+                now, currency = live[0][0], live[0][1] if live[0][1] not in ("USD", "SEK") else None
             if now is not None and not before:
                 before = next((x[0] for x in shown if x[2] and x[0] > now and x[0] < now * 20), None)
             told = self.meta("product:price:currency") or self.meta("og:price:currency") or self.meta("priceCurrency")
             if not currency:  # "$" is the dollar of whoever the shop is
                 currency = next((x[1] for x in shown), None)
+                if currency == "SEK" and not re.search(r"\bSEK\b", self.dom.text):  # "kr" is the krone of four countries
+                    lang = (self.dom.one("html").get("lang") or "").lower()[:2] if self.dom.one("html") else ""
+                    site = (urlsplit(self.url).hostname or "").rsplit(".", 1)[-1]
+                    currency = told or next((c for c in ("NOK", "DKK", "ISK") if re.search(rf"\b{c}\b", self.dom.text)), None) or KRONER.get(site) or KRONER.get(lang) or currency
                 if currency == "USD" or not currency:
                     said = self.dom.text if currency else ""
                     currency = told or next((c for w, c in DOLLARS if re.search(w, said, re.I)), None) or next((c for t, c in DOLLAR_SITES if (urlsplit(self.url).hostname or "").endswith(t)), currency)
@@ -884,12 +893,22 @@ class Page(metaclass=Frozen):
             return None
         return re.sub(r"\s*[-–(,]\s*[^-–(,]*(?:" + SOLD_OUT.pattern + r").*$", "", text, flags=re.I).strip()
 
+    @staticmethod
+    def _one_choice(n):
+        """Whether what is sold out is one size or color among others that are not."""
+        row = next((a for a in [n, *n.ancestors][:4] if a.tag in ("tr", "li", "label", "button")), None)
+        others = [c for c in row.parent.children if isinstance(c, Node) and c.tag == row.tag and c is not row and not c.one("th")] if row is not None and row.parent else []
+        return bool(others) and any(not SOLD_OUT.search(c.text) for c in others) and len(row.text) < 80 and any(SIZE.fullmatch(x) for x in re.split(r"[\s(\[]+", row.text))
+
     @property
     def available(self):
         def make():
             said = []
             offers = self.schema.get("offers") if self.schema else None
-            for o in offers if isinstance(offers, list) else [offers]:
+            offers = [*offers] if isinstance(offers, list) else [offers]
+            for v in self.schema.get("hasVariant") or [] if self.schema else []:
+                offers += (v["offers"] if isinstance(v["offers"], list) else [v["offers"]]) if isinstance(v, dict) and v.get("offers") else []
+            for o in offers:
                 if isinstance(o, dict) and o.get("availability"):
                     said.append(flat(o["availability"]) in ("available", "pre-order", "BackOrder"))
             if said:
@@ -905,7 +924,7 @@ class Page(metaclass=Frozen):
             options = {id(x) for n in self.nodes("option") for x in [n]}
             for n in self.nodes():
                 own = " ".join(c for c in n.children if isinstance(c, str))
-                if id(n) not in options and len(own) < 60 and SOLD_OUT.search(own):
+                if id(n) not in options and len(own) < 60 and SOLD_OUT.search(own) and not self._one_choice(n):
                     return False
             return True
         return self._once("available", make)
@@ -994,6 +1013,7 @@ def _label_before(node):
     return text if len(text) < 40 and not re.search(r":\s*\S", text) else ""
 
 
+KRONER = {"no": "NOK", "nb": "NOK", "nn": "NOK", "dk": "DKK", "da": "DKK", "is": "ISK"}
 DOLLARS = ((r"australian dollar|\bAUD\b", "AUD"), (r"canadian dollar|\bCAD\b", "CAD"), (r"new zealand dollar|\bNZD\b", "NZD"), (r"singapore dollar|\bSGD\b", "SGD"), (r"hong kong dollar|\bHKD\b", "HKD"))
 DOLLAR_SITES = ((".au", "AUD"), (".ca", "CAD"), (".nz", "NZD"), (".sg", "SGD"), (".hk", "HKD"), (".mx", "MXN"))
 ZERO_DECIMAL = {"JPY", "KRW", "CLP", "VND", "ISK", "IDR", "COP", "HUF", "PYG"}

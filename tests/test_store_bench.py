@@ -1,6 +1,7 @@
 """The scraper benchmark measures what it says: a right parser scores 1.0 on every store, and mistakes cost points."""
 from __future__ import annotations
 
+import json
 import html
 import os
 import re
@@ -73,7 +74,8 @@ def test_a_right_parser_scores_full_marks(name: str, plugin: Path, tmp_path: Pat
         draft.write_text(reference(store), encoding="utf-8")
         waive = [] if store.columns or any(p["fibres"] for p in store.truth) else ["--allow-missing", "composition"]
         scout("test", store.url, *waive)
-        scout("save", store.url)
+        asked = json.loads((tmp_path / "scout-data/tests" / f"{store.host}.json").read_text(encoding="utf-8"))["witnesses"]
+        scout("save", store.url, *(["--seen", json.dumps([w["record"] for w in asked])] if asked else []))
     scout("crawl", store.url)
     server.shutdown()
     items = bench.crawled(tmp_path)

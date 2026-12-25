@@ -24,7 +24,7 @@ scout.py draft URL --fields title,company,location      any other site: the colu
 
 It says so if the site is already solved: then go to step 3. Another list on the same site gets a solution of its own if the saved parser doesn't read it. Otherwise it finds the records (sitemap, lists, tables, the site's own JSON, or the page after its JavaScript), writes a parser in `scout-data/parsers/`, tests it on 20 records and prints a sample.
 
-- `PASSED`: compare the sample with one real page. `look RECORD_URL` prints what it holds in a few lines. Can each value be right? Lining is not the main fabric, and "from 9 €/month" is not a price.
+- `PASSED`: it ends with the text of two pages, without what the parser read there. Read them as a person would and write down each value: `save` compares yours with the parser's. Don't look the parser's up first: a parser can read every page wrong the same way, and this is the only check that sees it. Lining is not the main fabric, and "from 9 €/month" is not a price.
 - `FIX` or `CHECK` lines: correct the parser, then `test URL`. Most fixes are one line; see [references/parsers.md](references/parsers.md). `look URL WORD...` says where on the page a text is, and `look URL --html CSS` prints matching elements. `Not read` is text the parser did not use: is a field in it?
 - A field the site really does not publish: `--allow-missing FIELD`. The test refuses that when pages seem to have it. Look at the page it names; only if the test is wrong, add `--sure "why"`.
 - An address that answers 404 may have a typo: find the likely one, tell the user, and go on.
@@ -33,7 +33,7 @@ Show the user a short table of the sample, the total, and any content signals or
 
 ## 2. Save
 
-Once the user agrees: `save URL --notes "..."`. The notes say what you had to find out: where the records are, where an unusual field comes from, what to watch for. A sentence or three.
+Once the user agrees: `save URL --notes "..." --seen '[{...}, {...}]'`, with your reading of the two pages (or a file that holds it). If a value differs, look at the page: correct the parser when it is wrong, or your reading when you are. Never change yours only to get past it. The notes say what you had to find out: where the records are, where an unusual field comes from, what to watch for. A sentence or three.
 
 ## 3. Crawl
 
@@ -44,7 +44,7 @@ Once the user agrees: `save URL --notes "..."`. The notes say what you had to fi
 
 Tell the user how many records were read, failed, or are gone, and where the file is.
 
-`scout.py test URL && scout.py save URL --notes "..." && scout.py crawl URL` works as one command when the user has already approved.
+`scout.py save URL --notes "..." --seen '...' && scout.py crawl URL` works as one command when the user has already approved.
 
 ## Later
 

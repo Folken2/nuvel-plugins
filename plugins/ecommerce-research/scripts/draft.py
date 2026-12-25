@@ -107,6 +107,11 @@ def best_links(fetch, groups, fields, limit=5):
                 marks.append(mark)
             except HttpError:
                 marks.append(0)
+            except Blocked as e:  # robots.txt closes this one link: leave it, the rest of the site is open
+                if "robots.txt disallows" not in str(e):
+                    raise
+        if not marks:
+            continue
         mark = sum(marks) / len(marks)
         if not fields and len(same_price) > 1 and len(set(same_price)) == 1 and same_price[0][0] is not None:
             mark *= .4  # "Shipping 25.00" on every page of the site
@@ -339,7 +344,7 @@ def one_step_away(fetch, page, url, best, names):
     everywhere = [urljoin(url, n.get("href")).split("#")[0] for n in page.dom.select("a[href]")]
     own = [u for u in dict.fromkeys(everywhere) if urlsplit(u).netloc == urlsplit(url).netloc and (best[0] < .5 or u not in best[2]) and u != url]
     own.sort(key=lambda u: (urlsplit(url).path.strip("/") != "" and not u.startswith(url.rstrip("/") + "/"), not re.search(r"shop|collection|categor|catalog|product|tienda|boutique|jobs|list", u, re.I)))
-    good, queue, tried = [], own[:8], set()
+    good, queue, tried, others = [], own[:8], set(), []
     while queue and len(tried) < 12:
         u = queue.pop(0)
         tried.add(u)
@@ -349,6 +354,7 @@ def one_step_away(fetch, page, url, best, names):
             if isinstance(e, Blocked) and "robots.txt" not in str(e):
                 raise
             continue
+        others += [(u, rx) for rx, _ in patterns(inner)]
         if best[0] < .5:
             best = max(best, best_links(fetch, patterns(inner), names, 3), key=lambda b: b[0])
         if best[1] and sum(bool(re.fullmatch(best[1], path_of(x))) for x in inner) >= 3 and u not in good:
@@ -356,6 +362,16 @@ def one_step_away(fetch, page, url, best, names):
             deeper = [x for x in dict.fromkeys(inner) if x.startswith(u.rstrip("/") + "/") and x not in own and not re.fullmatch(best[1], path_of(x))]
             own += deeper  # /computers lists a few, /computers/laptops all of them
             queue += deeper[:3]
+    if best[1] and best[1].count("/") > 1:  # /pillows/a, /blankets/b: each list has records under its own name
+        mine = best[1].split("/")
+        twins = [(u, rx.split("/")) for u, rx in others if rx != best[1] and rx.count("/") == best[1].count("/") and path_of(u).strip("/") == "/".join(rx.split("/")[1:]).split("/[^")[0].strip("/")]
+        spots = {i for u, rx in twins for i, (x, y) in enumerate(zip(rx, mine)) if x != y and "[" not in x + y}
+        twins = [(u, rx) for u, rx in twins if len(spots) == 1 and all(x == y or i in spots for i, (x, y) in enumerate(zip(rx, mine)))]
+        if len(spots) == 1 and twins:
+            i = spots.pop()
+            mine[i] = "(?:" + "|".join(dict.fromkeys([mine[i], *(rx[i] for _, rx in twins)])) + ")"
+            best = (best[0], "/".join(mine), best[2], best[3])
+            good += [u for u, _ in twins if u not in good]
     if best[1] and names:  # a record links to a few others: that does not make it a list
         good, own = ([u for u in x if not re.fullmatch(best[1], path_of(u))] for x in (good, own))
     shape = next((g for g in patterns(own) if len(set(g[1]) & set(good)) >= 2), None)
@@ -447,7 +463,9 @@ def draft(fetch, robots, url, fields, data=None, rendered=False):
                         read = Page("", u, scope=group(rows[-1])) if rows else None
                         full = not names or read and sum(read.find(f)[0] not in (None, "") for f in names[1:]) >= .5 * here[0] * len(names[1:])
                         more += [u] if full and len(rows) >= max(3, len(page.dom.select(here[1]["ROWS"])) / 3) else []
-                    except HttpError:
+                    except (HttpError, Blocked) as e:
+                        if isinstance(e, Blocked) and "robots.txt disallows" not in str(e):
+                            raise
                         continue
                 settings["LISTS"] = [path_of(u) for u in more + (inner[4:60] if len(more) == 4 else [])]
         elif best[0] >= (.2 if fields else .4) or fields and best[0] and len(best[2]) >= 5:

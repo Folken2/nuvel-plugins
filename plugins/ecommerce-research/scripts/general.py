@@ -49,7 +49,7 @@ def next_page(page, seen, records=None):
                 return fresh(v)
     weaker = None
     for n in page.dom.select("a[href]"):
-        if n.get("href").startswith(("#", "javascript")) or len(n.text) > 30 or not fresh(n.get("href")) or records and re.fullmatch(records, path_of(fresh(n.get("href")))):
+        if n.get("href").startswith(("#", "javascript")) or len(n.text) > 30 or not fresh(n.get("href")) or records and re.fullmatch(records, path_of(fresh(n.get("href")))) and not LIST_PAGE.search(urlsplit(fresh(n.get("href"))).path):
             continue
         alt = " ".join(i.get("alt") or i.get("title") or "" for i in n.select("img")) if not n.text else ""
         name = f"{alt} {n.get('class') or ''} {n.parent.get('class') or '' if n.parent else ''} {n.get('aria-label') or ''} {n.get('title') or ''}"
@@ -82,19 +82,19 @@ def next_page(page, seen, records=None):
 
 def _numbered(page, here, fresh, records):
     """The next page whatever its link is called: this address with a number added or raised, linked from below the list."""
-    links = page.nodes("a[href]")
+    links = [n for n in page.dom.select("a[href]") if not any(a.tag in ("header", "footer") for a in n.ancestors)]
     last = max((i for i, n in enumerate(links) if records and re.fullmatch(records, path_of(urljoin(page.url, n.get("href"))))), default=len(links) - 9)
     now, found = re.split(r"(\d+)", here), []
     for n in links[max(0, last + 1):]:
         u = path_of(urljoin(page.url, n.get("href")))
-        if not fresh(u) or len(n.text.split()) > 6 or records and re.fullmatch(records, u):
+        if not fresh(u) or len(n.text.split()) > 6 or records and re.fullmatch(records, u) and not LIST_PAGE.search(u):
             continue
-        added = re.fullmatch(re.escape(here.rstrip("/")) + r"(?:/?[?&]([\w\[\]]+)=|/([^\W\d]+)[/_-])(\d{1,5})/?", u) or re.fullmatch(re.escape(here.rstrip("/")) + r"/()()(\d{1,3})[/_-]?[^\W\d]+/?", u)
+        added = re.fullmatch(re.escape(here.rstrip("/")) + r"(?:/?[?&]([\w\[\]]+)=|/([^\W\d]+)[/_-])(\d{1,5})/?", u) or re.fullmatch(re.escape(here.rstrip("/")) + r"/()()(\d{1,3})[/_-]?[^\W\d]+/?", u) or re.fullmatch(re.escape(here.rstrip("/")) + r"/()()(2)/?", u)
         then = re.split(r"(\d+)", u)
         moved = [i for i in range(len(now)) if now[i] != then[i]] if len(now) == len(then) else []
         if added and int(added.group(3)) and not NOT_PAGES.fullmatch(added.group(1) or added.group(2) or ""):
             found.append((int(added.group(3)), u))
-        elif len(moved) == 1 and moved[0] % 2 and int(then[moved[0]]) > int(now[moved[0]]) and not NOT_PAGES.search((re.findall(r"[^\W\d]+", now[moved[0] - 1]) or [""])[-1]):
+        elif len(moved) == 1 and moved[0] % 2 and int(then[moved[0]]) > int(now[moved[0]]) and not NOT_PAGES.fullmatch((re.findall(r"[^\W\d]+", now[moved[0] - 1]) or [""])[-1]):
             found.append((int(then[moved[0]]), u))
     return fresh(min(found)[1]) if found else None
 
@@ -138,7 +138,7 @@ class PageParser(metaclass=Frozen):
         if self.SITEMAPS and urlsplit(url).path.count("/") < 2 and not urlsplit(url).query:
             return self._from_sitemaps(url)
         out, seen, lists, read_pages, self.used = {}, set(), set(), 0, {}
-        self.offered, self.unopened = set(), []
+        self.offered, self.unopened, self.read_lists = set(), [], []
         for start in [url, *(urljoin(url, x) for x in self.LISTS)]:
             while start and start not in seen:
                 seen.add(start)
@@ -147,6 +147,7 @@ class PageParser(metaclass=Frozen):
                 text, final = self.fetch.render(start) if self.RENDER else self.fetch.resolve(start)
                 seen.add(final)
                 page = Page(text, final)
+                self.read_lists.append(start)
                 self.offered.update(u for u in page_links(page) if re.search(r"\d", path_of(u)) and not re.fullmatch(self.LINKS or "", path_of(u)))
                 found = self._rows(page) if self.ROWS or self.TABLE or self.ITEMS else [{"url": u} for u in self.record_links(page)]
                 if self.ROWS or self.TABLE or self.ITEMS:

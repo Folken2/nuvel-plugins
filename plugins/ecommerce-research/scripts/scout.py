@@ -418,7 +418,13 @@ def discover(parser, url):
         found.setdefault(x["url"], x)
     if not found:
         raise ScoutError(f"No records found from {url}")
-    return list(found.values())
+    robots = getattr(parser.fetch, "robots", None)
+    closed = [u for u, x in found.items() if robots and x.get("record") is None and not robots.allowed(u)]
+    if len(closed) == len(found):
+        raise Blocked(f"robots.txt disallows the records, such as {closed[0]}")
+    if closed:
+        print(f"Left out: {len(closed)} records that robots.txt closes, such as {closed[0]}. Tell the user.")
+    return [x for u, x in found.items() if u not in closed]
 
 
 def columns_of(parser):
@@ -534,6 +540,19 @@ def linked_elsewhere(parser, items, sample, texts):
     return [u for u, n in seen.most_common() if n <= max(2, pages / 3)]  # a link on most pages is a menu
 
 
+def stated(page, rows=None):
+    """[(number, line)] of what a list page says about how much it holds, outside its records and their names."""
+    from pages import group, money
+    skip = " ".join(n.text for n in page.dom.select(f"a, h2, h3, h4, {rows}" if rows and "," not in rows else "a, h2, h3, h4")) + " ".join(group(n).text for n in (page.dom.select(rows) if rows else []))
+    out = []
+    for l in page.lines:
+        m = re.search(r"(?<![\d.,])(\d{1,3}(?:[.,]\d{3})+|\d{2,6})\s+[^\W\d]{3,}", l)
+        m = max(re.finditer(r"(?<![\d.,])\d{1,6}(?![\d.,]*\d)", l), key=lambda x: int(x.group()), default=None) if m and re.search(r"\d\D{1,8}\d", l) and not re.search(r"\d[.,]\d{3}", l) else m
+        if m and len(l) < 60 and l not in skip and not money(l) and not re.search(r"[%()]|\d:\d|\d{4}-\d\d", l):
+            out.append((int(re.sub(r"\D", "", m.group())), l))
+    return out[:6]
+
+
 def run_test(f, a, workdir, total=None):
     from pages import MATERIALS, Page, group, key, names_for
     cls, sha, path = load_parser(f.key, workdir)
@@ -604,10 +623,12 @@ def run_test(f, a, workdir, total=None):
         if len(told) >= 2 and len(told) > .05 * len(items):
             failures.append(f"the sampled records link to {len(told)} records that the lists did not give, such as {told[0]}. Some lists or their next pages were not read: find them (`look {a.url} --html a`) and put them in LISTS. "
                             "Only if the user asked for one part of the site: `--sure \"other parts of the site\"`")
-    if not total and not partial and a.url in f.pages:
-        counts = [(int(re.sub(r"\D", "", m.group(1))), l) for l in Page(f.pages[a.url], a.url).lines[:40] for m in [re.fullmatch(r"\D{0,25}?(\d{1,3}(?:[.,]\d{3})+|\d{1,6})\s+[^\d%€$£]{3,45}", l)] if m]
+    if not total and not partial:
+        counts = [(n, l) for u in getattr(parser, "read_lists", [a.url])[:40] if u in f.pages for n, l in stated(Page(f.pages[u], u), getattr(parser, "ROWS", None))] if not getattr(parser, "TABLE", None) else []
         if not any(abs(n - len(items)) <= .02 * n for n, _ in counts):
-            notes += [f"CHECK: the list page says {l!r}, and {len(items)} were found. Are some missing?" for n, l in counts if len(items) * 1.1 < n and not 1900 <= n <= 2100][:1]
+            more = [l for n, l in counts if len(items) * 1.1 < n <= 20 * len(items) and not 1900 <= n <= 2100][:1]
+            if more and not sure:
+                failures.append(f"a list page says {more[0]!r}, and {len(items)} records were found. Find the other lists or the second page (`look {a.url} --html a`) and put them in LISTS. If it counts something else: `--sure \"what it counts\"`")
     if not columns:
         double = [(p["url"], t) for p in products if not p.get("price_original") and f.pages.get(p["url"], "").lstrip()[:1] == "<" for t in [Page(f.pages[p["url"]], p["url"]).second_price] if t]
         if double:
@@ -644,13 +665,16 @@ def run_test(f, a, workdir, total=None):
         elif absent:
             waived = sorted({*waived, *absent})
     ok = not failures and len(errors) <= 1
+    import witness
+    witnesses = witness.choose(products, f.pages, parser, items, columns) if ok and not getattr(a, "known", False) else []
+    held = {w["url"] for w in witnesses}
     if ok:
         with open_db(workdir) as db:
             db.execute("INSERT OR REPLACE INTO test_pass VALUES(?,?,?)", (a.url, sha, now()))
     kept = workdir / "tests"
     kept.mkdir(parents=True, exist_ok=True)
     (kept / f"{f.key}.json").write_text(json.dumps({"url": a.url, "sha": sha, "passed": ok, "discovered": len(items), "waived": waived, "sure": sure, "columns": columns,
-                                                    "products": products, "banners": banners}, ensure_ascii=False, indent=1), encoding="utf-8")
+                                                    "products": products, "banners": banners, "witnesses": witnesses}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{'PASSED' if ok else 'NOT PASSED'}: {len(items)}{f' records in the first {LISTS_TO_TEST} list pages; the crawl reads the rest' if partial else ' records found'}, {len(products)} of {len(sample)} sampled ones read. Parser: {path}")
     if total and partial:
         print(f"The site says {total} records.")
@@ -685,14 +709,17 @@ def run_test(f, a, workdir, total=None):
         print("Blank on some, fine if the page has none: " + ", ".join(f"{k} on {u}" for k, u in blank.items()))
     shown = list(columns) if columns else ["title", "category", "price", "price_original", "currency", "available", "colors", "sizes", "style_ref", "composition", "image"]
     print("Sample, to compare with the pages:")
-    odd = [p for p in products if not columns and p["price_original"]][:1]
-    for p in list({id(p): p for p in [*odd, *spread(products, 4)]}.values()):
+    free = [p for p in products if p["url"] not in held] or products[:0 if held else None]
+    odd = [p for p in free if not columns and p["price_original"]][:1]
+    for p in list({id(p): p for p in [*odd, *(spread(free, 3 if held else 4) if free else [])]}.values()):
         print(f"- {p['url']}\n  " + " | ".join(f"{k}: {brief(p.get(k), 90)}" for k in shown))
     if not columns:
         print(f"On sale: {sum(1 for p in products if p['price_original'])} of {len(products)}. Banners: {len(banners)}. All sampled records: {kept / (f.key + '.json')}")
     if len(items) > 60:
         left = sum(1 for x in items if x.get("record") is None) * (max(1, (total or 0) / len(items)) if partial else 1)
         print(f"A full crawl takes about {max(1, round(left * (f._delay + .4) / 60))} min.")
+    if witnesses:
+        witness.ask(witnesses, columns)
     return 0 if ok else 1
 
 
@@ -753,10 +780,11 @@ def cmd_repair(a, workdir):
     if a.url not in checks["start_urls"]:
         raise ScoutError(f"Saved for {', '.join(checks['start_urls'])}, not for this address.")
     a.fields, a.data, a.again, a.sure, a.allow_missing = ",".join(checks.get("columns") or []), None, True, checks.get("sure"), checks.get("waived", [])
+    a.known = True  # its known records judge the new parser
     if cmd_draft(a, workdir):
         print(f"The new parser is not right yet. Correct {draft_path(folder.name, workdir)}, then `test` and `save`. The one that broke is {folder / 'parser.py'}.")
         return 1
-    a.accept_changes, a.notes = False, "The site was redesigned; the parser was written again and passed every known record."
+    a.accept_changes, a.seen, a.notes = False, None, "The site was redesigned; the parser was written again and passed every known record."
     code = cmd_save(a, workdir)
     print("Repaired. Run `crawl` now." if code == 0 else f"The new parser reads some known records differently. Compare with {folder / 'parser.py'}, correct {draft_path(folder.name, workdir)}, then `test` and `save`.")
     return code
@@ -835,11 +863,12 @@ CORRECTABLE = ("title", "category", "style_ref", "colors", "composition", "origi
 MOVES = re.compile(r"price|cost|stock|status|availab|rating|score|review|count|views|updated|rank|position|salary", re.I)  # columns that change by themselves
 
 
-def run_checks(f, parser, checks, start_urls, workdir):
-    """Returns (problems, notes, {start_url: product urls}). Raises when the site refuses or is down: not the parser's fault."""
+def run_checks(f, parser, checks, start_urls, workdir, strict=False):
+    """`strict` is for a parser about to replace another: there the pages are the same, so readings should be too.
+    Returns (problems, notes, {start_url: product urls}). Raises when the site refuses or is down: not the parser's fault."""
     problems, notes, found = [], [], {}
     columns = columns_of(parser)
-    stable = tuple(c for c in columns if not MOVES.search(c)) or STABLE
+    stable = tuple(c for c in columns if not MOVES.search(c)) or STABLE + (("sizes",) if strict else ())
     filled = tuple(columns) or FILLED
 
     def attempt(work):
@@ -893,7 +922,7 @@ def run_checks(f, parser, checks, start_urls, workdir):
     if len(errors) > .2 * alive:
         problems.append(f"{len(errors)} of {alive} known records cannot be read, such as {errors[0]}")
     problems += [f"{k} is empty on {n} of {alive} known records" for k, n in lost.items() if n > .2 * alive]
-    problems += [f"{k} reads differently on {n} of {alive} known records" for k, n in changed.items() if n > .5 * alive]
+    problems += [f"{k} reads differently on {n} of {alive} known records" for k, n in changed.items() if n > (.2 if strict and k != "sizes" else .5) * alive]
     if ratios and not .25 < statistics.median(ratios) < 4:
         problems.append(f"Prices are {statistics.median(ratios):.2g} times what they were")
     for c in checks.get("corrections", []):
@@ -963,11 +992,22 @@ def cmd_save(a, workdir):
     tested = json.loads(kept.read_text(encoding="utf-8")) if kept.exists() else {}
     if tested.get("sha") != sha or tested.get("url") != a.url or not tested.get("passed"):
         raise ScoutError("This parser has not passed `test` for this address. Run test first.")
+    if tested.get("witnesses") and not getattr(a, "known", False):
+        import witness
+        if not a.seen:
+            raise ScoutError("Not saved: pass --seen with your own reading of the records the test showed at its end.")
+        apart = witness.differences(tested["witnesses"], witness.told(a.seen))
+        if apart:
+            print("Not saved. Your reading and the parser's differ:")
+            for x in apart:
+                print(f"- {x}")
+            print("Look at the page (`look RECORD_URL WORD`). If the parser is wrong, correct it, `test`, and check the other records for the same mistake; if you were, save again with the right value.")
+            return 1
     old_dir = site_dir(key, workdir)
     old = read_checks(old_dir)
     if old and not a.accept_changes:
         f = Fetcher(a.url, key=a.key)
-        problems, _, _ = run_checks(f, make(f), old, list(old["start_urls"]), workdir)
+        problems, _, _ = run_checks(f, make(f), old, list(old["start_urls"]), workdir, strict=True)
         if problems:
             print(json.dumps({"saved": False, "problems": problems}, indent=2, ensure_ascii=False))
             return 1
@@ -988,7 +1028,7 @@ def cmd_save(a, workdir):
         shutil.copy(current, folder / "parser.previous.py")
     current.write_bytes(source)
     filled = tuple(tested["columns"]) or FILLED
-    baseline = {p["url"]: {k: p[k] for k in filled if p.get(k)} for p in tested["products"][::max(1, len(tested["products"]) // 10)][:10]}
+    baseline = {p["url"]: {k: p[k] for k in (*filled, *(() if tested["columns"] else ("sizes",))) if p.get(k)} for p in tested["products"][::max(1, len(tested["products"]) // 10)][:10]}
     write_checks(folder, {"start_urls": {**old.get("start_urls", {}), a.url: tested["discovered"]}, "waived": tested["waived"], **({"sure": tested["sure"]} if tested.get("sure") else {}),
                           "columns": list(tested["columns"]), "products": baseline, "corrections": old.get("corrections", []),
                           "history": old.get("history", []) + [{"at": now(), "what": "saved again" if old else "saved"}]})
@@ -1247,6 +1287,7 @@ def main(argv=None):
         elif name == "save":
             s.add_argument("--allow-missing", nargs="*", help=argparse.SUPPRESS)  # kept from the test already
             s.add_argument("--notes", help="what is particular to this site, in your own words")
+            s.add_argument("--seen", metavar="JSON", help="your own reading of the records the test showed: a JSON list, or a file with one")
             s.add_argument("--accept-changes", action="store_true", help="replace the known records; only after the user agrees")
         elif name == "correct":
             s.add_argument("--field", required=True)

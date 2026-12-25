@@ -85,6 +85,10 @@ class StoreCase(unittest.TestCase):
         self.server.shutdown(); self.server.server_close(); self.tmp.cleanup()
 
     def run_cli(self, *args):
+        kept = max((self.dir / "tests").glob("*.json"), key=lambda f: f.stat().st_mtime, default=None)
+        asked = json.loads(kept.read_text(encoding="utf-8"))["witnesses"] if kept and args[0] == "save" else []
+        if asked:
+            args = (*args, "--seen", json.dumps([w["record"] for w in asked]))
         buf = io.StringIO()
         err, sys.stderr = sys.stderr, io.StringIO()
         try:
