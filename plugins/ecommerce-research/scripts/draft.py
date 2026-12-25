@@ -301,7 +301,9 @@ def naming(fetch, urls, fields):
     for u in dict.fromkeys([urls[0], urls[len(urls) // 2], urls[-1]]):
         try:
             pages.append(Page(fetch.get(u), u))
-        except HttpError:
+        except (HttpError, Blocked) as e:
+            if isinstance(e, Blocked) and "robots.txt disallows" not in str(e):
+                raise
             continue
     titles = [p.title or "" for p in pages]
     tails = {m.group(1) if m else None for m in (re.search(r"\s[|–—-]\s([^|–—]+)$", t) for t in titles)}

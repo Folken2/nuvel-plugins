@@ -351,6 +351,8 @@ def test_a_count_on_the_list_is_compared_in_any_language(site: Site, tmp_path: P
 @pytest.mark.parametrize("here, link, url", [
     ("/toote", '<a href="/toote?algus=12">Rohkem</a>', "/toote?algus=12"),
     ("/toote/2-leht", '<a href="/toote/3-leht">Edasi</a>', "/toote/3-leht"),
+    ("/toote", '<a href="/toote?enne=x-9">Vanemad</a>', "/toote?enne=x-9"),
+    ("/toote", '<a href="/toote/2">Veel</a>', "/toote/2"),
     ("/toote?cat=2", '<a href="/toote?cat=3">Kingad</a>', None),
 ])
 def test_the_next_page_is_known_by_its_address(here: str, link: str, url: str | None) -> None:
@@ -418,3 +420,9 @@ def test_a_list_under_a_label_is_several_values() -> None:
 def test_kr_is_the_krone_of_the_page(lang: str, said: str, currency: str) -> None:
     p = Page(f'<html lang="{lang}"><body><main><h1>Genser</h1><p class=price>kr 499</p></main><footer>{said}</footer></body></html>', "http://a.example/vare/genser")
     assert p.prices() == (499, None, currency)
+
+
+def test_the_logo_as_main_heading_does_not_bring_in_other_prices() -> None:
+    p = Page("<html><head><title>Nuri - Shop</title></head><body><div><h1><a href=/>Shop</a></h1></div><div><h2>Nuri</h2><b class=price>€77.00</b></div>"
+             "<div><h3>Boshqalar</h3><ul><li><a href=/p/b>Daon</a><s>€120.00</s> €90.00</li></ul></div></body></html>", "http://a.example/p/nuri")
+    assert p.prices() == (77, None, "EUR")

@@ -84,7 +84,7 @@ def _numbered(page, here, fresh, records):
     """The next page whatever its link is called: this address with a number added or raised, linked from below the list."""
     links = [n for n in page.dom.select("a[href]") if not any(a.tag in ("header", "footer") for a in n.ancestors)]
     last = max((i for i, n in enumerate(links) if records and re.fullmatch(records, path_of(urljoin(page.url, n.get("href"))))), default=len(links) - 9)
-    now, found = re.split(r"(\d+)", here), []
+    now, found, onward = re.split(r"(\d+)", here), [], {}
     for n in links[max(0, last + 1):]:
         u = path_of(urljoin(page.url, n.get("href")))
         if not fresh(u) or len(n.text.split()) > 6 or records and re.fullmatch(records, u) and not LIST_PAGE.search(u):
@@ -96,6 +96,10 @@ def _numbered(page, here, fresh, records):
             found.append((int(added.group(3)), u))
         elif len(moved) == 1 and moved[0] % 2 and int(then[moved[0]]) > int(now[moved[0]]) and not NOT_PAGES.fullmatch((re.findall(r"[^\W\d]+", now[moved[0] - 1]) or [""])[-1]):
             found.append((int(then[moved[0]]), u))
+        elif u.count("=") == 1 and u.split("?")[0] == here.split("?")[0] and not NOT_PAGES.fullmatch(u.split("?")[1].split("=")[0]):
+            onward[u] = n  # ?before=last-one-shown
+    if not found and len(onward) == 1 and records:
+        return fresh(next(iter(onward)))
     return fresh(min(found)[1]) if found else None
 
 

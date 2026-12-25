@@ -506,7 +506,8 @@ def build(split: str | None = None) -> list[Store]:
         import opened_2
         import opened_3
         import opened_4
-        builders += [*BUILDERS, *opened_1.BUILDERS, *opened_2.BUILDERS, *opened_3.BUILDERS, *opened_4.BUILDERS]
+        import opened_5
+        builders += [*BUILDERS, *opened_1.BUILDERS, *opened_2.BUILDERS, *opened_3.BUILDERS, *opened_4.BUILDERS, *opened_5.BUILDERS]
     if split != "dev":
         import holdout  # its sites use the helpers above
         builders += holdout.BUILDERS

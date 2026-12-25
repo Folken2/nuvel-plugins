@@ -1,7 +1,5 @@
-"""A held-out set of ten made-up sites, written without looking at the scraper.
-
-Same format as `stores.py`. Nothing here is a real business. Once the results on
-these have been used for tuning, they stop being a holdout: move them and write new ones.
+"""Made-up websites written by someone who had not seen the scraper: blind set 5, opened on 2026-12-25 and used for
+tuning since. Same format as `stores.py`.
 """
 
 from __future__ import annotations
@@ -90,7 +88,7 @@ def fjordmaske() -> Store:
     put("/", "Fjordmaske", '<main class="p-12"><h1>Varmt, uansett vær</h1><p>Nye gensere i butikken nå.</p><a href="/alle-varer">Se alle varer</a></main>')
     put("/om-oss", "Om oss", '<main class="p-12"><h1>Om oss</h1><p>Et lite strikkeri siden 1987.</p></main>')
     put("/frakt", "Frakt og retur", '<main class="p-12"><h1>Frakt og retur</h1><p>Frakt kr 79,–.</p></main>')
-    return Store("fjordmaske", host, "/alle-varer", "holdout", items, pages, robots="User-agent: *\nDisallow: /handlekurv\n")
+    return Store("fjordmaske", host, "/alle-varer", "dev", items, pages, robots="User-agent: *\nDisallow: /handlekurv\n")
 
 
 def haneulgage() -> Store:
@@ -134,7 +132,7 @@ def haneulgage() -> Store:
     pages["/shop/list"] = pages["/shop/list?page=1"]
     pages["/"] = frame("ko", "하늘가게", top, "<div class='main'><p>겨울 신상 입고</p><a href='/shop/list'>전체상품 보기</a></div>", bottom)
     pages["/board/notice"] = frame("ko", "공지사항", top, "<h2>공지사항</h2><p>설 연휴 배송 안내</p>", bottom)
-    return Store("haneulgage", host, "/shop/list", "holdout", items, pages, robots="User-agent: *\nDisallow: /member/\nDisallow: /order/\n")
+    return Store("haneulgage", host, "/shop/list", "dev", items, pages, robots="User-agent: *\nDisallow: /member/\nDisallow: /order/\n")
 
 
 def veldvlei() -> Store:
@@ -171,7 +169,7 @@ def veldvlei() -> Store:
     pages["/gear"] = pages["/gear?skip=0"]
     view("/", "Veldvlei Outfitters", '<main><h1>Out there, sorted</h1><a href="/gear">Shop all gear</a></main>', {"home": {"headline": "Out there, sorted"}})
     view("/stores", "Our stores", "<main><h1>Our stores</h1><p>Open Monday to Saturday, 9 to 5.</p></main>", {"stores": []})
-    return Store("veldvlei", host, "/gear", "holdout", items, pages, robots="User-agent: *\nDisallow: /basket\n")
+    return Store("veldvlei", host, "/gear", "dev", items, pages, robots="User-agent: *\nDisallow: /basket\n")
 
 
 def bettwerk() -> Store:
@@ -212,7 +210,7 @@ def bettwerk() -> Store:
             pages[f"/{path}/" if n == 1 else f"/{path}/seite-2/"] = frame("de-CH", category, top, f'<h1>{category}</h1><p>{len(some)} Artikel</p>{rows}<p class="blaettern">{other}</p>', bottom)
     pages["/"] = frame("de-CH", "Bettwerk Säntis", top, '<h1>Schlafen wie auf der Alp</h1><p>Bettwäsche und Decken aus Appenzell.</p><p><a href="/bettwaesche/">Zur Bettwäsche</a></p>', bottom)
     pages["/werkstatt/"] = frame("de-CH", "Werkstatt", top, "<h1>Werkstatt</h1><p>Besuch nach Vereinbarung.</p>", bottom)
-    return Store("bettwerk", host, "/", "holdout", items, pages, robots="User-agent: *\nDisallow: /kasse/\n")
+    return Store("bettwerk", host, "/", "dev", items, pages, robots="User-agent: *\nDisallow: /kasse/\n")
 
 
 def savipiha() -> Store:
@@ -241,7 +239,7 @@ def savipiha() -> Store:
     pages["/"] = frame("fi", "Savipiha", top, '<h1>Savipiha</h1><p>Pieni keramiikkapaja.</p><p><a href="/kauppa.html">Kauppaan</a></p>', bottom)
     pages["/kurssit.html"] = frame("fi", "Kurssit", top, "<h1>Kurssit</h1><p>Dreijauskurssi 95,00 €, seuraava keväällä.</p>", bottom)
     pages["/yhteys.html"] = frame("fi", "Yhteystiedot", top, "<h1>Yhteystiedot</h1><p>Avoinna ti-la.</p>", bottom)
-    return Store("savipiha", host, "/kauppa.html", "holdout", items, pages)
+    return Store("savipiha", host, "/kauppa.html", "dev", items, pages)
 
 
 # --- sites that sell nothing ----------------------------------------------
@@ -267,7 +265,7 @@ def airwaves() -> Store:
     pages["/stations"] = pages["/stations/1"]
     pages["/"] = frame("en-IE", "Airwaves Register", top, '<main id="content"><h1>Community radio, listed</h1><a href="/stations">See the stations</a></main>', bottom)
     pages["/apply"] = frame("en-IE", "Apply", top, '<main id="content"><h1>Apply for a licence</h1><p>Applications open in May.</p></main>', bottom)
-    return Store("airwaves", host, "/stations", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="radio station")
+    return Store("airwaves", host, "/stations", "dev", rows, pages, kind="records", columns=list(rows[0]), what="radio station")
 
 
 def cocotte() -> Store:
@@ -294,7 +292,7 @@ def cocotte() -> Store:
         pages["/recettes/" if n == 1 else f"/recettes/page/{n}/"] = frame("fr", "Toutes les recettes", top, f'<div class="archive"><h1>Toutes les recettes</h1>{posts}{after}</div>', bottom)
     pages["/"] = frame("fr", "La Cocotte de Lise", top, '<div class="hero"><p>Des plats simples, toute l’année.</p><a href="/recettes/">Toutes les recettes</a></div>', bottom)
     pages["/a-propos/"] = frame("fr", "À propos", top, "<h1>À propos</h1><p>Trois amis, une cocotte.</p>", bottom)
-    return Store("cocotte", host, "/recettes/", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="recipe")
+    return Store("cocotte", host, "/recettes/", "dev", rows, pages, kind="records", columns=list(rows[0]), what="recipe")
 
 
 def pecios() -> Store:
@@ -323,7 +321,7 @@ def pecios() -> Store:
     pages["/zonas"] = frame("es", "Zonas", top, "<h1>Elija una zona</h1><p>46 pecios inventariados</p>" + "".join(f'<p><a href="/zonas/{v}">{k}</a></p>' for k, v in zones.items()), bottom)
     pages["/"] = frame("es", "Pecios del Sur", top, '<h1>Pecios del Sur</h1><p><a href="/zonas">Entrar al inventario</a></p>', bottom)
     pages["/normas"] = frame("es", "Normas de buceo", top, "<h1>Normas de buceo</h1><p>No se retira nada del fondo.</p>", bottom)
-    return Store("pecios", host, "/zonas", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="shipwreck")
+    return Store("pecios", host, "/zonas", "dev", rows, pages, kind="records", columns=list(rows[0]), what="shipwreck")
 
 
 def recalls() -> Store:
@@ -349,7 +347,7 @@ def recalls() -> Store:
         pages["/notices" if n == 0 else f"/notices?before={rows[n * 10 - 1]['notice_number'].lower()}"] = frame("en-GB", "Latest notices", top, f'<div role="main"><h1>Latest notices</h1>{cards}<p>{after}</p></div>', bottom)
     pages["/"] = frame("en-GB", "Product Recall Notices", top, '<div role="main"><h1>Is your product safe?</h1><a href="/notices">Latest notices</a></div>', bottom)
     pages["/report-a-product"] = frame("en-GB", "Report a product", top, '<div role="main"><h1>Report a product</h1><p>Write to us with a photo.</p></div>', bottom)
-    return Store("recalls", host, "/notices", "holdout", rows, pages, kind="records", columns=list(rows[0]), what="recall notice")
+    return Store("recalls", host, "/notices", "dev", rows, pages, kind="records", columns=list(rows[0]), what="recall notice")
 
 
 # --- a store that was redesigned ------------------------------------------
@@ -380,7 +378,7 @@ def tidewick() -> Store:
     pages["/sitemap_index.xml"] = index([f"{base}/page-sitemap.xml", f"{base}/product-sitemap.xml"])
     pages["/page-sitemap.xml"] = sitemap([f"{base}/", f"{base}/journal/"])
     pages["/product-sitemap.xml"] = sitemap([f"{base}/product/{p['slug']}/" for p in items])
-    return Store("tidewick", host, "/", "holdout", items, pages, kind="repair", old_parser=WOO_PARSER, old_truth=old,
+    return Store("tidewick", host, "/", "dev", items, pages, kind="repair", old_parser=WOO_PARSER, old_truth=old,
                  robots=f"User-agent: *\nDisallow: /basket/\nSitemap: {base}/sitemap_index.xml\n",
                  correction={"slug": old[2]["slug"], "field": "composition", "value": old[2]["raw"], "why": "the cushion pad was read as the fabric"},
                  notes="Reads the product table; the cushion pad row is not the fabric.")

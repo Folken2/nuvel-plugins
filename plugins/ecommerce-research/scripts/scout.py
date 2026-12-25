@@ -410,7 +410,7 @@ def open_db(workdir):
     return db
 
 
-def discover(parser, url):
+def discover(parser, url, robots=None):
     """[{"url", and "record" when the list already had all of it, and "changed" when the site dates it}]"""
     found = {}
     for x in parser.discover(url):
@@ -418,7 +418,6 @@ def discover(parser, url):
         found.setdefault(x["url"], x)
     if not found:
         raise ScoutError(f"No records found from {url}")
-    robots = getattr(parser.fetch, "robots", None)
     closed = [u for u, x in found.items() if robots and x.get("record") is None and not robots.allowed(u)]
     if len(closed) == len(found):
         raise Blocked(f"robots.txt disallows the records, such as {closed[0]}")
@@ -548,7 +547,7 @@ def stated(page, rows=None):
     for l in page.lines:
         m = re.search(r"(?<![\d.,])(\d{1,3}(?:[.,]\d{3})+|\d{2,6})\s+[^\W\d]{3,}", l)
         m = max(re.finditer(r"(?<![\d.,])\d{1,6}(?![\d.,]*\d)", l), key=lambda x: int(x.group()), default=None) if m and re.search(r"\d\D{1,8}\d", l) and not re.search(r"\d[.,]\d{3}", l) else m
-        if m and len(l) < 60 and l not in skip and not money(l) and not re.search(r"[%()]|\d:\d|\d{4}-\d\d", l):
+        if m and len(l) < 60 and l not in skip and not money(l) and not re.search(r"[%()]|\b(?:19|20)\d\d\b|\d:\d|\d{4}-\d\d", l):
             out.append((int(re.sub(r"\D", "", m.group())), l))
     return out[:6]
 
@@ -560,7 +559,7 @@ def run_test(f, a, workdir, total=None):
     columns = columns_of(parser)
     if hasattr(parser, "peek"):
         parser.peek = LISTS_TO_TEST
-    items = discover(parser, a.url)
+    items = discover(parser, a.url, f.robots)
     partial = getattr(parser, "partial", False)
     sample = spread(items)
     products, errors = [], []
@@ -666,7 +665,9 @@ def run_test(f, a, workdir, total=None):
             waived = sorted({*waived, *absent})
     ok = not failures and len(errors) <= 1
     import witness
-    witnesses = witness.choose(products, f.pages, parser, items, columns) if ok and not getattr(a, "known", False) else []
+    last = workdir / "tests" / f"{f.key}.json"
+    asked = [w["url"] for w in json.loads(last.read_text(encoding="utf-8")).get("witnesses") or []] if last.exists() else []
+    witnesses = witness.choose(products, f.pages, parser, items, columns, asked) if ok and not getattr(a, "known", False) else []
     held = {w["url"] for w in witnesses}
     if ok:
         with open_db(workdir) as db:
@@ -884,7 +885,7 @@ def run_checks(f, parser, checks, start_urls, workdir, strict=False):
             return None, e
 
     for u in start_urls:
-        urls, err = attempt(lambda: discover(parser, u))
+        urls, err = attempt(lambda: discover(parser, u, f.robots))
         was = checks["start_urls"][u]
         if err:
             problems.append(f"Finding records from {u}: {err}")
@@ -1093,7 +1094,7 @@ def cmd_crawl(a, workdir):
         db.commit()
         print(f"Resuming run {run}", flush=True)
     else:
-        items, banners = listed or discover(parser, a.url), [] if columns_of(parser) else parser.banners(a.url)
+        items, banners = listed or discover(parser, a.url, f.robots), [] if columns_of(parser) else parser.banners(a.url)
         before = db.execute("SELECT id FROM run WHERE start_url=? AND parser_sha=? AND finished IS NOT NULL ORDER BY id DESC", (a.url, sha)).fetchone()
         same = {(u, c): d for u, c, d in db.execute("SELECT url,changed,data FROM item WHERE run_id=? AND status='ok' AND changed IS NOT NULL", before)} if before else {}
         with db:

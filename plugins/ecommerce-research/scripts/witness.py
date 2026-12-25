@@ -59,8 +59,8 @@ def _before(row, rows):
     return out
 
 
-def choose(products, pages, parser, items, columns):
-    """Two unlike records: one on sale and one sold out where there are such, else a full one and one that lacks something."""
+def choose(products, pages, parser, items, columns, asked=()):
+    """The two asked for before, so that a reading made once still serves; at first two unlike records: one on sale and one sold out where there are such, else a full one and one that lacks something."""
     texts = {p["url"]: t for p in products for t in [shown(p, pages, parser, items)] if t}
     have = [p for p in products if p["url"] in texts]
     if not have:
@@ -70,6 +70,9 @@ def choose(products, pages, parser, items, columns):
     first = max(have, key=lambda p: (0 if columns else 2 if p["url"] in twice else bool(p.get("price_original")), full(p)))
     rest = [p for p in have if p is not first]
     second = min(rest, key=lambda p: (bool(p.get("available")) if not columns else 0, full(p)), default=None)
+    before = [p for u in asked for p in have if p["url"] == u]
+    if len(before) == 2:
+        first, second = before
     return [{"url": p["url"], "text": texts[p["url"]], "record": {k: p.get(k) for k in (columns or STORE)}} for p in (first, second) if p]
 
 

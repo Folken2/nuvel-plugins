@@ -245,7 +245,9 @@ class Page(metaclass=Frozen):
                 if n.tag in ("nav", "header", "footer", "aside", "form") and not n.one("h1") and not (n.tag == "form" and n.one("select, button")) or RELATED.search(name) and not n.one("h1") and not (re.search(r"carousel|featured", name, re.I) and n.one("img") and not n.one("a[href]")):  # the record's own pictures may slide too
                     out.add(id(n))
             own = urlsplit(self.url).path.rstrip("/")
-            title = None if self.is_row else self.main.one("h1")
+            window, title = self.dom.one("title"), None
+            if not self.is_row:  # the main heading, or the one the window is named after where that is the shop's logo
+                title = next((n for n in self.main.select("h1, h2, h3") if window and len(n.text) > 1 and window.text.startswith(n.text)), None) or self.main.one("h1")
             above = {id(a) for a in title.ancestors} if title else set()
             others = set()
             to = lambda n: urlsplit(urljoin(self.url, n.get("href"))).path.rstrip("/")
@@ -891,7 +893,7 @@ class Page(metaclass=Frozen):
         text = option.text
         if not text or option.get("value") in ("", "*", "**") or re.match(r"(?:-|\[|choose|select|elige|elegir|selecciona|choisi|scegli|wähle|bitte|--)", text, re.I):
             return None
-        return re.sub(r"\s*[-–(,]\s*[^-–(,]*(?:" + SOLD_OUT.pattern + r").*$", "", text, flags=re.I).strip()
+        return re.sub(r"\s*[-–(,\[]\s*[^-–(,\[]*(?:" + SOLD_OUT.pattern + r").*$", "", text, flags=re.I).strip()
 
     @staticmethod
     def _one_choice(n):
@@ -1008,7 +1010,7 @@ def _label_before(node):
         return ""
     before = node.parent.children[:node.parent.children.index(node)]
     text = next((t for t in ((c.text if isinstance(c, Node) else c).strip() for c in reversed(before)) if t), "")
-    if not text and node.parent.tag in ("td", "dd"):  # <th>Size</th><td><select>
+    if not text and (node.parent.tag in ("td", "dd") or node.parent.tag == "span" and len(node.parent.children) == 1):  # <th>Size</th><td><select>
         return _label_before(node.parent)
     return text if len(text) < 40 and not re.search(r":\s*\S", text) else ""
 
