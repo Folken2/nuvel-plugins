@@ -395,7 +395,11 @@ class Page(metaclass=Frozen):
             for n in self.dom.walk():  # a short row of links from the home page, above the title, that is no menu
                 if n.tag in ("h1", "h2") and n.text and n.text == title:
                     break
-                links = n.select("a[href]") if n.tag in ("ol", "ul") and len(n.text) < 160 else []
+                links = n.select("a[href]") if n.tag in ("ol", "ul", "p", "div") and len(n.text) < 160 else []
+                if n.tag in ("p", "div") and 1 < len(links) < 5 and re.fullmatch(r"(?:\s*[»›>→/]\s*)+", "".join(c for c in n.children if isinstance(c, str)).replace(title or "\0", "")) and not any(a.tag in ("nav", "header", "footer") for a in [n, *n.ancestors]):
+                    return [a.text for a in links if a.text]  # Shop » Mugs
+                if n.tag in ("p", "div"):
+                    continue
                 if 2 <= len(links) <= 4 and urlsplit(urljoin(self.url, links[0].get("href"))).path in ("", "/") and links[0].text and not any(a.tag in ("nav", "header", "footer") for a in [n, *n.ancestors]):
                     return [a.text for a in links if a.text]
             return []
@@ -512,7 +516,7 @@ class Page(metaclass=Frozen):
             for n in self.nodes():
                 if n.tag in ("p", "li", "div", "span", "td", "h3", "h4", "dd") and not any(isinstance(c, Node) and c.tag in ("p", "li", "div", "ul", "table", "dl", "section") for c in n.children):
                     if len(re.findall(r"[^\W\d][\w )]*\s*:\s", n.text)) > 1:  # several pairs in one element: its parts are read below, or line by line
-                        for l in re.split(r"\n|\s[·•|]\s|(?<=\w)\.\s+(?=[^\W\d][^.:]{1,30}:\s)", "\n".join(n.parts())):
+                        for l in re.split(r"\n|\s[·•|]\s|(?<=\w)\.\s+(?=[^\W\d][^.:]{1,30}:\s)", re.sub(r":[ \t]*\n\s*(?=\S)", ": ", "\n".join(n.parts()))):
                             m = re.match(r"\s*([^\d:|]{2,40}?)\s*:\s*(\S.*)$", l)
                             if m and "//" not in m.group(2)[:2]:
                                 add(m.group(1), re.sub(r"(?<=\w{2})\.$", "", " ".join(m.group(2).split())))

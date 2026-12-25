@@ -452,3 +452,10 @@ def test_values_cut_short_are_pointed_out() -> None:
 def test_a_text_of_several_colors_becomes_a_list() -> None:
     assert scout.finish({"price": 1.0, "colors": "Musta, Sammal", "sizes": "3 dl / 5 dl"}, "u", {})["sizes"] == ["3 dl", "5 dl"]
     assert Page.several("1 l / 1,5 l") == ["1 l", "1,5 l"]
+
+
+def test_a_trail_of_links_and_a_label_before_a_span() -> None:
+    p = Page('<body><p><a href="/shop.html">Shop</a> &raquo; <a href="/shop/mugs.html">Mugs</a></p><h1>Lamp</h1><b class=price>€6.00</b></body>', "http://a.example/p/1")
+    assert p.category == "Mugs"
+    p = page("<p>Colors: Sand, Moss<br>Sizes: 3 dl / 5 dl<br>Model: <span>SP-2140</span></p>")
+    assert (p.fact("colors"), p.fact("style_ref")) == ("Sand, Moss", "SP-2140")
