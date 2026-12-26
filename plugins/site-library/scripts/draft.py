@@ -53,10 +53,10 @@ def score(page, fields, whole=True):
     if fields:
         got = [f for f in fields if page.find(f)[0] not in (None, "", []) or f == fields[0] and page.title]
         return len(got) / len(fields)
-    sold = [x for x in page.schemas if _types(x) & PRODUCT and not same(flat(x.get("name")), page.title)]
+    now = page.prices()[0]
+    sold = [x for x in page.schemas if _types(x) & (PRODUCT if now is None else {"Product"}) and not same(flat(x.get("name")), page.title)]
     if whole and (len(sold) >= 3 or page.is_list and not page.schema.get("offers")):
         return 0
-    now = page.prices()[0]
     if not page.title or now is None and not _types(page.schema) & PRODUCT:
         return 0
     return (2 * (now is not None) + bool(page.image) + bool(page.category) + bool(page.schema or page.data or page.facts)) / 5
@@ -92,7 +92,7 @@ def best_links(fetch, groups, fields, limit=5):
     """The address shape whose pages read like records: (score, regex, addresses, sample page)."""
     best = (0, None, [], None)
     for rx, found in groups[:limit]:
-        marks, sample, same_price = [], None, []
+        marks, sample, same_price, names = [], None, [], []
         kinds = {}  # one page for each way the address varies before its last part: /shop/lamps/a, /shop/product/b
         for u in found:
             kinds.setdefault(tuple(urlsplit(u).path.rstrip("/").split("/")[:-1]), u)
@@ -101,6 +101,7 @@ def best_links(fetch, groups, fields, limit=5):
                 sample = Page(fetch.get(u), u)
                 mark = score(sample, fields)
                 same_price.append((sample.prices()[0], sample.image) if not fields else None)
+                names.append(flat(sample.schema.get("name")))
                 if fields and mark and repeated(sample, fields)[0] >= mark:  # a page that repeats records is another list
                     marks = [0]
                     break
@@ -115,6 +116,8 @@ def best_links(fetch, groups, fields, limit=5):
         mark = sum(marks) / len(marks)
         if not fields and len(same_price) > 1 and len(set(same_price)) == 1 and same_price[0][0] is not None:
             mark *= .4  # "Shipping 25.00" on every page of the site
+        if not fields and len(names) > 1 and len(set(map(str, names))) == 1 and all(p[0] is None for p in same_price):
+            mark = 0
         part = best[1] and set(found) < set(best[2])  # one category of what the wider shape covers has to read much better
         if mark > best[0] + (.21 if part else .01):
             best = (mark, rx, found, sample)
@@ -125,7 +128,7 @@ def best_links(fetch, groups, fields, limit=5):
 
 def families(fetch, groups, best):
     """`best`, or the pages of the families when it found those of their single articles: a family names all its articles."""
-    up = best[3].schema.get("isVariantOf") if best[3] else None
+    up = best[3].schema.get("isVariantOf") if best[3] and best[3].prices()[0] is None else None
     up = up.get("url") if isinstance(up, dict) else None
     where = lambda u: path_of(urljoin(best[3].url, u)).rstrip("/")
     rx, found = next(((rx, found) for rx, found in groups if up and where(up) in map(where, found)), (None, []))
@@ -224,7 +227,10 @@ def script_addresses(fetch, page):
             address = re.sub(r"\$\{[^}]*?(\w+)(?:\([^}]*)?\}", r"{\1}", address) + (f"{{{m.group(2)}}}" if m.group(2) else "")
             if re.search(r"\.(?:js|css|png|svg|jpg|webp|woff2?)\b|^//?$", address):
                 continue
-            if not fetch.ours(urljoin(page.url, address)):
+            try:
+                if not fetch.ours(urljoin(page.url, address)):
+                    continue
+            except ValueError:
                 continue
             if re.search(r"\bapi\b|/v\d|json|graphql|ajax", address):
                 out.append(address)
@@ -246,7 +252,7 @@ def paged(fetch, url, address, items):
     return None
 
 
-def from_data(fetch, url, addresses, fields):
+def from_data(fetch, url, addresses, fields, chosen=False):
     """Try the listed JSON addresses: settings for a JSON-backed site, or None."""
     lists = []
     for a in addresses:
@@ -255,7 +261,11 @@ def from_data(fetch, url, addresses, fields):
             continue
         try:
             data = json.loads(fetch.get(urljoin(url, shape.replace("{page}", "1").replace("{offset}", "0"))))
-        except (HttpError, OffSite, ValueError):
+        except OffSite:
+            if chosen:
+                raise
+            continue
+        except (HttpError, ValueError):
             continue
         items = biggest_list(data)[1]
         if len(items) >= 3:
@@ -439,9 +449,7 @@ def draft(fetch, robots, url, fields, data=None, rendered=False):
     settings = {"FIELDS": {key(f): .8 for f in fields}} if fields else {}
     names = [key(f) for f in fields]
     if data:
-        if not fetch.ours(urljoin(url, data)):
-            fetch.get(urljoin(url, data))
-        found = from_data(fetch, url, [data], names)
+        found = from_data(fetch, url, [data], names, chosen=True)
         if not found:
             raise ScoutError(f"No list of records in the JSON at {data}")
     if not data and not fields and re.search(r"cdn\.shopify\.com|\bShopify\.(?:shop|currency|theme|routes)\b|shopify-section", text):
@@ -458,8 +466,10 @@ def draft(fetch, robots, url, fields, data=None, rendered=False):
                 where = {u: s for s, urls in maps for u in urls}
                 best = best_links(fetch, patterns(list(where)), names)
                 if best[0] and not fields:
-                    own = {where[u] for u in best[2]}
-                    best = families(fetch, patterns([u for u, s in where.items() if s in own]), best)
+                    articles = best
+                    for s in dict.fromkeys(where.values()):
+                        if best is articles:
+                            best = families(fetch, patterns([u for u in where if where[u] == s]), articles)
                 if best[0]:
                     settings.update(LINKS=best[1], SITEMAPS=[path_of(s) for s in dict.fromkeys(where[u] for u in best[2])])
             if not best[0]:

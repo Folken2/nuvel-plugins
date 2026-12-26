@@ -830,10 +830,12 @@ class Page(metaclass=Frozen):
                     live = []
             now = before = currency = None
             offers = self.schema.get("offers") if self.schema else None
-            if not offers and self.schema:
+            family = not offers and bool(self.schema.get("hasVariant"))
+            if family:
                 each = [v["offers"] if isinstance(v["offers"], list) else [v["offers"]] for v in _dicts(self.schema.get("hasVariant")) if isinstance(v, dict) and v.get("offers")]
                 costs = [(min(p), i) for i, x in enumerate(each) if (p := [n for o in x if isinstance(o, dict) for n in [_offer_price(o)] if n is not None])]
                 offers = each[min(costs)[1]] if costs else None
+                family = bool(costs)
             for o in offers if isinstance(offers, list) else [offers]:
                 if isinstance(o, dict):
                     spec = o.get("priceSpecification")
@@ -850,7 +852,7 @@ class Page(metaclass=Frozen):
                 now, before, currency = _json_prices(self.data, [x[0] for x in shown], self.cents)
             if now is None and live:
                 now, currency = live[0][0], live[0][1] if live[0][1] not in ("USD", "SEK") else None
-            if now is not None and not before:
+            if now is not None and not before and (not family or any(x[0] == now for x in live)):
                 before = next((x[0] for x in shown if x[2] and x[0] > now and x[0] < now * 20), None)
             told = self.meta("product:price:currency") or self.meta("og:price:currency") or self.meta("priceCurrency")
             if not currency:  # "$" is the dollar of whoever the shop is

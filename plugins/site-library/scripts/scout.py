@@ -57,6 +57,11 @@ class OffSite(ScoutError):
     """An address on another site, which this run does not read. The site itself refused nothing."""
 
 
+def _gone(error):
+    """Whether a record is no longer on this site: its page was removed, or now leads to another site."""
+    return isinstance(error, OffSite) or isinstance(error, HttpError) and error.status in (404, 410)
+
+
 def site_key(url):
     host = (urlsplit(url).hostname or "").lower()
     return host[4:] if host.startswith("www.") else host
@@ -1026,7 +1031,7 @@ def run_checks(f, parser, checks, start_urls, workdir, strict=False):
         return read_record(parser, listed.get(url, {"url": url}))
     for url, was in checks["products"].items():
         p, err = attempt(lambda: read(url))
-        if isinstance(err, HttpError) and err.status in (404, 410):
+        if _gone(err):
             notes.append(f"No longer sold: {url}")
             continue
         alive += 1
@@ -1052,7 +1057,7 @@ def run_checks(f, parser, checks, start_urls, workdir, strict=False):
         problems.append(f"Prices are {statistics.median(ratios):.2g} times what they were")
     for c in checks.get("corrections", []):
         p, err = attempt(lambda: read(c["url"]))
-        if isinstance(err, HttpError) and err.status in (404, 410):
+        if _gone(err):
             notes.append(f"Correction can no longer be tested, product gone: {c['url']}")
         elif err or p.get(c["field"]) != c["value"]:
             problems.append(f"Correction broken ({c['why']}): {c['field']} of {c['url']} should be {c['value']!r}, got {str(err) if err else repr(p.get(c['field']))}")
@@ -1239,7 +1244,7 @@ def cmd_crawl(a, workdir):
         except Blocked:
             raise
         except Exception as e:
-            gone = isinstance(e, HttpError) and e.status in (404, 410)
+            gone = _gone(e)
             data, status, error = None, "gone" if gone else "failed", f"{type(e).__name__}: {e}"
             streak = 0 if gone else streak + 1
         with db:
