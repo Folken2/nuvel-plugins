@@ -2,6 +2,33 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## site-library 0.3.0 - 2026-12-25
+
+### Added
+
+- **Read any site that lists things**, not only stores: job ads, events,
+  properties, directories, tables. Name the columns you want.
+- **Solve a site once, reuse it everywhere.** Solved sites go to a library on
+  your computer, `~/.agents/site-library`, that every later session, folder and
+  agent with this plugin reads. Share it by copying or versioning the folder.
+- **It drafts the parser by itself** from the page's structure and labels, in
+  many languages. Claude corrects only what the test shows wrong.
+- **It repairs itself.** When a site changes, a new parser is written and kept
+  only if every known record still reads the same.
+- **Two readings before a site is saved.** Claude reads two pages itself, without
+  seeing what the parser said. If the two differ, the site isn't saved.
+- Sites that build their pages with JavaScript, through the JSON they load, or
+  in Chrome if it is installed (macOS and Linux).
+
+### Changed
+
+- The plugin is now called `site-library`; it was `ecommerce-research`. The name it
+  gives websites is now `SiteLibrary`, also in `robots.txt`.
+- The skill `scrape-store` is now `scrape-site`. Stores saved before still work.
+- The test is stricter: it shows page text nobody read, compares the number of
+  records with what the site says, and fails when list pages were left unopened
+  or when other pages in the menu hold more of the same list.
+
 ## chief-of-staff 0.17.0 - 2026-12-24
 
 ### Changed
@@ -18,6 +45,20 @@ All notable changes to the plugins in this repo. Versions are per plugin.
   counting the tasks it skipped.
 - If a document is saved with the wrong content, the right one is saved right
   after it, instead of asking you to delete a file.
+
+## ecommerce-research 0.2.0 - 2026-12-10
+
+First release in this marketplace.
+
+### Added
+
+- **Read any online store.** Claude checks the store's rules, writes a parser,
+  shows you 20 sample products, and crawls the rest once you approve.
+- **It remembers each store.** An approved store is saved with known-good
+  products, so later crawls start straight away. If the site changes, a repair
+  only counts when every check still passes.
+- **Compare stores.** A page with every product's photo, price and link, with
+  tabs and filters for pricing, sales, colors, fabrics and campaigns.
 
 ## chief-of-staff 0.16.0 - 2026-12-10
 

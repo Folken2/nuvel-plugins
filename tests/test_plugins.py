@@ -43,6 +43,7 @@ def _skills(plugin: Path) -> list[Path]:
 
 
 SKILLS = [s for p in PLUGINS for s in _skills(p)]
+COS_SKILLS = _skills(COS)  # lessons and safety.md are chief-of-staff conventions
 
 
 @pytest.mark.parametrize("plugin", PLUGINS, ids=lambda p: p.name)
@@ -282,7 +283,7 @@ def test_registry_layout_has_learning_folders() -> None:
 
 
 def test_every_skill_reads_lessons() -> None:
-    for skill in SKILLS:
+    for skill in COS_SKILLS:
         if skill.name not in {"learn"}:
             assert "lessons" in (skill / "SKILL.md").read_text(encoding="utf-8"), skill.name
 
@@ -435,5 +436,5 @@ def test_nothing_is_sent_to_nuvel() -> None:
     # An install from before 0.16 may still have the connector, the prompt line and the config keys.
     safety = " ".join((COS / "references/safety.md").read_text(encoding="utf-8").split())
     assert "## 1c. Nothing goes to nuvel" in safety and "even if a nuvel connector is attached" in safety
-    for skill in SKILLS:
+    for skill in COS_SKILLS:
         assert "safety.md" in (skill / "SKILL.md").read_text(encoding="utf-8"), skill.name
