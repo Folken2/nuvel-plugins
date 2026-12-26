@@ -24,6 +24,7 @@ class Site:
 
     def __init__(self) -> None:
         self.pages: dict[str, str] = {}
+        self.moved: dict[str, str] = {}
         self.asked: list[tuple[str, str]] = []
         site = self
 
@@ -31,7 +32,11 @@ class Site:
             def do_GET(self) -> None:
                 site.asked.append((self.command, self.path))
                 body = site.pages.get(self.path)
-                self.send_response(200 if body is not None else 404)
+                if self.path in site.moved:
+                    self.send_response(302)
+                    self.send_header("Location", site.moved[self.path])
+                else:
+                    self.send_response(200 if body is not None else 404)
                 self.end_headers()
                 self.wfile.write((body or "").encode())
 
@@ -138,6 +143,70 @@ def test_json_lists_are_read_to_the_last_page(site: Site, tmp_path: Path) -> Non
             site.pages["/api/items"] = body
     code, out = run(tmp_path, "draft", site.url + "/items", "--fields", "name,city")
     assert code == 0 and "PASSED: 15 records" in out
+
+
+def test_an_address_of_another_site_in_a_script_is_passed_over(site: Site, tmp_path: Path) -> None:
+    site.pages["/items"] = "<div id=root></div><script>load('https://maps.example/maps/api/js?key=k'); fetch('/api/moved'); fetch('/api/items').then(show)</script>"
+    site.moved["/api/moved"] = "https://maps.example/api/items"
+    site.pages["/api/items"] = json.dumps({"items": [{"id": i, "name": f"Lamp {i}", "city": "Kiel"} for i in range(5)]})
+    code, out = run(tmp_path, "draft", site.url + "/items", "--fields", "name,city")
+    assert code == 0 and "PASSED: 5 records" in out, out
+
+
+def test_a_record_that_moved_to_another_site_does_not_end_the_crawl(site: Site, tmp_path: Path) -> None:
+    ads(site, 60)
+    assert run(tmp_path, "draft", site.url + "/jobs", *JOBS)[0] == 0
+    assert run(tmp_path, "save", site.url + "/jobs", "--notes", "x")[0] == 0
+    known = json.dumps(json.loads(next((tmp_path / "library").rglob("checks.json")).read_text()))
+    i = next(i for i in range(60) if f"/job/{i}-baker" not in known)
+    site.moved[f"/job/{i}-baker"] = "https://other.example/job"
+    code, out = run(tmp_path, "crawl", site.url + "/jobs")
+    assert code == 0 and "59 records in" in out, out
+
+
+@pytest.mark.parametrize("args", [("/moved",), ("/items", "--data", "https://other.example/api/items")])
+def test_leaving_the_site_is_not_reported_as_a_refusal(site: Site, tmp_path: Path, args: tuple[str, ...]) -> None:
+    site.pages["/items"] = "<h1>Lamps</h1>"
+    site.moved["/moved"] = "https://other.example/items"
+    code, out = run(tmp_path, "draft", site.url + args[0], *args[1:])
+    assert code == 2 and "STOPPED (OffSite)" in out and "https://other.example" in out and "Blocked" not in out
+
+
+def catalogue(site: Site, families: int = 12, sizes: int = 8) -> None:
+    """Families of articles with a page each, and no prices, as manufacturers publish them."""
+    data = lambda **x: f'<script type="application/ld+json">{json.dumps(x)}</script>'  # noqa: E731
+    where = []
+    for i in range(families):
+        up = f"/range-{i % 6}/{100 + i}-screw-{i}"
+        group = {"@type": "ProductGroup", "name": f"Screw {i}", "url": site.url + up, "productGroupID": str(100 + i)}
+        looks = {"image": f"{site.url}/{i}.jpg", "category": f"Range {i % 6}", "description": f"Zinc plated steel, model {i}."}
+        items = [{"@type": "Product", "name": f"Screw {i} {k + 3}x40", "sku": f"S{i}{k}", "url": f"{site.url}{up}/S{i}{k}"} for k in range(sizes if i else 1)]
+        if not i:  # a family of one sends its visitors to the article
+            site.moved[up] = f"{up}/S00"
+        site.pages[up] = data(**group, **looks, hasVariant=items) + f"<main><h1>Screw {i}</h1><p>Zinc plated steel, model {i}.</p></main>"
+        where.append(up)
+        for x in items:
+            site.pages[x["url"].removeprefix(site.url)] = data(**x, **looks, isVariantOf=group) + f"<main><h1>{x['name']}</h1><p>Zinc plated steel, model {i}.</p></main>"
+            where.append(x["url"].removeprefix(site.url))
+    site.pages["/"] = "<h1>Fixings</h1>"
+    news = [f"/blog/{i}-how-to-fix" for i in range(9)]  # the shape of a family's address, in another sitemap
+    site.pages.update({u: "<main><h1>How to fix</h1><p>Words.</p></main>" for u in news})
+    listing = lambda urls, kind="url": f"<{kind}set>" + "".join(f"<{kind}><loc>{site.url}{u}</loc></{kind}>" for u in urls) + f"</{kind}set>"  # noqa: E731
+    site.pages.update({"/sitemap-products.xml": listing(where), "/sitemap-pages.xml": listing(news)})
+    site.pages["/sitemap.xml"] = "<sitemapindex>" + "".join(f"<sitemap><loc>{site.url}/sitemap-{x}.xml</loc></sitemap>" for x in ("pages", "products")) + "</sitemapindex>"
+
+
+def test_a_catalogue_without_prices_is_read_by_family(site: Site, tmp_path: Path) -> None:
+    catalogue(site)
+    code, out = run(tmp_path, "draft", site.url + "/")
+    assert code == 0 and "PASSED: 12 records" in out and "has_variant: Screw" in out, out
+
+
+def test_a_family_costs_what_its_cheapest_article_costs() -> None:
+    offer = lambda price, before=None: {"@type": "Offer", "priceCurrency": "EUR", "price": price, "availability": "https://schema.org/InStock", **({"priceSpecification": [{"priceType": "https://schema.org/StrikethroughPrice", "price": before}]} if before else {})}  # noqa: E731
+    group = {"@type": "ProductGroup", "name": "Lamp", "hasVariant": [{"@type": "Product", "offers": offer(80, 100)}, {"@type": "Product", "offers": [offer(45)]}]}
+    page = Page(f'<script type="application/ld+json">{json.dumps(group)}</script><main><h1>Lamp</h1></main>', "http://a.example/p/lamp")
+    assert page.prices() == (45, None, "EUR")
 
 
 def test_records_the_site_dates_are_not_fetched_again(site: Site, tmp_path: Path) -> None:

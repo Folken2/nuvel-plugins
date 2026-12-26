@@ -53,6 +53,10 @@ class Blocked(ScoutError):
     """The site refused us (robots.txt, 401/403, persistent 429). Stop, do not evade."""
 
 
+class OffSite(ScoutError):
+    """An address on another site, which this run does not read. The site itself refused nothing."""
+
+
 def site_key(url):
     host = (urlsplit(url).hostname or "").lower()
     return host[4:] if host.startswith("www.") else host
@@ -171,12 +175,16 @@ class Fetcher:
         self.pages[url] = text
         return text, final
 
+    def ours(self, url):
+        """Whether an address is on this site or a subdomain of it."""
+        host = site_key(url)
+        return (host == self.host or host.endswith("." + self.host)) and urlsplit(url).scheme in ("http", "https")
+
     def _get(self, url, binary=False):
         asked, kept = url, None
         for _ in range(6):
-            host = site_key(url)
-            if not (host == self.host or host.endswith("." + self.host)) or urlsplit(url).scheme not in ("http", "https"):
-                raise Blocked(f"Refusing to leave {self.host}: {url}")
+            if not self.ours(url):
+                raise OffSite(f"{url} is on another site{f', where {asked} sends its visitors' if url != asked else ''}. Only {self.host} is read here, and it refused nothing")
             if self._robots is not None and not self._rules(url).allowed(url):
                 raise Blocked(f"robots.txt disallows {url}")
             if self.cache and not binary and self._robots is not None:
@@ -1000,6 +1008,8 @@ def run_checks(f, parser, checks, start_urls, workdir, strict=False):
 
     for u in start_urls:
         urls, err = attempt(lambda: discover(parser, u, f.robots))
+        if isinstance(err, OffSite):
+            raise err
         was = checks["start_urls"][u]
         if err:
             problems.append(f"Finding records from {u}: {err}")
