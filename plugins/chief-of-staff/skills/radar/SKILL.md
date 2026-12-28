@@ -6,8 +6,9 @@ description: Sweep the user's email (Outlook or Gmail), calendar, chat (Teams or
 # Radar
 
 One sweep: read what changed since the last radar, decide what matters, and write
-**one new radar document** that is both this run's journal and the full current
-picture. **Most runs should be silent**: speak only when something new needs the
+**one new document**: the full picture on the first run of the day, and after that a
+short `radar log` with only what changed. The registry is the memory, so never write
+again what it already says. **Most runs should be silent**: speak only when something new needs the
 user to act, and then say what to do. Must be safe to run
 unattended, twice in a row, or after a failed run.
 
@@ -25,7 +26,7 @@ off, and you'd read them again):
    through every later round.
 2. **Rules, state and sources:** `../../references/safety.md` first: its rules hold for everything read beside it. With it,
    `../../references/radar-format.md` (the document you write); in a scheduled run
-   also `../prepare/SKILL.md` and `../../references/prepared-format.md`; the newest `config`, `lessons`, `index` and `radar`,
+   also `../prepare/SKILL.md` and `../../references/prepared-format.md`; the newest `config`, `lessons`, `index` and `radar` with the logs after it,
    the handoffs newer than ~30 days, `../../references/linear.md` when there is
    Linear, `../../references/microsoft-365.md` when there is Microsoft,
    `../learn/SKILL.md` when `learn` has to run (*Handoff*, below); and every source (*2.
@@ -99,8 +100,12 @@ becomes a lesson. Interactive run corrected by the user, or a recipe was used
 2. Read the newest `config` document. If `paused: true`, write nothing and reply
    "Chief of staff is paused." Done.
 3. Read the **previous radar** (newest `radar` anywhere in `runs/`, with the full search; skipping a stub without
-   the `# Radar ·` header: *Finding "the newest"*). No previous radar →
+   the `# Radar ·` header: *Finding "the newest"*) and apply every `radar log`
+   after it (*The current radar*, `registry-layout.md`). Below, "the previous
+   radar" is that result. No previous radar →
    this is the first run: window = last 7 days.
+   **Decide now what this run writes** (the table in `radar-format.md`): a
+   radar with today's date is already there → a `radar log`; else the full `radar`.
 4. Read open handoffs: documents in `handoff/` newer than ~30 days that the
    previous radar does not list as `done`. Apply them during the sweep; they
    rank as high as VIPs. A handoff with `- task: T-<n>` applies to that task
@@ -163,11 +168,18 @@ Automated mail is where this matters most: production down or a payment that
 failed is work (`owe`); a receipt, a usage summary, a preview build, a commit or
 an incident report that asks nothing is a count.
 
-## 3. Write the new radar document
+## 3. Write the new document
 
-Create `runs/YYYY-MM-DD HHMM radar` in its day folder (`registry-layout.md` *Where run documents go*; type in *Formats by storage*)
-following the contract in `radar-format.md`, in `owner.language`. Build it from the previous radar plus
-what you found:
+Create `runs/YYYY-MM-DD HHMM radar` or `runs/YYYY-MM-DD HHMM radar log` in its day folder (`registry-layout.md` *Where run documents go*; type in *Formats by storage*)
+following the contract in `radar-format.md`, in `owner.language`.
+
+**A `radar log` holds the journal, the cursors, and between them only the tasks
+that are new or changed in this run** (each one whole), plus *Today* or *Moving*
+when they changed. Nothing changed → journal and cursors, about ten lines. Don't
+copy, list or mention carried tasks: what a log leaves out is still there. The
+rules below say how to judge a task; in a log, write it only if judging changed it.
+
+**A full `radar`** is built from the previous radar plus what you found:
 
 - **Typed tasks, fields, deadlines and task IDs:** as in `radar-format.md`.
   Never stretch a task to fit a priority. Two messages about one ask are one
@@ -237,7 +249,14 @@ first (that would be one more round):
 … the whole document …
 `RADAR`
 
-Always pass `--previous`: without it, dropped tasks and what to notify can't be
+**A log** is checked the same way. When the earlier documents are files, add one
+`--log <file>` for each log already written today, after `--previous`. On Drive or
+OneDrive don't copy them out: give the two facts the check needs, from the
+current picture *before* this run,
+
+`python3 ../../scripts/check_radar.py --next T-<next_task> --needs <T-…,T-… in Needs you now, or none> - <<'RADAR'`
+
+For a full radar, always pass `--previous`, plus `--log` for each log after it: without it, dropped tasks and what to notify can't be
 checked (the previous radar and the config are files on a local registry; on Drive or
 OneDrive write their text to temporary files first; no `--previous` on the very
 first radar). Its `notify:` line is for *Report*. It checks the document against the
@@ -275,8 +294,8 @@ no new cursor was saved.
   - A source that failed or got disconnected, and was fine in the previous radar
     → one more line, once: what stopped and what the user has to do. A source
     that is only quiet goes in the journal, not in the reply.
-- Every run, even an empty or silent one, saves its radar document: that
-  document is the run log, so a missing run in `runs/` means a failed run.
+- Every run, even an empty or silent one, saves its document, `radar` or `radar log`: that
+  document is the run's record, so a missing run in `runs/` means a failed run.
 - Interactive runs always name health problems ("calendar skipped: auth expired,
   reconnect when you can"). Never try to reconnect during a scheduled run.
 
@@ -287,5 +306,7 @@ no new cursor was saved.
 - Don't copy email bodies, codes, credentials or financial/ID numbers.
 - Don't log subjects, names or addresses in `seen` — opaque IDs only.
 - Don't renumber, reuse or swap task IDs: a task's ID never changes.
+- Don't write a full radar when today already has one, and don't put a carried,
+  unchanged task in a log.
 - Don't let the snapshot grow past ~300 lines: one block per task, short
   fields, summarise and link.

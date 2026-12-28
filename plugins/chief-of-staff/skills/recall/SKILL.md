@@ -20,7 +20,7 @@ off, and you'd read them again):
 
 1. `../../references/registry-layout.md`, and the document names in `config/`, `lessons/`, `recipes/` and `runs/`, in one recursive listing (`runs/` has day folders).
 2. To write a handoff, `../../references/handoff-format.md`; to change the
-   profile, `../../references/config-format.md`. With it, the newest `config`, `lessons`, `index` and `radar`, and, for a question, one
+   profile, `../../references/config-format.md`. With it, the newest `config`, `lessons`, `index` and `radar` (with its logs), and, for a question, one
    full-text search of `runs/` for its person, company, topic or task ID. Open the
    matching runs only when the matching lines don't answer it.
 
@@ -44,7 +44,7 @@ handoff.
 1. Find the registry (*Finding the registry*). None → say the chief of staff
    isn't set up and offer the setup skill.
 2. Read, stopping as soon as you can answer:
-   1. The newest `radar` in `runs/` — the current picture (*Needs you now*,
+   1. The newest `radar` in `runs/` and every `radar log` after it — the current picture (*Needs you now*,
       *Decide*, *Open loops*, *Today*). Note its time.
    2. Search `runs/` full text for the person, company, project tag or keyword;
       read the matching runs newest first.
@@ -53,7 +53,7 @@ handoff.
    link the run recorded. Quote a task's ID (`T-42`) whenever you mention it,
    so the user can answer with it. A question by ID ("what's T-42?") → find
    that `T-42` line in the newest radar (in format 2, its block: the line and
-   the field bullets under it, so answer with `matters`, `state` and `due`), else search `runs/` for it. If the newest radar is older than ~3 h or shows a
+   the field bullets under it, so answer with `matters`, `state` and `due`), else search `runs/` for it. A log that names the task has its latest version. If the newest of them is older than ~3 h or shows a
    failed source, say so.
 4. If the registry doesn't have it, say that plainly. Offer to check the live
    source now (Outlook, Teams, OneDrive or Gmail, Slack, Drive) or to run radar

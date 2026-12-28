@@ -2,6 +2,25 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.19.0 - 2026-12-28
+
+### Changed
+
+- **A radar run writes only what changed.** The first run of the day writes the full
+  picture; every later run adds a short `radar log` with the new and changed tasks.
+  When nothing happened that is about ten lines. Tasks a run doesn't touch are no
+  longer copied each time, so they can't be lost or altered on the way.
+- The brief, meeting prep, recall, weekly review, reply drafts and the dashboard read
+  the day's radar with its logs.
+- **Update your dashboard** ("update my dashboard") to get this. A dashboard from an
+  older version can't read logs, so until then the radar keeps writing the full
+  picture every time.
+
+### Added
+
+- `scripts/radar_state.py` prints the current picture from a radar and its logs, and
+  the radar check also checks a log.
+
 ## chief-of-staff 0.18.0 - 2026-12-28
 
 ### Changed

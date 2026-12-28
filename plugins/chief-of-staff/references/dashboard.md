@@ -80,7 +80,8 @@ Local or synced folders can't be read from a web page: no dashboard (exit 1).
 
 From the newest `radar` in `runs/` and all its folders, `now/` included (searched with
 `'<runs id>' in ancestors`, picked by name, never by search order; window 3
-days, then 14, then everything):
+days, then 14, then everything), with every `radar log` after it applied
+(`applyLogs` in `radar.js`, the same rules as `scripts/radar_state.py`):
 
 | view | radar sections |
 |---|---|
@@ -150,7 +151,7 @@ A format 1 radar (one line per task) renders as before.
 Item fields follow the radar contract (format 1: `T-<n> — <what> — … — due … — <link> —
 since …`; format 2: the field bullets); `since` / `closed` dates are read whatever word precedes them
 (radars write them in `owner.language`). *Stale* = a scheduled radar was due
-(more than 30 min after the newest radar, and at least 45 min ago) and none
+(more than 30 min after the newest radar or log, and at least 45 min ago) and none
 came. The schedule is the cron in the `## Routines` radar line (`schedule.radar`;
 minute, hour and day-of-week fields), so nights and weekends without radars
 are not stale. Without a cron in that line: more than 18 hours old and from an
@@ -160,7 +161,7 @@ earlier day.
 
 - *Paused*: the newest `config` in `storage.config` says `paused: true` → a calm
   *Paused* notice instead of a stale one.
-- *Closed elsewhere*: task handoffs created since the newest radar (15 min
+- *Closed elsewhere*: task handoffs created since the newest radar or log (15 min
   margin), from another device or from chat (`close — done | not mine`,
   `keep open`, `snooze until <date>`), apply as if this browser had made them,
   until the radar does. A close still pending in this browser wins.

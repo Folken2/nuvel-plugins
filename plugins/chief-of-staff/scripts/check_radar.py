@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Check a new radar document against the radar contract before it is saved.
 
-    python3 check_radar.py [--previous PREVIOUS] [--config CONFIG] NEW
+    python3 check_radar.py [--previous PREVIOUS [--log LOG ...]] [--config CONFIG] NEW
+    python3 check_radar.py --next T-<n> --needs T-<n>,T-<n>|none [--config CONFIG] LOG
 
 Covers what an unattended run is most likely to get wrong: the header line,
 the sections and their order, deadlines written as real dates, the cursors,
@@ -13,6 +14,13 @@ temporary file. Leave out --previous on the very first radar. A radar whose
 Cursors say `- format: 2` has typed tasks (a task line plus indented `- key:
 value` fields) and is held to the format-2 rules; CONFIG (the newest `config`)
 lets the check know how many `## Priorities` there are.
+
+NEW can also be a `radar log`: only what this run changed. It is applied to the
+picture so far (PREVIOUS plus the earlier --log documents of the day) and the
+result is held to the same rules; what was already wrong before this log is not
+reported again. When the earlier documents are not files (Google Drive,
+OneDrive), don't copy them out: --next (their `next_task`) and --needs (the
+tasks in Needs you now, or `none`) are all a log's check needs.
 
 Prints `error: ...` and `warning: ...` lines, then `tasks_new`, `tasks_closed`,
 `id_errors`, `notify` (the tasks that entered Needs you now since PREVIOUS:
@@ -32,11 +40,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_task_ids  # noqa: E402  (same folder)
+import radar_state  # noqa: E402  (same folder)
 
 MD_ESCAPE_RE = check_task_ids.MD_ESCAPE_RE
 HEADER_RE = re.compile(
     r"^#\s*Radar · (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) · (scheduled|interactive) · [^—]+? — (ok|partial|error)\s*$"
 )
+LOG_HEADER_RE = re.compile(HEADER_RE.pattern.replace("Radar ·", "Radar log ·"))
 # In this order. Owner is optional (no name in config); Trace only in radars made before 0.16.
 SECTIONS = ["Owner", "Journal", "Needs you now", "Decide", "Today", "Open loops", "I owe", "Waiting on",
             "Closed", "Moving", "Watching", "Handoff", "Cursors", "Trace"]
@@ -215,6 +225,78 @@ def to_notify(previous: str | None, new: str) -> str:
     return ", ".join(f"T-{n}" for n in needs(new) if n not in before) or "none"
 
 
+def unsafe(raw: str) -> list[str]:
+    """Secrets never reach the registry; email bodies are summarised, not copied."""
+    errors = []
+    text = MD_ESCAPE_RE.sub(r"\1", raw)
+    for label, rx in SECRET_PATTERNS:
+        hit = rx.search(text)
+        if hit:
+            errors.append(f"looks like {label} was copied into the radar: {hit.group(0)[:24]!r}… (safety.md §3)")
+    for hit in CARD_RE.finditer(text):
+        digits = re.sub(r"\D", "", hit.group(0))
+        if 13 <= len(digits) <= 19 and luhn(digits) and not re.search(r"thread-f:" + digits, raw):
+            errors.append(f"looks like a card number was copied into the radar: {digits[:4]}… (safety.md §3)")
+            break
+    if sum(1 for l in text.splitlines() if l.lstrip().startswith(">")) > 1:
+        errors.append("more than one quoted line ('>'): quote at most one line of any email")
+    return errors
+
+
+def stand_in(log: str, next_task: int, needs: list[int]) -> str:
+    """A picture so far with placeholders for the carried tasks a log names, for when the earlier documents aren't files."""
+    day = radar_state.Doc(log).at[:10]
+    named = [n for n in sorted(check_task_ids.parse(log, "").tasks) if n < next_task and n not in needs]
+
+    def block(n: int) -> str:
+        return f"- T-{n} — (carried)\n  - kind: owe\n  - why: asked-you\n  - matters: carried\n  - since: {day}\n  - moved: {day}\n"
+
+    doc = radar_state.Doc(f"# Radar · {day} 00:00 · scheduled · carried — ok\n## Needs you now\n" + "".join(map(block, needs))
+                          + "### I owe\n" + "".join(map(block, named))
+                          + f"## Cursors\n- email: {day}T00:00:00Z — ok\n- next_task: T-{next_task}\n- format: 2\n")
+    return doc.render()
+
+
+def check_log(before: str, log: str, config: str | None = None) -> tuple[list[str], list[str], dict[str, int], str]:
+    """A `radar log` against the picture so far. Returns the errors, warnings, counts and the new picture."""
+    errors = unsafe(log)
+    warnings: list[str] = []
+    lines = [l.strip() for l in MD_ESCAPE_RE.sub(r"\1", log).splitlines() if l.strip()]
+    if not LOG_HEADER_RE.match(lines[0] if lines else ""):
+        errors.append("first line is not '# Radar log · YYYY-MM-DD HH:MM · scheduled|interactive · <host> — ok|partial|error'")
+    was, now = radar_state.Doc(before), radar_state.Doc(log)
+    if now.at[:10] != was.at[:10]:
+        errors.append(f"a log belongs to the day of its full radar ({was.at[:10] or 'none'}): the first run of a day writes the full radar")
+    elif now.at <= was.at:
+        errors.append(f"this log ({now.at}) is not later than the picture it changes ({was.at})")
+    for line in lines[1:]:
+        if line.startswith("#") and not check_task_ids._section_of(line):
+            errors.append(f"unknown section {line[:40]!r}: a log uses the radar's own section headings")
+    for name in ("Journal", "Cursors"):
+        if not now.sections.get(name):
+            errors.append(f"the log has no {name}")
+    if not any(b.startswith("next_task:") for b, _ in now.sections.get("Cursors", [])):
+        errors.append("the log has no '- next_task: T-<n>' in Cursors")
+    # The point of a log: what didn't change is not written again.
+    old = {(name, body): fields for name in check_task_ids.TASK_SECTIONS for body, fields in was.sections.get(name, [])}
+    for name in check_task_ids.TASK_SECTIONS:
+        for body, fields in now.sections.get(name, []):
+            n = radar_state.task_id(body)
+            if n and old.get((name, body)) == fields:
+                errors.append(f"T-{n} has not changed: leave it out of the log")
+    ids = [radar_state.task_id(b) for name in check_task_ids.TASK_SECTIONS for b, _ in now.sections.get(name, [])]
+    for n in sorted({i for i in ids if i and ids.count(i) > 1}, key=int):
+        errors.append(f"T-{n} is in the log twice")
+    errors += check_task_ids.parse(log, "log").problems
+
+    after = radar_state.fold(before, [log])
+    known_e, known_w, _ = check(before, before, config)
+    new_e, new_w, counts = check(before, after, config)
+    errors += [e for e in new_e if e not in known_e and e not in errors]
+    warnings += [w for w in new_w if w not in known_w]
+    return errors, warnings, counts, after
+
+
 def check(previous: str | None, new: str, config: str | None = None) -> tuple[list[str], list[str], dict[str, int]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -280,22 +362,11 @@ def check(previous: str | None, new: str, config: str | None = None) -> tuple[li
     if not any(re.match(r"^email:", c) for c in cursors):
         warnings.append("Cursors has no email cursor")
 
-    # Safety: secrets never reach the registry; email bodies are summarised, not copied
-    for label, rx in SECRET_PATTERNS:
-        hit = rx.search(text)
-        if hit:
-            errors.append(f"looks like {label} was copied into the radar: {hit.group(0)[:24]!r}… (safety.md §3)")
-    for hit in CARD_RE.finditer(text):
-        digits = re.sub(r"\D", "", hit.group(0))
-        if 13 <= len(digits) <= 19 and luhn(digits) and not re.search(r"thread-f:" + digits, raw):
-            errors.append(f"looks like a card number was copied into the radar: {digits[:4]}… (safety.md §3)")
-            break
+    errors += unsafe(raw)
     for sec, bullets in body.items():
         for b in bullets:
             if len(b) > LONG_BULLET and sec not in ("Cursors",):
                 warnings.append(f"{sec}: a {len(b)}-character line; summarise and link instead of copying: {b[:50]!r}")
-    if sum(1 for l in text.splitlines() if l.lstrip().startswith(">")) > 1:
-        errors.append("more than one quoted line ('>'): quote at most one line of any email")
     cur_radar = check_task_ids.parse(raw, "new")
     limit = MAX_LINES_TYPED if cur_radar.format >= 2 else MAX_LINES
     if len(lines) > limit:
@@ -347,25 +418,44 @@ def check(previous: str | None, new: str, config: str | None = None) -> tuple[li
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--previous", type=Path, help="text of the previous radar (leave out on the first radar)")
+    parser.add_argument("--previous", type=Path, help="text of the previous full radar (leave out on the first radar)")
+    parser.add_argument("--log", type=Path, action="append", default=[], help="a `radar log` written after --previous; repeat for each")
+    parser.add_argument("--next", metavar="T-N", help="checking a log without files: `next_task` before this run")
+    parser.add_argument("--needs", metavar="T-N,T-N", help="checking a log without files: the tasks in Needs you now before this run, or `none`")
     parser.add_argument("--config", type=Path, help="text of the newest config (checks priority-<n> against its Priorities)")
-    parser.add_argument("new", type=Path, help="text of the new radar, before it is saved (`-`: standard input)")
+    parser.add_argument("new", type=Path, help="text of the new radar or radar log, before it is saved (`-`: standard input)")
     args = parser.parse_args(argv)
     try:
         previous = args.previous.read_text(encoding="utf-8") if args.previous else None
+        logs = [p.read_text(encoding="utf-8") for p in args.log]
         config = args.config.read_text(encoding="utf-8") if args.config else None
         new = sys.stdin.buffer.read().decode("utf-8") if str(args.new) == "-" else args.new.read_text(encoding="utf-8")
     except OSError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    errors, warnings, counts = check(previous, new, config)
+    if logs and previous is None:
+        parser.error("--log needs --previous, the full radar it changes")
+    if logs:
+        previous = radar_state.fold(previous, logs)
+    if radar_state.Doc(new).is_log:
+        if previous is None:
+            if args.next is None or args.needs is None:
+                parser.error("a radar log needs --previous (and its --log files), or --next and --needs")
+            ids = lambda s: [int(n) for n in re.findall(r"T-(\d+)", s)]  # noqa: E731
+            if not ids(args.next) or not (ids(args.needs) or args.needs.strip().lower() == "none"):
+                parser.error("--next is a task ID (T-12); --needs is task IDs (T-4,T-9) or `none`")
+            previous = stand_in(new, ids(args.next)[0], ids(args.needs))
+        errors, warnings, counts, after = check_log(previous, new, config)
+    else:
+        errors, warnings, counts = check(previous, new, config)
+        after = new
     for line in errors:
         print(f"error: {line}")
     for line in warnings:
         print(f"warning: {line}")
     for key, value in counts.items():
         print(f"{key}: {value}")
-    print(f"notify: {to_notify(previous, new)}")
+    print(f"notify: {to_notify(previous, after)}")
     print("result: failed" if errors else "result: ok")
     return 1 if errors else 0
 
