@@ -22,6 +22,9 @@ All notable changes to the plugins in this repo. Versions are per plugin.
 
 - On some Shopify stores the second reading before saving showed the theme's settings instead of
   the page's text, so a value read wrong could go unnoticed.
+- An address of another site in a page's script, or a record that now leads to another site, no
+  longer ends a draft or a crawl as if the site had refused. Nothing is asked of the other site.
+- Product catalogues without prices are read too, one record for each family of articles.
 
 ## site-library 0.4.0 - 2026-12-28
 
