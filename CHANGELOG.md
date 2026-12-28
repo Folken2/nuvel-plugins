@@ -2,6 +2,20 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.20.0 - 2026-12-28
+
+### Added
+
+- **The dashboard updates by itself.** When you talk to your chief of staff and your page is
+  from an older version, it is rebuilt at the same link and you are told in one line. If the
+  new page needs more permissions than yours, it asks first, and a "no" is remembered. Scheduled
+  runs never touch the page, and an old page keeps working.
+
+### Fixed
+
+- **One run could leave several copies of the same radar.** When the storage saved a document
+  but answered with an error, the run saved it again. It now looks for the document first.
+
 ## chief-of-staff 0.19.0 - 2026-12-28
 
 ### Changed

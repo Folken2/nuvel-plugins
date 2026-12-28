@@ -271,14 +271,17 @@ anyway, with `Radar check: failed — <errors>` in the journal, and the run is
 old one may be the same task). Can't run code → skip the check and write
 `Radar check: not checked (no code execution)`.
 
-Save it once. If the write fails, retry once; if it
-still fails, report the error — the next run will cover the same window because
+Save it once. If the write fails, look in the day folder first: it may be there
+all the same (`registry-layout.md` *Document names*). Not there → retry once,
+with the same name; if it still fails, report the error — the next run will cover the same window because
 no new cursor was saved.
 
 ## 4. Report
 
 - **Interactive run:** reply with *Needs you now* and 2–3 lines on what moved,
-  plus the link to the new document.
+  plus the link to the new document. Before replying, update an old
+  dashboard (`registry-layout.md` *Keeping the dashboard current*): it is a step of
+  this run, not an extra, so do it, don't offer it.
 - **Scheduled run:** the check's `notify:` line decides: it names the tasks that
   entered *Needs you now* since the previous radar (no check → compare the two
   lists yourself).

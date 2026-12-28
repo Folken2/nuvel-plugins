@@ -1,0 +1,33 @@
+{
+  "version": "0.19.0",
+  "sha256": "e4051af6a8f9fe0198bd641478a496a795404453792453939b456c0880d935af",
+  "ask_before": "0.16.0",
+  "permissions": [
+    "Gmail/create_draft",
+    "Gmail/forward",
+    "Gmail/get_thread",
+    "Gmail/label_thread",
+    "Gmail/list_drafts",
+    "Gmail/search_threads",
+    "Gmail/send_message",
+    "Gmail/unlabel_thread",
+    "Google Calendar/create_event",
+    "Google Calendar/list_events",
+    "Google Drive/create_file",
+    "Google Drive/read_file_content",
+    "Google Drive/search_files",
+    "Microsoft 365/outlook_calendar_search",
+    "Microsoft 365/outlook_create_draft",
+    "Microsoft 365/outlook_create_event",
+    "Microsoft 365/outlook_create_reply_draft",
+    "Microsoft 365/outlook_delete_draft",
+    "Microsoft 365/outlook_email_search",
+    "Microsoft 365/outlook_forward_mail",
+    "Microsoft 365/outlook_modify_labels",
+    "Microsoft 365/outlook_send_draft",
+    "Microsoft 365/outlook_send_mail",
+    "Microsoft 365/outlook_update_draft",
+    "Microsoft 365/read_resource",
+    "Microsoft 365/sharepoint_upload_file"
+  ]
+}

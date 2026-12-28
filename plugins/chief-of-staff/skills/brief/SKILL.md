@@ -17,6 +17,7 @@ Read/search/list tools on email and calendar: Outlook mail search and Outlook
 calendar list events, or Gmail and Google Calendar (discover Microsoft tools by
 function, `microsoft-365.md`). Create one new document in the
 registry's `runs/` folder (plus what the `learn` skill writes when it runs).
+In a conversation, the `dashboard` skill's *Update in passing* too.
 Nothing else — no sending mail, drafts, replies or
 calendar event create/update/delete/respond, no Teams messages, no file changes
 outside the registry.
@@ -83,7 +84,12 @@ Afterwards, if the user corrected the result or a recipe was used, run the
 6. Flag conflicts (overlaps, back-to-backs, meetings the user organises without
    an agenda) inside *Your day*. The first free block starts no earlier than the
    brief's own time.
-7. Reply with the brief (interactive) or a short notification with the focus line
+7. **In a conversation, update an old dashboard now** (`registry-layout.md`
+   *Keeping the dashboard current*): `dashboard.version` in `config` is older than
+   the page's version there → follow `../dashboard/SKILL.md` *Update in passing*
+   before you reply. The dashboard keeps itself up to date this way, whatever the
+   user asked for, so it is never outside the question: do it, don't offer it.
+8. Reply with the brief (interactive) or a short notification with the focus line
    and the link (scheduled).
 
 Keep it short: drop empty sections. Suggest, never act. A task snoozed until a

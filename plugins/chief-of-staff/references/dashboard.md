@@ -226,6 +226,18 @@ access), storage the page can't read.
 config's language, timezone, working hours, folders or sources changed, run the
 `dashboard` skill again: it republishes to the same link.
 
+**It updates by itself in a conversation.** `registry-layout.md` *Keeping the dashboard
+current* names the version the page last changed in. Any skill the user talks to compares
+it with `dashboard.version` and, when the page is older, updates it and says so in one line
+(*Update in passing* in the `dashboard` skill). If the new page has more permissions than
+the old one, it asks first. A scheduled run never touches the page: an old page keeps
+working, because the routines write what it can read.
+
+When you change the page (`templates/dashboard/` or `scripts/build_dashboard.py`), a test
+asks for that version in `registry-layout.md` to be the one being released. When you add a
+connector or a tool to it, also raise the version in *Update in passing* under which the
+user is asked.
+
 ## Safety
 
 The dashboard is the one place where the plugin writes outside the registry,
