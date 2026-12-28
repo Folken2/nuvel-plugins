@@ -7,6 +7,7 @@ from pages import Page, dom, group, key, money
 from scout import ScoutError, fibres
 
 STORE = ("title", "category", "price", "price_original", "currency", "available", "colors", "sizes", "style_ref", "composition")
+UNSEEN = ("url", "image", "images", "currency", "fibres", "skus", "tags", "published_at", "description", "sizes_available", "discount_pct")  # not asked for, so no sign that the text lacks the record
 SILENT = ("script", "style", "template", "noscript", "head", "svg")
 
 
@@ -45,11 +46,11 @@ def shown(product, pages, parser, items):
         spots = [i for i, x in enumerate(lines) if name and name.lower() in x.lower()]
         start = max(0, (spots[1] if len(spots) > 1 and spots[1] - spots[0] < 8 else spots[0] if spots else 0) - 14)
         out = " | ".join(lines[start:start + 90])
-        values = [str(x) for k, v in product.items() if k not in ("url", "image", "currency", "fibres") for x in (v if isinstance(v, list) else [v]) if x not in (None, "", True, False)][1:]
+        values = [str(x) for k, v in product.items() if k not in UNSEEN for x in (v if isinstance(v, list) else [v]) if x not in (None, "", True, False)][1:]
         amounts = {v for v, _ in money(out)}
-        seen = sum(_plain(x) in _plain(out) or bool(re.fullmatch(r"\d+(?:\.\d+)?", x)) and float(x) in amounts for x in values)
-        data = Page(text, product["url"]).data if seen < .5 * len(values) else None
-        if data:  # a page that its scripts fill: the record as the site sends it is all there is to read
+        told_by = lambda t: sum(_plain(x) in _plain(t) or bool(re.fullmatch(r"\d+(?:\.\d+)?", x)) and float(x) in amounts for x in values)
+        data = Page(text, product["url"]).data if told_by(out) < .5 * len(values) else None
+        if data and told_by(json.dumps(data, ensure_ascii=False)) > told_by(out):  # a page that its scripts fill: the record as the site sends it is all there is to read
             out = out[-300:] + " | (from the page's script; whole amounts may be in cents) " + json.dumps(_brief(data), ensure_ascii=False)[:1150]
     else:
         rows, base = getattr(parser, "ROWS", None), product["url"].split("#")[0]

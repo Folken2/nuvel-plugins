@@ -60,7 +60,7 @@ class ShopifyParser(metaclass=Frozen):
         images = p.get("images") or []
         return {"title": p["title"], "type": p.get("product_type"), "price_min": min((cents(v["price"]) for v in p["variants"]), default=0),
                 "compare_at_price_max": max((cents(v.get("compare_at_price")) for v in p["variants"]), default=0), "available": any(v["available"] for v in variants),
-                "options": p.get("options") or [], "variants": variants, "featured_image": images[0]["src"] if images else None, "published_at": p.get("published_at"),
+                "options": p.get("options") or [], "variants": variants, "featured_image": images[0]["src"] if images else None, "images": [i["src"] for i in images], "published_at": p.get("published_at"),
                 "tags": p.get("tags") or [], "description": p.get("body_html")}
 
     def _collection(self, url):
@@ -105,7 +105,7 @@ class ShopifyParser(metaclass=Frozen):
             "colors": values(r"colou?r|couleur", js["variants"]), "sizes": values(size, js["variants"]),
             "sizes_available": values(size, [v for v in js["variants"] if v["available"]]),
             "skus": [v["sku"] for v in js["variants"]], "published_at": js.get("published_at"), "tags": js.get("tags") or [],
-            "image": urljoin(url, image) if image else None,
+            "image": urljoin(url, image) if image else None, "images": [urljoin(url, i) for i in js.get("images") or [] if isinstance(i, str)],
             "description": " ".join(visible_lines(js.get("description") or "")),
         }
         read = Page(page, url)

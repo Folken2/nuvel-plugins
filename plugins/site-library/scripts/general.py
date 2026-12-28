@@ -298,6 +298,8 @@ class PageParser(metaclass=Frozen):
         record = {f: page.find(f)[0] for f in self.FIELDS}
         first = next(iter(record))
         record[first] = record[first] or page.title  # the first column names the record
+        if any(key(f) in ("image", "photo", "picture") for f in self.FIELDS):  # kept beside the columns, for `--gallery`
+            record.setdefault("images", page.images)
         return record
 
     def _finish(self, page, record):
@@ -363,6 +365,6 @@ def product(page):
     return {
         "title": page.title, "category": category or page.fact("category"), "price": now, "price_original": before, "currency": currency,
         "available": page.available, "colors": page.options("colors"), "sizes": page.options("sizes"), "style_ref": str(ref) if ref else None,
-        "composition": page.composition, "origin": page.fact("origin"), "image": page.image,
+        "composition": page.composition, "origin": page.fact("origin"), "image": page.image, "images": page.images,
         "description": flat(page.schema.get("description")) if page.schema else None,
     }

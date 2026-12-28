@@ -737,3 +737,14 @@ def test_the_standard_price_beside_a_final_one_is_the_old_one() -> None:
 
 def test_a_page_with_only_a_delivery_banner_has_no_price() -> None:
     assert Page("<body><div>Free delivery on orders over €500.00</div><h1>Our shop</h1><p>Open daily.</p></body>", "http://a.example/pages/shop").prices()[0] is None
+
+
+def test_the_second_reading_shows_the_page_not_the_themes_settings() -> None:
+    """A page that says it all keeps its text, though the record carries stock codes and tags nobody sees and a script holds JSON."""
+    import witness
+    url = "http://a.example/p/coat"
+    page = ('<html><body><main><h1>Wool coat</h1><p>99,95 €</p><p>Color: Black</p></main><script>Shopify.theme = {"name": "Theme/main", "id": 177, "schema_name": "Apollo", "schema_version": "1.0.0", "role": "main"};</script>'
+            "</body></html>")
+    record = {"title": "Wool coat", "price": 99.95, "colors": ["Black"], "url": url, "skus": [f"C-{i}" for i in range(9)], "tags": ["w26", "new-in", "outer"]}
+    said = witness.shown(record, {url: page}, None, [])
+    assert "99,95 €" in said and "Theme/main" not in said

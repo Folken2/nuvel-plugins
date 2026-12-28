@@ -677,6 +677,8 @@ class Page(metaclass=Frozen):
             return (urljoin(self.url, a.get("href")) if a else self.url), "address"
         if k in ("image", "photo", "picture"):
             return self.image, "image"
+        if k in ("images", "photos", "pictures", "gallery"):
+            return self.images, "gallery"
         if k == "currency":
             currency = self.prices()[2]
             return (currency, "price") if currency else (None, None)
@@ -743,6 +745,14 @@ class Page(metaclass=Frozen):
                     return urljoin(self.url, src)
             return None
         return self._once("image", make)
+
+    @property
+    def images(self):
+        """Every picture of the record, the main one first."""
+        def make():
+            from gallery import gallery
+            return gallery(self)
+        return self._once("images", make)
 
     @property
     def category(self):

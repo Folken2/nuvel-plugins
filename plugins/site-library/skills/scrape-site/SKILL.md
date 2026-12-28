@@ -1,6 +1,6 @@
 ---
 name: scrape-site
-description: Read all the records of a website into a table and save the way to do it, so any later session or agent reuses it. Works for online stores (prices, sales, colors, sizes, fabrics, photos) and any other site that lists things - job ads, events, properties, recipes, directories, articles, tables. Use when the user gives a URL and wants its data, or says "scrape this", "crawl this shop", "extract all the listings", "scrapea esta web", "extrae los productos", asks to refresh a site read earlier, corrects a value that was read wrong, or asks which sites are already solved. Not for reading one page, or for pages behind a login. To analyze stores already crawled, use compare-stores.
+description: Read all the records of a website, show them in a visual dashboard, and save the way to do it, so any later session or agent reuses it. Works for online stores (prices, sales, colors, sizes, fabrics, photos) and any other site that lists things - job ads, events, properties, recipes, directories, articles, tables. Use when the user gives a URL and wants its data, or says "scrape this", "crawl this shop", "extract all the listings", "scrapea esta web", "extrae los productos", asks to refresh a site read earlier, corrects a value that was read wrong, or asks which sites are already solved. Not for reading one page, or for pages behind a login. To analyze stores already crawled, use compare-stores.
 ---
 
 # Scrape a site
@@ -41,9 +41,9 @@ Once the user agrees: `save URL --notes "..." --seen '[{...}, {...}]'`, with you
 
 ## 3. Crawl
 
-`crawl URL` in the background. It first re-reads the known records of a saved site, so nothing needs approval again. It ends with a CSV in `scout-data/reports/` and what changed since the last crawl. If interrupted, run it again to resume.
+`crawl URL` in the background. It first re-reads the known records of a saved site, so nothing needs approval again. It ends with what changed since the last crawl. If interrupted, run it again to resume.
 
-Then it downloads the main photo of each record to `scout-data/images/<site>/`; the CSV's `image_file` says which is whose. Photos already there are not asked for again. `--no-photos` leaves them out, when the user doesn't want them. `photos URL` gets what is missing from the last crawl, without reading the records again: use it to go on after `PHOTOS STOPPED`, or for a site crawled before.
+Then it downloads the main photo of each record to `scout-data/images/<site>/`; each named after its record. Photos already there are not asked for again. `--no-photos` leaves them out, when the user doesn't want them. `--gallery`, on `crawl` or `photos`, gets every photo of each record instead of the main one, listed in `image_files`: use it when the user asks for all the photos, and tell them first how long the test said it takes. `photos URL` gets what is missing from the last crawl, without reading the records again: use it to go on after `PHOTOS STOPPED`, or for a site crawled before.
 
 Several sites can run at the same time, one command each.
 
@@ -51,7 +51,11 @@ Several sites can run at the same time, one command each.
 - `PHOTOS REFUSED`: the image host said no. The records are fine; tell the user.
 - Any other `STOPPED`: the site is down or refusing. Never repair a parser to get past it.
 
-Tell the user how many records were read, failed, or are gone, how many have a photo, and where the file and the photos are.
+## 4. Show it
+
+The dashboard is what the user gets: a page with every record, its photos, search and filters, and for stores also prices, colors, fabrics and the home page's campaigns. Build and publish it after every crawl, without being asked: see [references/dashboard.md](references/dashboard.md).
+
+Then tell the user in a few lines how many records were read, failed or are gone, how many have a photo, and what stands out, with the link. End by asking whether they also want the data as a file, CSV or Excel. Only when they say yes, or asked for a file from the start: `export URL --format csv` or `--format xlsx`, and give them that file. The photos are in `scout-data/images/<site>/`; offer those too when the job is about pictures.
 
 `scout.py save URL --notes "..." --seen '...' && scout.py crawl URL` works as one command when the user has already approved.
 
