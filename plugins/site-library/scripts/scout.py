@@ -185,6 +185,11 @@ class Fetcher:
         host = site_key(url)
         return (host == self.host or host.endswith("." + self.host)) and urlsplit(url).scheme in ("http", "https")
 
+    def closed(self, url):
+        """Whether a robots.txt already read closes this address."""
+        rules = self._robots if site_key(url) == self.host else self._others.get(site_key(url))
+        return bool(rules) and not rules.allowed(url)
+
     def _get(self, url, binary=False):
         asked, kept = url, None
         for _ in range(6):
@@ -884,13 +889,14 @@ def cmd_draft(a, workdir):
     if f.robots.signals:
         print("Tell the user before a full crawl. The site's content signals:", "; ".join(f.robots.signals))
     source, info = draft.draft(f, f.robots, a.url, fields, a.data)
+    closed = [x for x in info.get("addresses", []) if f.closed(urljoin(info["url"], x))]
     if not source:
         print("Could not tell where the records are.")
         if info.get("empty"):
             print("The page is empty without JavaScript, and running it in Chrome did not show the records." if info.get("rendered") else "No Chrome was found to run its JavaScript.")
             print("Addresses named in its scripts:" if info["addresses"] else "Its scripts name no data address.")
         for x in info.get("addresses", []):
-            print("  data", x)
+            print("  data", x + (" (closed by robots.txt: leave it)" if x in closed else ""))
         for rx, n, first in info.get("links", []):
             print(f"  {n} links like {first}")
         print("Next: `look URL` on one record's page, then `draft URL --data ADDRESS` or write the parser.")
@@ -898,6 +904,8 @@ def cmd_draft(a, workdir):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(source, encoding="utf-8")
     print(source.rstrip() + "\n")
+    if closed:
+        print(f"CHECK: robots.txt closes {', '.join(closed[:5])}, named in the site's scripts. Left out: if the records are there, tell the user; don't read them another way.")
     a.allow_missing, a.sure = a.allow_missing or [], a.sure
     return run_test(f, a, workdir, info.get("total"))
 
