@@ -826,7 +826,10 @@ def run_test(f, a, workdir, total=None):
         print(f"On sale: {sum(1 for p in products if p['price_original'])} of {len(products)}. Banners: {len(banners)}. All sampled records: {kept / (f.key + '.json')}")
     if len(items) > 60:
         left = sum(1 for x in items if x.get("record") is None) * (max(1, (total or 0) / len(items)) if partial else 1)
-        print(f"A full crawl takes about {max(1, round(left * (f._delay + .4) / 60))} min.")
+        import photos
+        pictures = sum(1 for p in products if photos.address(p)) / max(1, len(products)) * len(items) * (max(1, (total or 0) / len(items)) if partial else 1)
+        minutes = lambda n: max(1, round(n * (f._delay + .4) / 60))
+        print(f"A full crawl takes about {minutes(left)} min" + (f", and the photos {minutes(pictures)} more the first time." if pictures else "."))
     if witnesses:
         witness.ask(witnesses, columns)
     return 0 if ok else 1
@@ -1250,13 +1253,43 @@ def cmd_crawl(a, workdir):
     if complete:
         previous = db.execute("SELECT id FROM run WHERE start_url=? AND id<? AND finished IS NOT NULL ORDER BY id DESC", (a.url, run)).fetchone()
         items, columns = run_items(db, run), columns_of(parser)
-        file = workdir / "reports" / f"{f.key}.csv"
-        write_rows(file, items.values(), [*columns, "url"] if columns else ["site", *PRODUCT_COLUMNS])
-        print(f"{len(items)} records in {file}")
+        print(f"{len(items)} records in {write_records(items, columns, a.url, f.key, workdir)}", flush=True)
         if previous:
             d = diff(db, run, previous[0])
-            print(f"Since the last crawl: {len(d['new'])} new, {len(d['removed'])} removed, {len(d['changes'] if columns else d['price_changes'])} changed")
+            print(f"Since the last crawl: {len(d['new'])} new, {len(d['removed'])} removed, {len(d['changes'] if columns else d['price_changes'])} changed", flush=True)
+        if not a.no_photos:
+            write_records(items, columns, a.url, f.key, workdir, download=True)
     return 0 if complete else 1
+
+
+def write_records(items, columns, url, key, workdir, download=False):
+    """The CSV of a crawl. `download` first gets the photos that are not here yet."""
+    import photos
+    album, file = photos.Photos(url, workdir, key), workdir / "reports" / f"{key}.csv"
+    records = [{"site": key, **r} for r in items.values()]
+    try:
+        if download:
+            album.collect(records, f"scout.py photos {url}")
+    finally:  # stopped halfway, the table still names the photos that are here
+        album.label(records)
+        seen = any(photos.address(r) for r in records)
+        write_rows(file, records, [*columns, *(["image_file"] if seen else []), "url"] if columns else ["site", *PRODUCT_COLUMNS])
+    return file
+
+
+def cmd_photos(a, workdir):
+    """Download the photos of the last crawl that are not here yet."""
+    make, _, _ = load_parser(a.key, workdir)
+    db = open_db(workdir)
+    row = db.execute("SELECT id FROM run WHERE site=? AND start_url=? AND finished IS NOT NULL ORDER BY id DESC", (a.key, a.url)).fetchone()
+    if not row:
+        raise ScoutError("No finished crawl of this address yet.")
+    items = run_items(db, row[0])
+    import photos
+    if not any(photos.address(r) for r in items.values()):
+        raise ScoutError("These records have no image column. To add one: `draft URL --again --fields ...,image`.")
+    write_records(items, columns_of(make(None)), a.url, a.key, workdir, download=True)
+    return 0
 
 
 def cell(v):
@@ -1274,7 +1307,7 @@ def write_rows(file, rows, cols):
 
 
 PRODUCT_COLUMNS = ["title", "style_ref", "category", "category_group", "price", "price_original", "discount_pct", "currency", "available",
-                   "colors", "color_groups", "sizes", "sizes_available", "composition", "fibres", "origin", "published_at", "tags", "url", "image"]
+                   "colors", "color_groups", "sizes", "sizes_available", "composition", "fibres", "origin", "published_at", "tags", "url", "image", "image_file"]
 
 
 def run_items(db, run):
@@ -1310,9 +1343,11 @@ def cmd_report(a, workdir):
             unmapped[kind][value] += 1
         return table.get(value, value)
 
+    import photos
     for (site, start), history in runs.items():
         items = run_items(db, history[0][0])
         products = list(items.values())
+        photos.Photos(start, workdir, site).label(products)
         if products and "discount_pct" not in products[0]:
             result[start] = {"start_url": start, "crawled": history[0][1], "records": len(products), "rows": str(out_dir / f"{site}.csv")}
             if len(history) > 1:
@@ -1384,7 +1419,7 @@ def main(argv=None):
     ap.add_argument("--workdir", type=Path, default=Path("scout-data"))
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, fn in (("draft", cmd_draft), ("look", cmd_look), ("inspect", cmd_inspect), ("test", cmd_test), ("check", cmd_check), ("save", cmd_save),
-                     ("correct", cmd_correct), ("repair", cmd_repair), ("crawl", cmd_crawl)):
+                     ("correct", cmd_correct), ("repair", cmd_repair), ("crawl", cmd_crawl), ("photos", cmd_photos)):
         s = sub.add_parser(name, help=(fn.__doc__ or "").split("\n")[0] or None)
         s.add_argument("url")
         s.set_defaults(fn=fn)
@@ -1404,6 +1439,8 @@ def main(argv=None):
             s.add_argument("--notes", help="what is particular to this site, in your own words")
             s.add_argument("--seen", metavar="JSON", help="your own reading of the records the test showed: a JSON list, or a file with one")
             s.add_argument("--accept-changes", action="store_true", help="replace the known records; only after the user agrees")
+        elif name == "crawl":
+            s.add_argument("--no-photos", action="store_true", help="leave out the photos; `photos URL` gets them later")
         elif name == "correct":
             s.add_argument("--field", required=True)
             s.add_argument("--value", required=True)

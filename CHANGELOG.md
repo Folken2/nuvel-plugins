@@ -2,6 +2,25 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## site-library 0.4.0 - 2026-12-28
+
+### Added
+
+- **Photos are downloaded by default.** After a crawl, the main photo of each record is saved in
+  `scout-data/images/<site>/`, named after the record, and the CSV says which file is whose
+  (`image_file`). Stores always get them; on other sites Claude adds them when the records are
+  things people look at, such as properties or recipes, and not for job ads or tables.
+- Later crawls download only new photos. `crawl URL --no-photos` leaves them out, and
+  `photos URL` gets them for a site already crawled, without reading its records again.
+- Photos on a separate image host now work, under that host's own `robots.txt`. If it refuses,
+  the records are kept and you are told.
+
+### Fixed
+
+- The comparison page stopped when a store kept its photos on another host. It now uses the
+  photos the crawl downloaded.
+- The `site` column of a store's CSV was always empty.
+
 ## chief-of-staff 0.20.0 - 2026-12-28
 
 ### Added

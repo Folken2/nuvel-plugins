@@ -73,7 +73,7 @@ The page compares two stores: the user's own and one rival. Publish one page per
 ```
 
    Published pages load fonts from Google Fonts only. Name a licensed font first in the list and a close Google font after it; do not copy the font file. `own` must be dark enough for white text and `rival` light enough for dark text. Without this file the page is neutral black and white.
-5. Photos need Pillow: `python3 -m venv scout-data/.venv && scout-data/.venv/bin/pip install pillow` once. Then run in the background, about 1.5 seconds per product the first time (photos are cached):
+5. Photos need Pillow: `python3 -m venv scout-data/.venv && scout-data/.venv/bin/pip install pillow` once. The crawl already downloaded the photos; any it left out are fetched now, about 1.5 seconds each. Run in the background:
 
 ```
 scout-data/.venv/bin/python3 ../../scripts/scout.py page --own own.com --rival rival.com --mapping scout-data/mapping.json --findings scout-data/findings.json --brand scout-data/brand.json --lang es > scout-data/page.json
