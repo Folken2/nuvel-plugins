@@ -5,7 +5,7 @@ import json, re
 from urllib.parse import urljoin, urlsplit
 
 from pages import Page, dig, flat, group, key, names_for, number, unlabel, walk
-from scout import Frozen, HttpError, ScoutError
+from scout import Frozen, HttpError, OffSite, ScoutError
 
 NEXT = re.compile(r"(?:next|siguiente|suivante?|successiv[ao]|weiter|nächste|próxim[ao]|volgende|older|oudere|ältere|äldre|次へ|次の|次ページ|下一页|下一頁|다음|show more|load more|ver más|voir plus|afficher plus|mehr anzeigen|meer (?:tonen|laden)|carregar mais|mostra altri|vis flere|visa fler|næste|neste|nästa|následující|další|następna|więcej|sonraki|seuraava|далі|дальше|далее|следующая|напред|επόμεν\w*|tiếp|berikutnya|sljedeć\w*|naslednja|ďalšia|toliau|järgmine|»|›|→|>)", re.I)
 
@@ -149,7 +149,12 @@ class PageParser(metaclass=Frozen):
                 seen.add(start)
                 if len(seen) > self.MAX_PAGES:
                     raise ScoutError(f"Over {self.MAX_PAGES} list pages from {url}")
-                text, final = self.fetch.render(start) if self.RENDER else self.fetch.resolve(start)
+                try:
+                    text, final = self.fetch.render(start) if self.RENDER else self.fetch.resolve(start)
+                except OffSite:
+                    if start == url:
+                        raise
+                    break
                 seen.add(final)
                 page = Page(text, final)
                 self.read_lists.append(start)
