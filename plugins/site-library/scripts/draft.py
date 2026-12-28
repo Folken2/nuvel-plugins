@@ -6,8 +6,8 @@ from collections import Counter, defaultdict
 from urllib.parse import urljoin, urlsplit
 
 from general import PageParser, biggest_list, next_page, page_links, path_of, tables
-from pages import Page, flat, group, key, names_for, same, walk
-from scout import Blocked, HttpError, ScoutError
+from pages import PRODUCT, Page, _types, flat, group, key, names_for, same, walk
+from scout import Blocked, HttpError, OffSite, ScoutError
 
 TOTAL = re.compile(r"\b(\d{1,3}(?:[.,]\d{3})+|\d+)\s+(?:open |available )?(?:resultaten|peças|itens|véhicules?|annonces?|produkter|varor|varer|genstande|produktów|produktů|products?|items?|results?|productos?|artículos?|articles?|produits?|articoli|prodotti|produkte?|artikel|jobs?|offers?|ofertas?|offres?|listings?|events?|entries|records|resultados?|ergebnisse)\b", re.I)
 OUT_OF = re.compile(r"\b\d+\s*(?:a|-|–|to|bis|till|à|do|tot|al)\s*\d+\s*(?:de|of|von|av|di|z|sur|van|af|su)\s*(\d{1,3}(?:[.,]\d{3})+|\d+)\b", re.I)  # 1 to 20 of 54
@@ -53,13 +53,13 @@ def score(page, fields, whole=True):
     if fields:
         got = [f for f in fields if page.find(f)[0] not in (None, "", []) or f == fields[0] and page.title]
         return len(got) / len(fields)
-    sold = [x for x in page.schemas if x.get("@type") == "Product" and not same(flat(x.get("name")), page.title)]
+    now = page.prices()[0]
+    sold = [x for x in page.schemas if _types(x) & (PRODUCT if now is None else {"Product"}) and not same(flat(x.get("name")), page.title)]
     if whole and (len(sold) >= 3 or page.is_list and not page.schema.get("offers")):
         return 0
-    now = page.prices()[0]
-    if not page.title or now is None:
+    if not page.title or now is None and not _types(page.schema) & PRODUCT:
         return 0
-    return (2 + bool(page.image) + bool(page.category) + bool(page.schema or page.data or page.facts)) / 5
+    return (2 * (now is not None) + bool(page.image) + bool(page.category) + bool(page.schema or page.data or page.facts)) / 5
 
 
 def read_sitemaps(fetch, robots, start):
@@ -74,7 +74,7 @@ def read_sitemaps(fetch, robots, start):
         try:
             text = fetch.get(s)
         except (HttpError, ScoutError) as e:
-            if isinstance(e, Blocked) and "robots.txt" not in str(e) and "leave" not in str(e):
+            if isinstance(e, Blocked) and "robots.txt" not in str(e):
                 raise
             continue
         locs = [x.replace("<![CDATA[", "").replace("]]>", "").replace("&amp;", "&").strip() for x in re.findall(r"<loc>\s*(.*?)\s*</loc>", text, re.S)]
@@ -92,7 +92,7 @@ def best_links(fetch, groups, fields, limit=5):
     """The address shape whose pages read like records: (score, regex, addresses, sample page)."""
     best = (0, None, [], None)
     for rx, found in groups[:limit]:
-        marks, sample, same_price = [], None, []
+        marks, sample, same_price, names = [], None, [], []
         kinds = {}  # one page for each way the address varies before its last part: /shop/lamps/a, /shop/product/b
         for u in found:
             kinds.setdefault(tuple(urlsplit(u).path.rstrip("/").split("/")[:-1]), u)
@@ -101,11 +101,12 @@ def best_links(fetch, groups, fields, limit=5):
                 sample = Page(fetch.get(u), u)
                 mark = score(sample, fields)
                 same_price.append((sample.prices()[0], sample.image) if not fields else None)
+                names.append(flat(sample.schema.get("name")))
                 if fields and mark and repeated(sample, fields)[0] >= mark:  # a page that repeats records is another list
                     marks = [0]
                     break
                 marks.append(mark)
-            except HttpError:
+            except (HttpError, OffSite):
                 marks.append(0)
             except Blocked as e:  # robots.txt closes this one link: leave it, the rest of the site is open
                 if "robots.txt disallows" not in str(e):
@@ -115,12 +116,35 @@ def best_links(fetch, groups, fields, limit=5):
         mark = sum(marks) / len(marks)
         if not fields and len(same_price) > 1 and len(set(same_price)) == 1 and same_price[0][0] is not None:
             mark *= .4  # "Shipping 25.00" on every page of the site
+        if not fields and len(names) > 1 and len(set(map(str, names))) == 1 and all(p[0] is None for p in same_price):
+            mark = 0
         part = best[1] and set(found) < set(best[2])  # one category of what the wider shape covers has to read much better
         if mark > best[0] + (.21 if part else .01):
             best = (mark, rx, found, sample)
         if mark >= .99:
             break
     return best
+
+
+def families(fetch, groups, best):
+    """`best`, or the pages of the families when it found those of their single articles: a family names all its articles."""
+    up = best[3].schema.get("isVariantOf") if best[3] and best[3].prices()[0] is None else None
+    up = up.get("url") if isinstance(up, dict) else None
+    where = lambda u: path_of(urljoin(best[3].url, u)).rstrip("/")
+    rx, found = next(((rx, found) for rx, found in groups if up and where(up) in map(where, found)), (None, []))
+    if not found or set(found) & set(best[2]):
+        return best
+    pages = []
+    for u in dict.fromkeys([found[0], found[len(found) // 2], found[-1]]):
+        try:
+            pages.append(Page(fetch.get(u), u))
+        except (HttpError, OffSite):
+            continue
+        except Blocked as e:
+            if "robots.txt disallows" not in str(e):
+                raise
+    whole = [p for p in pages if "ProductGroup" in _types(p.schema)]
+    return (best[0], rx, found, whole[0]) if whole and all(score(p, None) for p in pages) else best
 
 
 def repeated(page, fields):
@@ -193,7 +217,7 @@ def script_addresses(fetch, page):
     for src in [s for s in own if urlsplit(s).netloc == urlsplit(page.url).netloc][:6]:
         try:
             texts.append(fetch.get(src))
-        except HttpError:
+        except (HttpError, OffSite):
             continue
     routes = []
     for t in texts:
@@ -202,6 +226,11 @@ def script_addresses(fetch, page):
             address = re.sub(r"\$\{(\w+)\}", lambda x: named.get(x.group(1), x.group()), m.group(1))
             address = re.sub(r"\$\{[^}]*?(\w+)(?:\([^}]*)?\}", r"{\1}", address) + (f"{{{m.group(2)}}}" if m.group(2) else "")
             if re.search(r"\.(?:js|css|png|svg|jpg|webp|woff2?)\b|^//?$", address):
+                continue
+            try:
+                if not fetch.ours(urljoin(page.url, address)):
+                    continue
+            except ValueError:
                 continue
             if re.search(r"\bapi\b|/v\d|json|graphql|ajax", address):
                 out.append(address)
@@ -216,14 +245,14 @@ def paged(fetch, url, address, items):
     for name, second in (("page={page}", "page=2"), ("offset={offset}", f"offset={len(items)}")):
         try:
             other = biggest_list(json.loads(fetch.get(urljoin(url, address + sign + second))))[1]
-        except (HttpError, ValueError):
+        except (HttpError, OffSite, ValueError):
             continue
         if other and other[0] != items[0]:
             return address + sign + name
     return None
 
 
-def from_data(fetch, url, addresses, fields):
+def from_data(fetch, url, addresses, fields, chosen=False):
     """Try the listed JSON addresses: settings for a JSON-backed site, or None."""
     lists = []
     for a in addresses:
@@ -232,6 +261,10 @@ def from_data(fetch, url, addresses, fields):
             continue
         try:
             data = json.loads(fetch.get(urljoin(url, shape.replace("{page}", "1").replace("{offset}", "0"))))
+        except OffSite:
+            if chosen:
+                raise
+            continue
         except (HttpError, ValueError):
             continue
         items = biggest_list(data)[1]
@@ -257,7 +290,7 @@ def from_data(fetch, url, addresses, fields):
             for k in names:
                 try:
                     data = json.loads(fetch.get(urljoin(url, template % k).replace("{%s}" % k, str(items[0][k]))))
-                except (HttpError, ValueError):
+                except (HttpError, OffSite, ValueError):
                     continue
                 if isinstance(data, dict) and len(json.dumps(data)) > len(json.dumps(items[0])):
                     out["RECORD"] = template % k
@@ -301,7 +334,7 @@ def naming(fetch, urls, fields):
     for u in dict.fromkeys([urls[0], urls[len(urls) // 2], urls[-1]]):
         try:
             pages.append(Page(fetch.get(u), u))
-        except (HttpError, Blocked) as e:
+        except (HttpError, OffSite, Blocked) as e:
             if isinstance(e, Blocked) and "robots.txt disallows" not in str(e):
                 raise
             continue
@@ -352,7 +385,7 @@ def one_step_away(fetch, page, url, best, names):
         tried.add(u)
         try:
             inner = page_links(Page(fetch.get(u), u))
-        except (HttpError, Blocked) as e:
+        except (HttpError, OffSite, Blocked) as e:
             if isinstance(e, Blocked) and "robots.txt" not in str(e):
                 raise
             continue
@@ -403,7 +436,7 @@ class Rendered:
     """Pages after their JavaScript ran, behind the same two calls the rest of this file uses."""
 
     def __init__(self, fetch):
-        self.fetch, self.resolve = fetch, fetch.render
+        self.fetch, self.resolve, self.ours = fetch, fetch.render, fetch.ours
 
     def get(self, url):
         return self.fetch.render(url)[0]
@@ -416,7 +449,7 @@ def draft(fetch, robots, url, fields, data=None, rendered=False):
     settings = {"FIELDS": {key(f): .8 for f in fields}} if fields else {}
     names = [key(f) for f in fields]
     if data:
-        found = from_data(fetch, url, [data], names)
+        found = from_data(fetch, url, [data], names, chosen=True)
         if not found:
             raise ScoutError(f"No list of records in the JSON at {data}")
     if not data and not fields and re.search(r"cdn\.shopify\.com|\bShopify\.(?:shop|currency|theme|routes)\b|shopify-section", text):
@@ -432,10 +465,17 @@ def draft(fetch, robots, url, fields, data=None, rendered=False):
                 maps = read_sitemaps(fetch, robots, url)
                 where = {u: s for s, urls in maps for u in urls}
                 best = best_links(fetch, patterns(list(where)), names)
+                if best[0] and not fields:
+                    articles = best
+                    for s in dict.fromkeys(where.values()):
+                        if best is articles:
+                            best = families(fetch, patterns([u for u in where if where[u] == s]), articles)
                 if best[0]:
                     settings.update(LINKS=best[1], SITEMAPS=[path_of(s) for s in dict.fromkeys(where[u] for u in best[2])])
             if not best[0]:
-                best = best_links(fetch, patterns(page_links(page)), names)
+                groups = patterns(page_links(page))
+                best = best_links(fetch, groups, names)
+                best = best if fields else families(fetch, groups, best)
             if best[0] < .5 and not fields and here[0] < .5:
                 here = max(here, on_this_page(page, names), key=lambda x: x[0])
         found = None
@@ -468,7 +508,7 @@ def draft(fetch, robots, url, fields, data=None, rendered=False):
                         read = Page("", u, scope=group(rows[-1])) if rows else None
                         full = not names or read and sum(read.find(f)[0] not in (None, "") for f in names[1:]) >= .5 * here[0] * len(names[1:])
                         more += [u] if full and len(rows) >= max(3, len(page.dom.select(here[1]["ROWS"])) / 3) else []
-                    except (HttpError, Blocked) as e:
+                    except (HttpError, OffSite, Blocked) as e:
                         if isinstance(e, Blocked) and "robots.txt disallows" not in str(e):
                             raise
                         continue

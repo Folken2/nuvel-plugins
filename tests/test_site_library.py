@@ -102,8 +102,8 @@ class StoreCase(unittest.TestCase):
 class CrawlTest(StoreCase):
     def test_fetcher_refuses(self):
         f = scout.Fetcher(self.url)
-        for path in ("secret/x", "sneaky", "away"):
-            with self.assertRaises(scout.Blocked, msg=path):
+        for path, why in (("secret/x", scout.Blocked), ("sneaky", scout.Blocked), ("away", scout.OffSite)):
+            with self.assertRaises(why, msg=path):
                 f.get(self.url + path)
         self.assertNotIn("/secret/x", Site.hits)
 

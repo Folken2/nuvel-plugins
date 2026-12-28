@@ -5,7 +5,7 @@ import html, json, os, re
 from urllib.parse import urljoin, urlsplit
 
 from pages import Page, names_for
-from scout import Blocked, Frozen, HttpError, ScoutError, visible_lines
+from scout import Blocked, Frozen, HttpError, OffSite, ScoutError, visible_lines
 
 
 def _shared(skus):
@@ -38,7 +38,7 @@ class ShopifyParser(metaclass=Frozen):
             address = f"{base}/products.json?limit=250&page={page}"
             try:
                 items = json.loads(self.fetch.get(address)).get("products") or []
-            except (HttpError, ValueError):
+            except (HttpError, OffSite, ValueError):
                 return []  # this store has no such list
             except Blocked as e:
                 if "robots.txt" in str(e):

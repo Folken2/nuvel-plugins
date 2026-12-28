@@ -7,6 +7,7 @@ from urllib.parse import urljoin, urlsplit
 from dom import SILENT, Node, dom
 from scout import Frozen
 
+PRODUCT = {"Product", "ProductGroup"}
 SYMBOLS = {"€": "EUR", "£": "GBP", "$": "USD", "¥": "JPY", "₹": "INR", "zł": "PLN", "kr": "SEK", "CHF": "CHF", "R$": "BRL", "₺": "TRY", "Kč": "CZK", "US$": "USD", "A$": "AUD", "C$": "CAD", "円": "JPY", "₩": "KRW", "원": "KRW", "₽": "RUB", "₴": "UAH", "₫": "VND", "฿": "THB", "₪": "ILS", "lei": "RON", "TL": "TRY", "Ft": "HUF", "Rs": "INR", "R": "ZAR", "Rs.": "INR",
            "NT$": "TWD", "HK$": "HKD", "S$": "SGD", "NZ$": "NZD", "AU$": "AUD", "CA$": "CAD", "MX$": "MXN", "Rp": "IDR", "RM": "MYR", "S/": "PEN", "din": "RSD", "дин": "RSD", "лв": "BGN", "ден": "MKD", "KSh": "KES", "грн": "UAH", "руб": "RUB",
            "₦": "NGN", "₱": "PHP", "₸": "KZT", "₾": "GEL", "₲": "PYG", "₡": "CRC", "₵": "GHS", "৳": "BDT", "₭": "LAK", "֏": "AMD", "₼": "AZN", "៛": "KHR", "₮": "MNT", "Dhs": "AED", "元": "CNY", "ر.س": "SAR", "د.إ": "AED"}
@@ -839,11 +840,17 @@ class Page(metaclass=Frozen):
                     live = []
             now = before = currency = None
             offers = self.schema.get("offers") if self.schema else None
+            family = not offers and bool(self.schema.get("hasVariant"))
+            if family:
+                each = [v["offers"] if isinstance(v["offers"], list) else [v["offers"]] for v in _dicts(self.schema.get("hasVariant")) if isinstance(v, dict) and v.get("offers")]
+                costs = [(min(p), i) for i, x in enumerate(each) if (p := [n for o in x if isinstance(o, dict) for n in [_offer_price(o)] if n is not None])]
+                offers = each[min(costs)[1]] if costs else None
+                family = bool(costs)
             for o in offers if isinstance(offers, list) else [offers]:
                 if isinstance(o, dict):
                     spec = o.get("priceSpecification")
-                    spec = spec if isinstance(spec, list) else [spec] if isinstance(spec, dict) else []
-                    v = number(o.get("lowPrice") or o.get("price") or (spec[0].get("price") if spec and isinstance(spec[0], dict) else None))
+                    spec = _dicts(spec)
+                    v = _offer_price(o)
                     if v is not None and (now is None or v < now):
                         now, currency = v, o.get("priceCurrency") or (spec[0].get("priceCurrency") if spec else None) or currency
                     for s in spec:
@@ -855,7 +862,7 @@ class Page(metaclass=Frozen):
                 now, before, currency = _json_prices(self.data, [x[0] for x in shown], self.cents)
             if now is None and live:
                 now, currency = live[0][0], live[0][1] if live[0][1] not in ("USD", "SEK") else None
-            if now is not None and not before:
+            if now is not None and not before and (not family or any(x[0] == now for x in live)):
                 before = next((x[0] for x in shown if x[2] and x[0] > now and x[0] < now * 20), None)
             told = self.meta("product:price:currency") or self.meta("og:price:currency") or self.meta("priceCurrency")
             if not currency:  # "$" is the dollar of whoever the shop is
@@ -1076,6 +1083,15 @@ def _devalue(flat_):
             return [at(x, depth + 1) for x in v]
         return v
     return at(0)
+
+
+def _dicts(v):
+    return v if isinstance(v, list) else [v] if isinstance(v, dict) else []
+
+
+def _offer_price(o):
+    spec = _dicts(o.get("priceSpecification"))
+    return number(o.get("lowPrice") or o.get("price") or (spec[0].get("price") if spec and isinstance(spec[0], dict) else None))
 
 
 def _types(x):

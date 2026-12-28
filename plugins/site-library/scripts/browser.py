@@ -10,7 +10,7 @@ import base64, ipaddress, json, os, select, shutil, signal, subprocess, tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from scout import Blocked, HttpError, NetworkError, ScoutError, USER_AGENT
+from scout import Blocked, HttpError, NetworkError, OffSite, ScoutError, USER_AGENT
 
 PLACES = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium",
           "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser", "/opt/pw-browsers/chromium"]
@@ -131,7 +131,7 @@ class Browser:
         if request["method"] == "GET" and kind in ("Document", "Script", "XHR", "Fetch"):
             try:
                 body = page[url] if url in page else self.kept[url] if url in self.kept else self.load(url, kind)
-            except (HttpError, NetworkError, ValueError, OSError):
+            except (HttpError, NetworkError, OffSite, ValueError, OSError):
                 pass
             except Blocked as e:
                 if "429" in str(e) or "asks to wait" in str(e):
@@ -152,8 +152,8 @@ class Browser:
     def load(self, url, kind):
         try:
             return self.fetcher._get(url)[0]
-        except Blocked as e:
-            if kind != "Script" or "leave" not in str(e):
+        except OffSite:
+            if kind != "Script":
                 raise
         # Many sites keep their own scripts at a content network. Only scripts, and never an address inside this network.
         host = urlsplit(url).hostname or ""
