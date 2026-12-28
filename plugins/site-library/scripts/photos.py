@@ -56,6 +56,24 @@ def address(record):
     return None
 
 
+def addresses(record, gallery):
+    """The main picture, and with `gallery` the others, which every record of a store or with an image column carries."""
+    from gallery import same_picture
+    main, others = address(record), next((record[k] for k in ("images", "photos", "pictures", "gallery") if isinstance(record.get(k), list)), [])
+    found = {same_picture(main): main} if main else {}
+    for v in others if gallery or not main else []:
+        url = urljoin(record["url"], v) if isinstance(v, str) and v else ""
+        if urlsplit(url).scheme in ("http", "https") and urlsplit(url).hostname:
+            found.setdefault(same_picture(url), url)
+    return list(found.values())[:None if gallery else 1]
+
+
+def shared(records):
+    """Pictures beside the main one that many records have: a size guide, a delivery banner."""
+    seen = Counter(u for r in records for u in addresses(r, True)[1:])
+    return {u for u, n in seen.items() if n >= 5 and n > .2 * len(records)}
+
+
 class Photos(scout.Fetcher):
     def __init__(self, start_url, workdir, key=None):
         self.start_url, self.folder = start_url, workdir / "images" / (key or scout.site_key(start_url))
@@ -127,27 +145,33 @@ class Photos(scout.Fetcher):
         return file
 
     def label(self, records):
-        """Writes each record's file, relative to the workdir, in `image_file`."""
+        """Writes each record's files, relative to the workdir: the main one in `image_file`, all of them in `image_files`."""
+        sites = shared(records)
         for r in records:
-            url = address(r)
-            file = self.kept(url) if url else None
-            r["image_file"] = file.relative_to(self.workdir).as_posix() if file else None
+            urls = [u for u in addresses(r, True) if u not in sites]
+            files = [self.kept(u) for u in urls]
+            r["image_file"] = files[0].relative_to(self.workdir).as_posix() if files and files[0] else None
+            r["image_files"] = [f.relative_to(self.workdir).as_posix() for f in files if f]
 
-    def collect(self, records, again):
+    def collect(self, records, again, gallery=False):
         """Downloads what is missing and says how it went. Never raises for a picture: the records are already read."""
-        wanted = {}
+        wanted, sites = {}, shared(records) if gallery else set()
         for r in records:
-            if address(r):
-                wanted.setdefault(address(r), r)
-        todo = [(u, r) for u, r in wanted.items() if not self.kept(u)]
+            name = next((v for k, v in r.items() if k not in ("site", "url") and isinstance(v, str) and v and "/" not in v[:12]), "")
+            for i, u in enumerate(addresses(r, gallery)):
+                if u not in sites:
+                    wanted.setdefault(u, (r["url"], f"{name[:50]} {i + 1}" if i else name))
+        todo = [(u, *x) for u, x in wanted.items() if not self.kept(u)]
+        if gallery and not any(isinstance(r.get("images"), list) for r in records):
+            print("These records were read before galleries were kept: `crawl URL --gallery` reads them again.")
         if not wanted:
             return
         if todo:
             print(f"Downloading {len(todo)} photos, about {max(1, round(len(todo) * (scout.MIN_DELAY + .4) / 60))} min", flush=True)
         failed, stopped, bad, gone = [], None, 0, 0
-        for i, (u, r) in enumerate(todo, 1):
+        for i, (u, page_url, name) in enumerate(todo, 1):
             try:
-                self.take(u, r["url"], next((v for k, v in r.items() if k not in ("site", "url") and isinstance(v, str) and v and v != u), ""))
+                self.take(u, page_url, name)
                 bad = gone = 0
             except scout.Blocked as e:
                 failed.append(str(e))
@@ -165,6 +189,8 @@ class Photos(scout.Fetcher):
                 break
             if i % 25 == 0:
                 print(f"{i}/{len(todo)} photos", flush=True)
+        if sites:
+            print(f"Left out {len(sites)} pictures that many records share, such as {min(sites)}")
         have = sum(1 for u in wanted if self.kept(u))
         print(f"{have} of {len(wanted)} photos in {self.folder}")
         for host, why in self.closed.items():

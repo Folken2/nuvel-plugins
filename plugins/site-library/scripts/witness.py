@@ -45,7 +45,7 @@ def shown(product, pages, parser, items):
         spots = [i for i, x in enumerate(lines) if name and name.lower() in x.lower()]
         start = max(0, (spots[1] if len(spots) > 1 and spots[1] - spots[0] < 8 else spots[0] if spots else 0) - 14)
         out = " | ".join(lines[start:start + 90])
-        values = [str(x) for k, v in product.items() if k not in ("url", "image", "currency", "fibres") for x in (v if isinstance(v, list) else [v]) if x not in (None, "", True, False)][1:]
+        values = [str(x) for k, v in product.items() if k not in ("url", "image", "images", "currency", "fibres") for x in (v if isinstance(v, list) else [v]) if x not in (None, "", True, False)][1:]
         amounts = {v for v, _ in money(out)}
         seen = sum(_plain(x) in _plain(out) or bool(re.fullmatch(r"\d+(?:\.\d+)?", x)) and float(x) in amounts for x in values)
         data = Page(text, product["url"]).data if seen < .5 * len(values) else None

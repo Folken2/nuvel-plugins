@@ -388,7 +388,7 @@ def load_parser(key, workdir):
             raise ScoutError(f"No parser for {key}. Write {path} first.")
         path = folder / "parser.py"
     digest = hashlib.sha256(path.read_bytes())
-    for shared in ("shopify.py", "scout.py", "sandbox.py", "general.py", "pages.py", "dom.py", "browser.py"):
+    for shared in ("shopify.py", "scout.py", "sandbox.py", "general.py", "pages.py", "dom.py", "browser.py", "gallery.py"):
         digest.update((ROOT / "scripts" / shared).read_bytes())
     try:
         cls = sandbox.load(path)
@@ -830,6 +830,9 @@ def run_test(f, a, workdir, total=None):
         pictures = sum(1 for p in products if photos.address(p)) / max(1, len(products)) * len(items) * (max(1, (total or 0) / len(items)) if partial else 1)
         minutes = lambda n: max(1, round(n * (f._delay + .4) / 60))
         print(f"A full crawl takes about {minutes(left)} min" + (f", and the photos {minutes(pictures)} more the first time." if pictures else "."))
+        each = sum(len(photos.addresses(p, True)) for p in products) / max(1, len(products))
+        if pictures and each > 1.2:
+            print(f"The records have about {each:.0f} photos each: all of them, with --gallery, take about {minutes(each * pictures)} min.")
     if witnesses:
         witness.ask(witnesses, columns)
     return 0 if ok else 1
@@ -1258,22 +1261,23 @@ def cmd_crawl(a, workdir):
             d = diff(db, run, previous[0])
             print(f"Since the last crawl: {len(d['new'])} new, {len(d['removed'])} removed, {len(d['changes'] if columns else d['price_changes'])} changed", flush=True)
         if not a.no_photos:
-            write_records(items, columns, a.url, f.key, workdir, download=True)
+            write_records(items, columns, a.url, f.key, workdir, download=True, gallery=a.gallery)
     return 0 if complete else 1
 
 
-def write_records(items, columns, url, key, workdir, download=False):
-    """The CSV of a crawl. `download` first gets the photos that are not here yet."""
+def write_records(items, columns, url, key, workdir, download=False, gallery=False):
+    """The CSV of a crawl. `download` first gets the photos that are not here yet: the main one of each record, or with `gallery` all."""
     import photos
     album, file = photos.Photos(url, workdir, key), workdir / "reports" / f"{key}.csv"
     records = [{"site": key, **r} for r in items.values()]
     try:
         if download:
-            album.collect(records, f"scout.py photos {url}")
+            album.collect(records, f"scout.py photos {url}" + (" --gallery" if gallery else ""), gallery)
     finally:  # stopped halfway, the table still names the photos that are here
         album.label(records)
         seen = any(photos.address(r) for r in records)
-        write_rows(file, records, [*columns, *(["image_file"] if seen else []), "url"] if columns else ["site", *PRODUCT_COLUMNS])
+        more = ["image_files"] if any(len(r["image_files"]) > 1 for r in records) else []
+        write_rows(file, records, [*columns, *(["image_file"] if seen else []), *more, "url"] if columns else ["site", *PRODUCT_COLUMNS, *more])
     return file
 
 
@@ -1288,7 +1292,7 @@ def cmd_photos(a, workdir):
     import photos
     if not any(photos.address(r) for r in items.values()):
         raise ScoutError("These records have no image column. To add one: `draft URL --again --fields ...,image`.")
-    write_records(items, columns_of(make(None)), a.url, a.key, workdir, download=True)
+    write_records(items, columns_of(make(None)), a.url, a.key, workdir, download=True, gallery=a.gallery)
     return 0
 
 
@@ -1441,6 +1445,8 @@ def main(argv=None):
             s.add_argument("--accept-changes", action="store_true", help="replace the known records; only after the user agrees")
         elif name == "crawl":
             s.add_argument("--no-photos", action="store_true", help="leave out the photos; `photos URL` gets them later")
+        if name in ("crawl", "photos"):
+            s.add_argument("--gallery", action="store_true", help="every photo of each record, not only the main one")
         elif name == "correct":
             s.add_argument("--field", required=True)
             s.add_argument("--value", required=True)

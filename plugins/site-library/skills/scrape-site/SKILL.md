@@ -42,7 +42,7 @@ Once the user agrees: `save URL --notes "..." --seen '[{...}, {...}]'`, with you
 
 `crawl URL` in the background. It first re-reads the known records of a saved site, so nothing needs approval again. It ends with a CSV in `scout-data/reports/` and what changed since the last crawl. If interrupted, run it again to resume.
 
-Then it downloads the main photo of each record to `scout-data/images/<site>/`; the CSV's `image_file` says which is whose. Photos already there are not asked for again. `--no-photos` leaves them out, when the user doesn't want them. `photos URL` gets what is missing from the last crawl, without reading the records again: use it to go on after `PHOTOS STOPPED`, or for a site crawled before.
+Then it downloads the main photo of each record to `scout-data/images/<site>/`; the CSV's `image_file` says which is whose. Photos already there are not asked for again. `--no-photos` leaves them out, when the user doesn't want them. `--gallery`, on `crawl` or `photos`, gets every photo of each record instead of the main one, listed in `image_files`: use it when the user asks for all the photos, and tell them first how long the test said it takes. `photos URL` gets what is missing from the last crawl, without reading the records again: use it to go on after `PHOTOS STOPPED`, or for a site crawled before.
 
 Several sites can run at the same time, one command each.
 

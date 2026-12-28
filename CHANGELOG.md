@@ -2,6 +2,16 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## site-library 0.5.0 - 2026-12-28
+
+### Added
+
+- **All the photos of each record, when you ask.** Say "all the photos", or use `--gallery` with
+  `crawl` or `photos`. The CSV lists them in `image_files`, the main one first. Pictures of other
+  records are left out, and so are those that many records share, such as a size guide. The
+  default is still the main photo.
+- The test says how many photos the records have and how long downloading them all takes.
+
 ## site-library 0.4.0 - 2026-12-28
 
 ### Added

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "site-library",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Read any website that lists things (stores, jobs, events, properties, tables) into a spreadsheet, with their photos, politely, and save the way to do it so any later session or agent reuses it. It repairs itself when a site changes, and compares stores on pricing, sales, new products, fabrics and colors.",
   "author": {
     "name": "nuvel",

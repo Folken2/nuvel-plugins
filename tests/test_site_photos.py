@@ -169,3 +169,53 @@ def test_the_comparison_page_uses_the_photos_of_the_crawl(site: Site, cdn: Site,
     assert "sheet-0.webp" in made["files"] and made["products"] == 2
     assert len(made["without_photo"]) == 1 and "robots.txt" in made["without_photo"][0]
     assert [p for _, p in cdn.asked] == ["/robots.txt"]
+
+
+def pictures(body: str, head: str = "") -> list[str]:
+    from pages import Page
+    return [u.removeprefix("http://a.example") for u in Page(f"<html><head>{head}</head><body>{body}</body></html>", "http://a.example/p/1").images]
+
+
+OTHERS = '<section class="you-may-like"><a href="/p/2"><img src="/i/hat-1.jpg"></a><a href="/p/3"><img src="/i/bag-1.jpg"></a></section>'
+
+
+@pytest.mark.parametrize(("body", "want"), [
+    # a gallery beside the text, with thumbnails of the same pictures
+    ('<main><div class="photos"><div><img src="/i/coat-1.jpg"><img src="/i/coat-2.jpg"></div><ul><li><img src="/i/coat-1-100x100.jpg"><li><img src="/i/coat-2-100x100.jpg"></ul></div><div><h1>Coat</h1>€9</div>' + OTHERS + "</main>",
+     ["/i/coat-1.jpg", "/i/coat-2.jpg"]),
+    # links to the large version
+    ('<main><div><a href="/big/coat-1.jpg"><img src="/s/coat-1.jpg"></a><a href="/big/coat-2.jpg"><img src="/s/coat-2.jpg"></a></div><div><h1>Coat</h1></div></main>', ["/s/coat-1.jpg", "/big/coat-2.jpg"]),
+    # loose in the page, under the heading, with an icon and a drawing of another kind
+    ('<main><h1>Coat</h1><img class="shot" src="/i/coat-1.jpg"><img class="shot" src="/i/coat-2.jpg"><img src="/i/size-guide.png"><img class="shot" src="/i/icon-van.png">' + OTHERS + "</main>", ["/i/coat-1.jpg", "/i/coat-2.jpg"]),
+    # the widest of a srcset, and pictures told apart by their folder
+    ('<main><div><img src="/77/main.jpg"><img src="/78/main.jpg" srcset="/78/w300/main.jpg 300w, /78/w900/main.jpg 900w"></div><h1>Flat</h1></main>', ["/77/main.jpg", "/78/w900/main.jpg"]),
+    # one picture, and other records'
+    ('<main><div><img src="/i/coat-1.jpg"></div><h1>Coat</h1>' + OTHERS + "</main>", ["/i/coat-1.jpg"]),
+])
+def test_the_gallery_is_the_records_own(body: str, want: list[str]) -> None:
+    assert pictures(body) == want
+
+
+def test_a_gallery_in_the_pages_data() -> None:
+    schema = '<script type="application/ld+json">{"@type": "Product", "name": "Coat", "image": ["/i/a.jpg", {"@type": "ImageObject", "url": "/i/b.jpg"}, "/i/c.jpg"]}</script>'
+    assert pictures("<main><h1>Coat</h1></main>", schema) == ["/i/a.jpg", "/i/b.jpg", "/i/c.jpg"]
+
+
+def test_the_whole_gallery_when_asked(site: Site, tmp_path: Path) -> None:  # noqa: F811
+    homes(site, "/img/{i}-hall.jpg")
+    for i in range(24):
+        page = site.pages[f"/home/{i}-flat"]
+        site.pages[f"/home/{i}-flat"] = page.replace("<h1>", "<div>").replace("</h1>", "</div>", 1).replace("<dl>", f'<img src="/img/{i}-room.jpg"><img src="/img/plan-legend.jpg"><h1>Flat {i}</h1><dl>')
+        site.pages[f"/img/{i}-hall.jpg"], site.pages[f"/img/{i}-room.jpg"] = JPG + f"h{i}", JPG + f"r{i}"
+    site.pages["/img/plan-legend.jpg"] = JPG
+    assert "24 of 24 photos" in crawl(site, tmp_path)
+    assert "image_files" not in table(tmp_path)[0]
+    site.asked.clear()
+    code, out = run(tmp_path, "photos", site.url + "/homes", "--gallery")
+    assert code == 0 and "48 of 48 photos" in out and "Left out 1 pictures that many records share" in out, out
+    assert len(site.asked) == 25, "24 new photos and robots.txt"
+    for r in table(tmp_path):
+        i = r["title"].split()[-1]
+        main, second = r["image_files"].split("; ")
+        assert main == r["image_file"] and Path(second).name.startswith(f"flat-{i}-2-")
+        assert (tmp_path / second).read_bytes().endswith(f"r{i}".encode())
