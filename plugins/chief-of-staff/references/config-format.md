@@ -21,6 +21,7 @@ Part of the registry contract; folders, names and *Finding "the newest"* are in 
 - notify: needs-you-now
 - dashboard: <artifact link>          (once the dashboard exists)
 - dashboard.version: <plugin version that built it>
+- dashboard.skip: <page version>        (only if the user said no to that update)
 
 ## Priorities
 1. …

@@ -49,6 +49,10 @@ without them (`../../references/registry-layout.md`).
    "checklist"`. If `config` has a `dashboard` link, read that artifact first
    and publish to the same link (update in place); otherwise publish a new
    one. Don't add, drop or rename a connector or tool: the script decides.
+   Where publishing and permissions are two tools (an artifacts connector:
+   `publish_files`, then `declare_capabilities`), use both, on the same
+   artifact: a page that updates is published first, then its capabilities are
+   declared from the file, whole.
 5. **Record.** Write a new `config` (copy the newest in full) with
    `- dashboard: <link>` and `- dashboard.version: <the script's version>`.
    Skip it when both are already the same.
@@ -57,7 +61,32 @@ without them (`../../references/registry-layout.md`).
    Gmail, Google Calendar and Claude when they first open Mail, reply,
    delegate or block time), or Microsoft 365 for whichever of notes, mail and
    calendar are there; that Mail is their inbox, where they can archive; that an email is
-   only ever sent when they press **Send**. Offer once to pin it.
+   only ever sent when they press **Send**. Say it keeps
+   itself up to date from then on. Offer once to pin it.
+
+## Update in passing
+
+Another skill sends you here in the middle of a conversation because the page is
+out of date (`registry-layout.md` *Keeping the dashboard current*). The user asked
+for something else, so this takes one line of the reply, at the end. Read the
+*Steps* above for how; `config` is already read.
+
+- **`dashboard.version` is 0.16.0 or newer** → do steps 3 to 5 without asking: the
+  link and the permissions stay the same or shrink. Then add one line, in their
+  language: "I also updated your dashboard; the link is the same."
+- **Older than 0.16.0** → the new page asks for more than the user agreed to (the
+  whole inbox, sending a reply they press **Send** on). Don't build or publish.
+  Add one question: "There is a new version of your dashboard; it also needs to
+  read your inbox and send the replies you press Send on. Shall I update it?" Yes
+  → steps 3 to 6. No → write a new `config` (the newest, copied in full) with
+  `- dashboard.skip: <the version in registry-layout.md>`, so nobody asks again
+  until the page next changes.
+- **Building or publishing fails** → leave the page and `config` as they are, and add one line:
+  "I couldn't update your dashboard; say 'update my dashboard' to try again."
+
+Never touch the page in a scheduled run, and never publish it to a new link here.
+
+## When to run it again
 
 Run this skill again whenever the plugin is newer than the recorded dashboard version, or
 the `config`'s language, timezone, working hours, folders or sources changed:

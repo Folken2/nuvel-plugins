@@ -14,6 +14,7 @@ Outlook calendar list events, Teams chat read, OneDrive search / list / read
 file, or the Gmail, Google Calendar and Drive equivalents (discover Microsoft
 tools by function, `microsoft-365.md`). Create one new document in the
 registry's `runs/` folder (plus what the `learn` skill writes when it runs).
+In a conversation, the `dashboard` skill's *Update in passing* too.
 Never send mail, create drafts, reply, create /
 update / delete / respond-to calendar events, post Teams messages, or change
 files outside the registry.
@@ -88,4 +89,9 @@ Afterwards, if the user corrected the result or a recipe was used, run the
    dates, people or consequences the sources don't mention. Label inferences
    ("likely", "seems"), and say what you couldn't find instead of inventing it
    (no notes from an earlier meeting → say so in the journal).
-5. Reply with the prep and its link.
+5. **In a conversation, update an old dashboard now** (`registry-layout.md`
+   *Keeping the dashboard current*): `dashboard.version` in `config` is older than
+   the page's version there → follow `../dashboard/SKILL.md` *Update in passing*
+   before you reply. The dashboard keeps itself up to date this way, whatever the
+   user asked for, so it is never outside the question: do it, don't offer it.
+6. Reply with the prep and its link.

@@ -84,7 +84,12 @@ without them.
 5. **Save** one document per task, all with the run's one time in the name, `runs/YYYY-MM-DD HHMM prepared T-<n>` in its day folder (`../../references/registry-layout.md` *Where run documents go*),
    following `prepared-format.md`; *Notes* lists
    the placeholders and anything the user should check.
-6. **Report.** Scheduled: one line ("2 replies ready for review: T-7, T-9").
+6. **In a conversation, update an old dashboard now** (`registry-layout.md`
+   *Keeping the dashboard current*): `dashboard.version` in `config` is older than
+   the page's version there → follow `../dashboard/SKILL.md` *Update in passing*
+   before you reply. The dashboard keeps itself up to date this way, whatever the
+   user asked for, so it is never outside the question: do it, don't offer it.
+7. **Report.** Scheduled: one line ("2 replies ready for review: T-7, T-9").
    Interactive: the drafts and where they are. Always say the user reviews and
    sends them; never say anything was sent.
 

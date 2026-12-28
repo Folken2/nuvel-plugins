@@ -40,6 +40,8 @@ Folder names are fixed and in English.
 
 The registry never overwrites. If a document with the intended name already exists (two writes in the same minute), use the next minute instead; never replace or write a second file with the same name.
 
+**A create call that failed may have saved the document anyway** (a timeout, or an error after the file was made). Before trying again, list the day folder for that name. It is there → it is saved: go on. It isn't → create it once more, with the same name. An answer that carries the new file's id is a save, whatever size it shows. Never save the same text under a second name: that leaves copies nobody can remove.
+
 ### Where run documents go
 
 "Create `runs/<name>`" means in its day folder, `runs/<YYYY-MM>/<YYYY-MM-DD>/<name>`, both dates taken from the document's own name. A `radar` and a `radar log` too.
@@ -94,6 +96,10 @@ Each task's latest version is the answer: never quote the morning's when a log c
 - **Older registries** keep documents directly in month folders (before 0.13) or in `runs/` (before 0.8), and 0.13 kept radars in `runs/now/`: look there when the day folders have none, and for a `radar` compare with `runs/now/` if it exists.
 
 **Skip a radar that isn't one.** If its text doesn't start with the `# Radar ·` header (`# Radar log ·` for a log), it is a stub (e.g. only `PLACEHOLDER`): take the next greatest name.
+
+### Keeping the dashboard current
+
+Only in a conversation with the user, never in a scheduled run. The dashboard page was last changed in version **0.19.0**. If the newest `config` has a `dashboard` whose `dashboard.version` is older than that (compare the numbers: 0.9.2 is older than 0.19.0) and no `dashboard.skip` naming that version, update it, without offering or asking first: finish this run's own work, then follow *Update in passing* in the `dashboard` skill (`skills/dashboard/SKILL.md`), before the final reply. That section says when the user is asked. No tool here that publishes artifacts, or no way to run code → skip it and say nothing.
 
 ## Other runs (`brief`, `prep`, `weekly-review`, `recall`, `setup`, `learn`)
 

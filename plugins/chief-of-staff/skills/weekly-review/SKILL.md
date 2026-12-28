@@ -15,7 +15,7 @@ by function, `microsoft-365.md`). Create one new document in the
 registry's `runs/` folder, plus one new `lessons` document when duplicate
 lessons are merged (step 3), plus new recipe documents and at most one new
 `index` in `recipes/` (step 4), plus what the `learn` skill writes when it
-runs. Nothing else: no
+runs, and in a conversation the `dashboard` skill's *Update in passing*. Nothing else: no
 sending mail, drafts, calendar event changes, Teams messages, or file changes
 outside the registry.
 
@@ -129,4 +129,9 @@ Afterwards, if the user corrected the result or a recipe was used, run the
    nothing changed. The journal lists
    the recipe batch: drafts expired, recipes merged, and whether an `index`
    was written (never a recipe's text).
-6. Reply with the review, or a short notification with the link when scheduled.
+6. **In a conversation, update an old dashboard now** (`registry-layout.md`
+   *Keeping the dashboard current*): `dashboard.version` in `config` is older than
+   the page's version there → follow `../dashboard/SKILL.md` *Update in passing*
+   before you reply. The dashboard keeps itself up to date this way, whatever the
+   user asked for, so it is never outside the question: do it, don't offer it.
+7. Reply with the review, or a short notification with the link when scheduled.
