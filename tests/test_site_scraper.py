@@ -174,6 +174,68 @@ def test_a_list_that_moved_to_another_site_is_passed_over(site: Site, tmp_path: 
     assert code == 0 and "PASSED: 30 records" in out, out
 
 
+def lamps(site: Site, robots: str, script: str, n: int = 5, **more: object) -> None:
+    site.pages["/robots.txt"] = f"User-agent: *\n{robots}"
+    site.pages["/items"] = f"<div id=root></div>{script}"
+    site.pages["/api/items"] = json.dumps({"items": [{"id": i, "name": f"Lamp {i}", "city": "Kiel"} for i in range(1, n + 1)], **more})
+
+
+@pytest.mark.parametrize(("closed", "script"), [
+    ("/api/cart", "<script>fetch('/api/cart'); fetch('/api/items')</script>"),
+    ("/private", "<script src=/private/app.js></script><script>fetch('/api/items')</script>"),
+    ("/api/items/", "<script>fetch('/api/items')</script>"),
+])
+def test_a_guessed_address_that_robots_closes_does_not_end_a_draft(site: Site, tmp_path: Path, closed: str, script: str) -> None:
+    lamps(site, f"Disallow: {closed}", script)
+    fields = "name,city,color" if closed == "/api/items/" else "name,city"
+    _, out = run(tmp_path, "draft", site.url + "/items", "--fields", fields)
+    assert "STOPPED" not in out and "5 records found" in out, out
+    assert not [path for _, path in site.asked if path.startswith(closed)]
+
+
+def test_a_list_whose_next_pages_robots_closes_is_not_taken_for_whole(site: Site, tmp_path: Path) -> None:
+    lamps(site, "Disallow: /*?page=", "<script>fetch('/api/items')</script>", n=100, has_more=True)
+    code, out = run(tmp_path, "draft", site.url + "/items", "--fields", "name,city")
+    assert code == 2 and "STOPPED (Blocked)" in out and "/api/items?page=2" in out, out
+    assert not [path for _, path in site.asked if "?" in path]
+
+
+def test_closed_pages_of_another_list_do_not_end_a_draft(site: Site, tmp_path: Path) -> None:
+    lamps(site, "Disallow: /*?page=\nDisallow: /*?offset=", "<script>fetch('/api/news'); fetch('/api/items')</script>")
+    site.pages["/api/news"] = json.dumps({"news": [{"id": i, "name": f"News {i}"} for i in range(3)], "has_more": True})
+    code, out = run(tmp_path, "draft", site.url + "/items", "--fields", "name,city")
+    assert code == 0 and "PASSED: 5 records" in out, out
+
+
+def test_a_draft_names_the_closed_addresses_it_left_out(site: Site, tmp_path: Path) -> None:
+    lamps(site, "Disallow: /*?page=", "<script>fetch(`/api/all?page=${n}`); fetch('/api/items')</script>")
+    _, out = run(tmp_path, "draft", site.url + "/items", "--fields", "name,city")
+    assert "CHECK: robots.txt closes" in out and "/api/all?page={n}" in out, out
+
+
+def test_closed_lists_are_not_put_in_a_draft(site: Site, tmp_path: Path) -> None:
+    rows = lambda day: "<ul>" + "".join(f"<li class='talk row'><h3>Talk {day}-{i}</h3><p>Room: {i}</p></li>" for i in range(6)) + "</ul>"
+    days = [f"/talks/{d}" for d in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")]
+    site.pages["/robots.txt"] = "User-agent: *\nDisallow: /talks/saturday"
+    site.pages["/talks"] = "<h1>Talks</h1>" + "".join(f"<a href={d}>{d[7:]}</a>" for d in days) + rows(0)
+    site.pages.update({d: "<h1>Talks</h1>" + rows(d[7:]) for d in days})
+    _, out = run(tmp_path, "draft", site.url + "/talks", "--fields", "title,room")
+    assert "STOPPED" not in out and "PASSED: 42 records" in out and "/talks/saturday" not in out, out
+
+
+def test_a_chosen_address_that_robots_closes_stops_the_draft(site: Site, tmp_path: Path) -> None:
+    lamps(site, "Disallow: /api", "")
+    code, out = run(tmp_path, "draft", site.url + "/items", "--data", "/api/items")
+    assert code == 2 and "STOPPED (Blocked)" in out and ("GET", "/api/items") not in site.asked, out
+
+
+def test_a_closed_address_is_not_offered_as_the_next_thing_to_try(site: Site, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("browser.find", lambda: None)
+    lamps(site, "Disallow: /api/items", "<script>fetch('/api/items'); fetch('/api/other')</script>")
+    code, out = run(tmp_path, "draft", site.url + "/items", "--fields", "name,city")
+    assert code == 1 and "data /api/items (closed by robots.txt" in out and "data /api/other\n" in out, out
+
+
 def test_odd_addresses_in_a_script_are_no_trouble(site: Site, tmp_path: Path) -> None:
     site.pages["/items"] = """<div id=root></div><script>const rx = "//[^/]+", b = 'https://[', c = "/api/items"</script>"""
     site.pages["/api/items"] = json.dumps({"items": [{"id": i, "name": f"Lamp {i}", "city": "Kiel"} for i in range(5)]})
