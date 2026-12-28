@@ -12,6 +12,11 @@ All notable changes to the plugins in this repo. Versions are per plugin.
   default is still the main photo.
 - The test says how many photos the records have and how long downloading them all takes.
 
+### Fixed
+
+- On some Shopify stores the second reading before saving showed the theme's settings instead of
+  the page's text, so a value read wrong could go unnoticed.
+
 ## site-library 0.4.0 - 2026-12-28
 
 ### Added
