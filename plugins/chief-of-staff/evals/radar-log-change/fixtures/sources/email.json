@@ -1,0 +1,68 @@
+{
+ "query": "in:inbox after:2026-11-25 09:56",
+ "threads": [
+  {
+   "id": "annex",
+   "link": "https://mail.example.com/thread/annex",
+   "labels": [
+    "INBOX"
+   ],
+   "from": "Marta Soler <marta@gestoriasoler.example>",
+   "to": [
+    "ana@ferrer.example"
+   ],
+   "date": "2026-11-25T11:20:00+01:00",
+   "subject": "Annex for the Q4 budget",
+   "snippet": "Hi Ana, can you send me the signed annex today? I close the Q4 budget file this evening and it is the only page missing. Thanks, Marta",
+   "body": "Hi Ana, can you send me the signed annex today? I close the Q4 budget file this evening and it is the only page missing. Thanks, Marta"
+  },
+  {
+   "id": "t-7",
+   "link": "https://mail.example.com/thread/t-7",
+   "labels": [
+    "INBOX"
+   ],
+   "from": "Joan Serra <joan@lumen.example>",
+   "to": [
+    "ana@ferrer.example"
+   ],
+   "date": "2026-11-25T11:42:00+01:00",
+   "subject": "Re: New SLA terms",
+   "snippet": "Hi Ana, here are the new SLA terms you asked for: 48 h delivery, 2% penalty per day late. They hold until 11 December. Joan",
+   "body": "Hi Ana, here are the new SLA terms you asked for: 48 h delivery, 2% penalty per day late. They hold until 11 December. Joan"
+  },
+  {
+   "id": "receipt2",
+   "link": "https://mail.example.com/thread/receipt2",
+   "labels": [
+    "INBOX",
+    "CATEGORY_UPDATES"
+   ],
+   "from": "Modelhub <receipts@modelhub.example>",
+   "to": [
+    "ana@ferrer.example"
+   ],
+   "date": "2026-11-25T10:31:00+01:00",
+   "subject": "Your receipt #2292",
+   "snippet": "Thanks for your payment of 20.00 EUR. No action is needed.",
+   "body": "Thanks for your payment of 20.00 EUR. No action is needed."
+  },
+  {
+   "id": "commit2",
+   "link": "https://mail.example.com/thread/commit2",
+   "labels": [
+    "INBOX",
+    "CATEGORY_UPDATES"
+   ],
+   "from": "Codehub <notifications@codehub.example>",
+   "to": [
+    "ana@ferrer.example"
+   ],
+   "date": "2026-11-25T11:02:00+01:00",
+   "subject": "[website] 3 new commits",
+   "snippet": "3 commits were pushed to main.",
+   "body": "3 commits were pushed to main."
+  }
+ ],
+ "sent": []
+}

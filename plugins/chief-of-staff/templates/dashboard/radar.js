@@ -17,6 +17,7 @@
   var DUE_RE = /\bdue (\d{4}-\d{2}-\d{2})\b/;
   var REASONS = /^(done|not mine|resolved|expired)$/i;  // Closed reasons, English in every language
   var RADAR_TITLE_RE = /^(\d{4}-\d{2}-\d{2}) (\d{2})(\d{2}) radar$/;
+  var LOG_TITLE_RE = /^(\d{4}-\d{2}-\d{2}) (\d{2})(\d{2}) radar log$/;
   var BRIEF_TITLE_RE = /^(\d{4}-\d{2}-\d{2}) (\d{2})(\d{2}) brief$/;
   var PREPARED_TITLE_RE = /^(\d{4}-\d{2}-\d{2}) (\d{2})(\d{2}) prepared (T-[1-9]\d*)$/;
 
@@ -270,7 +271,7 @@
 
   /** Documents of a kind from search results, newest name first, never by returned order. */
   function byName(files, kind) {
-    var re = kind === "brief" ? BRIEF_TITLE_RE : RADAR_TITLE_RE;
+    var re = kind === "brief" ? BRIEF_TITLE_RE : kind === "radar log" ? LOG_TITLE_RE : RADAR_TITLE_RE;
     return (files || []).filter(function (f) { return f && re.test(f.title || ""); })
       .sort(function (a, b) { return a.title < b.title ? 1 : a.title > b.title ? -1 : 0; });
   }
@@ -279,13 +280,87 @@
   /** A real radar starts with its `# Radar ·` header; a stub (e.g. only "PLACEHOLDER") does not. */
   function isRadar(text) { return /^\s*#?\s*Radar · \d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(String(text || "")); }
 
-  /** The newest real radar: read by name, newest first, skipping stubs (registry-layout *Finding "the newest"*).
-   *  read(id) -> Promise<text>. Resolves {file, text}, or null when the newest few are all stubs. */
+  /* ---------- `radar log`: what one run changed (radar-format.md). scripts/radar_state.py follows the same rules. ---------- */
+  var HEAD_RE = /^\s*#?\s*Radar( log)? · (\d{4}-\d{2}-\d{2} \d{2}:\d{2})(.*)$/;
+  var LAYOUT = [["Owner", "## Owner"], ["Journal", "## Journal"], ["Needs you now", "## Needs you now"], ["Decide", "## Decide"],
+    ["Today", "## Today"], ["Open loops", "## Open loops"], ["I owe", "### I owe"], ["Waiting on", "### Waiting on"],
+    ["Closed", "### Closed (last 14 days)"], ["Moving", "## Moving"], ["Watching", "## Watching"], ["Handoff", "## Handoff"], ["Cursors", "## Cursors"]];
+  var TASK_SECTIONS = ["Needs you now", "Decide", "I owe", "Waiting on", "Watching", "Closed"];
+  var HANDOFF_RE = /^(?:open|done):\s*(.+?)(?:\s+—.*)?$/;
+  function logDoc(text) {
+    var t = String(text || "").replace(/\\([\\`*_{}\[\]()#+\-.!<>|])/g, "$1");
+    var m = HEAD_RE.exec(t.split(/\r?\n/).filter(function (l) { return l.trim(); })[0] || "");
+    return { log: !!(m && m[1]), at: m ? m[2] : "", tail: m ? m[3].trim() : "", s: blocks(t) };
+  }
+  function isLog(text) { return logDoc(text).log; }
+  function taskNo(x) { var m = TASK_RE.exec(x.body); return m ? m[1] : null; }
+  function applyLog(st, log) {
+    st.at = log.at; st.tail = log.tail;
+    ["Journal", "Today", "Moving"].forEach(function (n) { if (log.s[n]) st.s[n] = log.s[n]; });
+    TASK_SECTIONS.forEach(function (name) {
+      var entering = [];
+      (log.s[name] || []).forEach(function (x) {
+        var n = taskNo(x); if (n === null) return;  // "none"
+        var here = st.s[name] = st.s[name] || [];
+        for (var i = 0; i < here.length; i++) if (taskNo(here[i]) === n) { here[i] = x; return; }  // same section: it keeps its place
+        TASK_SECTIONS.forEach(function (o) { if (st.s[o]) st.s[o] = st.s[o].filter(function (y) { return taskNo(y) !== n; }); });
+        entering.push(x);
+      });
+      if (!entering.length) return;
+      var kept = st.s[name].filter(function (y) { return taskNo(y) !== null || y.body.indexOf("—") >= 0; });
+      st.s[name] = name === "Needs you now" ? entering.concat(kept) : kept.concat(entering);
+    });
+    st.s.Handoff = st.s.Handoff || [];
+    (log.s.Handoff || []).forEach(function (x) {
+      var m = HANDOFF_RE.exec(x.body); if (!m || m[1].toLowerCase() === "none") return;
+      st.s.Handoff = st.s.Handoff.filter(function (y) { var k = HANDOFF_RE.exec(y.body); return !k || (k[1] !== m[1] && k[1] !== "none"); }).concat([x]);
+    });
+    var cur = st.s.Cursors = st.s.Cursors || [];
+    (log.s.Cursors || []).forEach(function (x) {
+      var key = x.body.split(":")[0], rest = function (b) { return b.slice(b.indexOf(":") + 1); };
+      for (var i = 0; i < cur.length; i++) if (cur[i].body.split(":")[0] === key) {
+        if (key === "seen") {
+          var ids = (rest(cur[i].body) + "," + rest(x.body)).split(",").map(function (v) { return v.trim(); });
+          x = { body: "seen: " + ids.filter(function (v, j) { return v && ids.indexOf(v) === j; }).join(", "), fields: x.fields };
+        }
+        cur[i] = x; return;
+      }
+      cur.push(x);
+    });
+  }
+  /** The full radar with every later log applied, oldest first -> the text of one radar. */
+  function applyLogs(radar, logs) {
+    var st = logDoc(radar);
+    var todo = (logs || []).map(logDoc).filter(function (d) { return d.log && d.at > st.at; })
+      .sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
+    if (!todo.length) return radar;
+    todo.forEach(function (d) { applyLog(st, d); });
+    var out = [("# Radar · " + st.at + " " + st.tail).trim()];
+    LAYOUT.forEach(function (l) {
+      var list = st.s[l[0]] || [];
+      if (l[0] === "Owner" && !list.length) return;
+      if (/^## /.test(l[1])) out.push("");
+      out.push(l[1]);
+      list.forEach(function (x) { out.push("- " + x.body); Object.keys(x.fields).forEach(function (k) { out.push("  - " + k + ": " + x.fields[k]); }); });
+    });
+    return out.join("\n") + "\n";
+  }
+
+  /** The current picture: the newest real full radar (by name, newest first, skipping stubs: registry-layout
+   *  *Finding "the newest"*) with the logs written after it applied. read(id) -> Promise<text>. Resolves {file, text},
+   *  `file` being the last document applied, or null when the newest few are all stubs. */
   function newestRadar(files, read) {
     var list = byName(files, "radar").slice(0, 5);
+    function withLogs(full, text) {
+      var logs = byName(files, "radar log").filter(function (f) { return f.title > full.title; });
+      return Promise.all(logs.map(function (f) { return read(f.id); })).then(function (texts) {
+        var real = logs.filter(function (f, i) { return isLog(texts[i]); });
+        return { file: real[0] || full, text: applyLogs(text, texts) };
+      });
+    }
     function at(i) {
       if (i >= list.length) return Promise.resolve(null);
-      return Promise.resolve(read(list[i].id)).then(function (txt) { return isRadar(txt) ? { file: list[i], text: txt } : at(i + 1); });
+      return Promise.resolve(read(list[i].id)).then(function (txt) { return isRadar(txt) ? withLogs(list[i], txt) : at(i + 1); });
     }
     return at(0);
   }
@@ -432,7 +507,7 @@
     return out;
   }
 
-  return { sections: sections, blocks: blocks, parsePriorities: parsePriorities, item: item, parseRadar: parseRadar, parseBrief: parseBrief, newest: newest, byName: byName, isRadar: isRadar, newestRadar: newestRadar,
+  return { sections: sections, blocks: blocks, parsePriorities: parsePriorities, item: item, parseRadar: parseRadar, parseBrief: parseBrief, newest: newest, byName: byName, isRadar: isRadar, applyLogs: applyLogs, newestRadar: newestRadar,
     titleTime: titleTime, handoff: handoff, delegation: delegation, parseHandoff: parseHandoff, noIds: noIds, isPaused: isPaused, dueBetween: dueBetween, preparedByTask: preparedByTask, parsePrepared: parsePrepared,
     parseLessons: parseLessons, newestLessons: newestLessons, note: note, gmailThreadId: gmailThreadId, outlookMessageId: outlookMessageId, hash: hash };
 });

@@ -7,7 +7,7 @@ Each kind of document has its contract in one file; open it only to write that k
 | Document | Contract |
 |---|---|
 | `config` | `config-format.md` |
-| `radar`, task IDs, typed fields, snoozed tasks | `radar-format.md` |
+| `radar`, `radar log`, task IDs, typed fields, snoozed tasks | `radar-format.md` |
 | `handoff` | `handoff-format.md` |
 | `lessons`, proposed lessons | `lessons-format.md` |
 | `prepared T-<n>` | `prepared-format.md` |
@@ -16,7 +16,7 @@ Each kind of document has its contract in one file; open it only to write that k
 
 ## The one rule: every run writes one new document; the newest wins
 
-Storage connectors can often create files but not edit them, so the registry is **append-only**: nothing is edited in place, each skill run creates one new document, and "the current X" is the newest document of that kind.
+Storage connectors can often create files but not edit them, so the registry is **append-only**: nothing is edited in place, each skill run creates one new document, and "the current X" is the newest document of that kind. One kind has a companion: after the day's full `radar`, each run writes a short `radar log` with only what changed (*The current radar*, below).
 
 **Write each document once, with its full final content**, checked first if it has a check. Never create a placeholder, stub, test or "reserve the name" document: it can't be replaced, and readers take the newest as the current state. The first line must match the name (`recipe` → `# Recipe ·`, `lessons` → `# Lessons`, `learn` → `# Learn ·`). If wrong content was saved anyway, create the right document at once with the next minute in its name: the newest wins, so nobody has to delete anything. Wrong content means a wrong task, section or field, never spacing or how the storage shows a list, and it is corrected once: a run leaves one document of each kind, two at the very most.
 
@@ -24,7 +24,8 @@ Storage connectors can often create files but not edit them, so the registry is 
 Chief of Staff/
 ├── README                                # for humans, written once by setup
 ├── config/   2026-10-20 1935 config      # newest = configuration in force
-├── runs/     2026-11/2026-11-02/2026-11-02 1007 radar     # month folder, day folder
+├── runs/     2026-11/2026-11-02/2026-11-02 0807 radar     # month folder, day folder
+│                                         2026-11-02 1007 radar log # what changed since; one per later run
 ├── handoff/  2026-10-20 1945 handoff     # one instruction from the main agent / user
 ├── lessons/  2026-10-28 1012 lessons     # full list; newest wins
 └── recipes/  2026-11-02 0915 recipe propuesta-cliente     # newest wins per slug
@@ -35,13 +36,13 @@ Folder names are fixed and in English.
 
 ### Document names
 
-`YYYY-MM-DD HHMM <kind>[ <slug>]`, in the owner's timezone, 24 h. Names sort chronologically, so the newest is the greatest name. `<kind>` is one of `config`, `radar`, `brief`, `prep`, `weekly-review`, `recall`, `setup`, `learn`, `prepared` (always followed by its task ID: `prepared T-42`), `handoff`, `lessons`, `recipe` (always followed by its slug), `index`.
+`YYYY-MM-DD HHMM <kind>[ <slug>]`, in the owner's timezone, 24 h. Names sort chronologically, so the newest is the greatest name. `<kind>` is one of `config`, `radar`, `radar log`, `brief`, `prep`, `weekly-review`, `recall`, `setup`, `learn`, `prepared` (always followed by its task ID: `prepared T-42`), `handoff`, `lessons`, `recipe` (always followed by its slug), `index`.
 
 The registry never overwrites. If a document with the intended name already exists (two writes in the same minute), use the next minute instead; never replace or write a second file with the same name.
 
 ### Where run documents go
 
-"Create `runs/<name>`" means in its day folder, `runs/<YYYY-MM>/<YYYY-MM-DD>/<name>`, both dates taken from the document's own name. A `radar` too.
+"Create `runs/<name>`" means in its day folder, `runs/<YYYY-MM>/<YYYY-MM-DD>/<name>`, both dates taken from the document's own name. A `radar` and a `radar log` too.
 
 **Unless** the newest `config` has a `dashboard` whose `dashboard.version` is older than 0.8.0: that page only reads documents directly in `runs/`, so `radar`, `brief` and `prepared` documents go flat in `runs/` until the `dashboard` skill records a newer version. No `dashboard` line → day folders.
 
@@ -75,11 +76,24 @@ The subfolder IDs are in the newest `config` under `storage.folders`.
 
 **Every reader, the radar included:** take the greatest name that contains the kind, sorting names yourself; never trust the order returned, modified time or a search ranking.
 
-- **Drive:** `'<runs id>' in ancestors and title contains 'radar' and createdTime > '<now − 3 days, RFC 3339>'`. For `runs/` always `in ancestors`, never `parentId` (it has month and day folders); the other folders are flat, so `parentId` is fine there. Nothing back → widen to 14 days, then no limit.
+- **Drive:** `'<runs id>' in ancestors and title contains 'radar' and createdTime > '<now − 3 days, RFC 3339>'`. For `runs/` always `in ancestors`, never `parentId` (it has month and day folders); the other folders are flat, so `parentId` is fine there. Nothing back, or only `radar log`s without the full `radar` they follow → widen to 14 days, then no limit.
 - **OneDrive, SharePoint, local folder:** list the children. For `runs/`, the newest day folder of the newest month, then the day before, and so on, stopping at the first that has the kind. Page until the list is exhausted.
+
+### The current radar
+
+**Wherever a skill says "the newest `radar`", it means the full radar plus its logs:** the greatest name that ends in `radar`, and every `radar log` with a greater name (the same search returns both). Read them all in the same round, then go through the logs from oldest to newest:
+
+- a task in a log replaces that task, whole, wherever it was, and is now in the log's section;
+- `## Today` or `## Moving` in a log replaces the earlier one; `## Handoff` and `## Cursors` lines replace the line of the same handoff or source;
+- everything a log doesn't mention is unchanged. "As of" is the time of the last log.
+
+Each task's latest version is the answer: never quote the morning's when a log changed it.
+
+### Older registries and stubs
+
 - **Older registries** keep documents directly in month folders (before 0.13) or in `runs/` (before 0.8), and 0.13 kept radars in `runs/now/`: look there when the day folders have none, and for a `radar` compare with `runs/now/` if it exists.
 
-**Skip a radar that isn't one.** If its text doesn't start with the `# Radar ·` header, it is a stub (e.g. only `PLACEHOLDER`): take the next greatest name.
+**Skip a radar that isn't one.** If its text doesn't start with the `# Radar ·` header (`# Radar log ·` for a log), it is a stub (e.g. only `PLACEHOLDER`): take the next greatest name.
 
 ## Other runs (`brief`, `prep`, `weekly-review`, `recall`, `setup`, `learn`)
 

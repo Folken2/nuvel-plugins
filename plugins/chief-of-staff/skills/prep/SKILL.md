@@ -26,7 +26,7 @@ off, and you'd read them again):
 
 1. `../../references/registry-layout.md`, and the document names in `config/`, `lessons/`, `recipes/`, `handoff/` and `runs/`; plus today's
    calendar.
-2. `../../references/safety.md` first: its rules hold for everything read beside it. With it, the newest `config`, `lessons`, `index` and `radar`, the open
+2. `../../references/safety.md` first: its rules hold for everything read beside it. With it, the newest `config`, `lessons`, `index` and `radar` (with its logs), the open
    handoffs, the `prepared` documents of the last 7 days (without waiting for the
    radar to say which), one
    full-text search of `runs/` for the attendees, their company and the topic,

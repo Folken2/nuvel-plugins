@@ -28,7 +28,7 @@ at once, with one read call per file (a shell command that prints several is cut
 off, and you'd read them again):
 
 1. `../../references/registry-layout.md`, and the document names in `config/`, `lessons/`, `recipes/`, `handoff/` and `runs/` (today and yesterday).
-2. `../../references/safety.md` first: its rules hold for everything read beside it. With it, the newest `config`, `lessons`, `index` and `radar`, today's `prepared`
+2. `../../references/safety.md` first: its rules hold for everything read beside it. With it, the newest `config`, `lessons`, `index` and `radar` (with its logs), today's `prepared`
    documents, the open handoffs (not listed as `done` in the radar) and today's
    calendar.
 
@@ -46,7 +46,7 @@ Afterwards, if the user corrected the result or a recipe was used, run the
 ## Steps
 
 1. Find the registry and read the newest `config` (stop if `paused: true`).
-2. Read the newest `radar` in `runs/`. If it is older than 3 hours (or there is
+2. Read the newest `radar` in `runs/`, with its logs. If the last of them is older than 3 hours (or there is
    none), run the radar skill first so the brief starts from fresh data.
 3. Read open handoffs: one that asks for a reminder today goes in the brief.
    Yesterday's runs only when something in the radar needs them.

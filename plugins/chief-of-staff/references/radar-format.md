@@ -1,10 +1,44 @@
-# The `radar` document
+# The `radar` and `radar log` documents
 
 Part of the registry contract; folders, names and *Finding "the newest"* are in `registry-layout.md`.
 
+**The full picture is written once a day; every later run writes only what changed.** The current picture is the newest `radar` with every `radar log` written after it applied. What a log doesn't mention is as it was, so nothing carried is copied, and nothing can be lost or altered by copying.
+
+| Write a full `radar` when | Otherwise |
+|---|---|
+| it is the first run of the day (in `owner.timezone`), or there is no radar yet; the newest radar is format 1; or `config` has a `dashboard` whose `dashboard.version` is older than 0.19.0 (that page can't read logs) | a `radar log` |
+
+### `radar log` run — only what changed
+
+`runs/…/YYYY-MM-DD HHMM radar log`. A run where nothing changed is just this:
+
+```markdown
+# Radar log · 2026-10-20 13:40 · scheduled · claude — ok
+
+## Journal
+- Based on: radar 2026-10-20 0740
+- Read: 6 emails (0 relevant), 0 calendar changes.
+- Radar check: ok
+- Errors: none.
+
+## Cursors
+- email: 2026-10-20T13:39:00+02:00 — ok
+- calendar: 2026-10-20T13:39:10+02:00 — ok
+- seen: <only the ids read in this run>
+- next_task: T-<n>
+```
+
+When something did change, add its section between those two, with the headings and order of the full radar below, and **only the tasks that are new or changed**:
+
+- **A task is written whole** (its line and all its fields) in the section where it is now. That replaces it wherever it was: writing T-42 under `### Closed (last 14 days)` closes it, writing it under `### I owe` takes it out of *Needs you now*. Never write a task that hasn't changed, or "unchanged" next to one.
+- **Leave out every section with nothing to say.** `## Today` and `## Moving` replace the earlier list, so write one only when it changed, and then whole.
+- `## Handoff`: only the handoffs that are new or changed state in this run.
+- `## Cursors`: every source, and always `next_task`.
+- All the rules below hold for the picture that results: at most 5 in *Needs you now*, IDs from the current `next_task`, one section for each task.
+
 ### `radar` run — journal + state snapshot
 
-The newest `radar` run **is** the current picture. It always carries the full state forward, even when nothing changed.
+The first run of each day carries the full state forward, even when nothing changed. This is also when what depends on the day is settled: old alerts leaving *Needs you now*, notices expiring, snoozes ending, and *Closed* dropping what is older than 14 days.
 
 ```markdown
 # Radar · 2026-10-20 19:40 · scheduled · claude — ok
@@ -120,7 +154,7 @@ A task ID names one task for as long as it exists, in every section and every ru
 - **Format:** `T-<n>`, a positive integer with no padding, first in the bullet (`- T-42 — <what>`; readers match `^- (T-\d+) — `) in *Needs you now*, *Decide*, *I owe*, *Waiting on*, *Watching* and *Closed*. *Today*, *Moving* and *Journal* items have none (the journal may mention IDs: "T-42 new").
 - **One task, one ID**, kept when it moves between sections. Two different tasks never share one.
 - **Match before allocating.** A new finding belongs to a carried task when it is the same source thread (ID or link) or the same commitment with the same person: update that task. When unsure, keep the existing task and note the merge in the journal.
-- **Only radar allocates.** New task → the previous radar's `next_task`, then +1. Each radar writes `next_task` as the greater of the previous `next_task` and (the highest ID in the previous radar + 1).
+- **Only radar allocates.** New task → the current `next_task` (from the newest `radar` or `radar log`), then +1. Each radar writes `next_task` as the greater of the previous `next_task` and (the highest ID in the previous radar + 1).
 - **Never reused**, not even after the task drops off *Closed*.
 - **First run, or a radar from before 0.5** (no `next_task`): number the carried items in section order from `T-1`, the same task once, and say so in the journal ("Task IDs assigned: T-1…T-12").
 

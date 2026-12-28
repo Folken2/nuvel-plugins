@@ -36,7 +36,7 @@ off, and you'd read them again):
 1. `../../references/registry-layout.md`, and the document names in `config/`, `lessons/`, `recipes/` and `runs/` (the
    last 7 days).
 2. `../../references/safety.md` first: its rules hold for everything read beside it. With it, `../../references/prepared-format.md` and the newest `config`,
-   `lessons`, `index` and `radar`. Then pick the tasks and
+   `lessons`, `index` and `radar` (with its logs). Then pick the tasks and
    read all their threads in one more round.
 
 That is all this skill needs: don't explore the plugin's folder, open a
@@ -51,7 +51,7 @@ without them.
 ## Steps
 
 1. **Load.** Find the registry, read the newest `config` (stop if `paused:
-   true`) and the newest `radar` in `runs/`.
+   true`) and the newest `radar` in `runs/`, with its logs.
 2. **Pick at most 3 tasks**: the first 3 that qualify, in the radar's order
    (*Needs you now*, then all of *I owe*). A skipped task doesn't count, so keep
    going down the list until you have 3 or it ends. A task qualifies when it

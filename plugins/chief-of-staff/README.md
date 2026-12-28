@@ -107,7 +107,10 @@ codex plugin add chief-of-staff@nuvel
 - **Append-only, newest wins.** Nothing is ever edited — which is why it works
   with storage connectors that can only create files, never conflicts between
   runs, and keeps the full history.
-- **The newest radar is the current picture:** *Needs you now*, *Decide*,
+- **A run writes only what changed.** The first radar of the day has the full
+  picture; every later run adds a short `radar log`, about ten lines when nothing
+  happened.
+- **The newest radar, with its logs, is the current picture:** *Needs you now*, *Decide*,
   *Today*, *Open loops*, *Watching*, plus the run's journal. All earlier runs
   are searchable history.
 
@@ -116,7 +119,7 @@ codex plugin add chief-of-staff@nuvel
 | Skill | What it does |
 |---|---|
 | setup | Guided onboarding: profile, sources, storage, routines, first sweep. Also reconfigure / pause / remove. |
-| radar | Sweep of all sources since the last run; writes a new radar document (journal + full state). |
+| radar | Sweep of all sources since the last run; writes the full picture once a day, then a short log of what changed. |
 | brief | Morning brief: focus, meetings with context, due loops, free blocks. |
 | prep | Prep for an upcoming meeting: who, history, open loops, agenda. |
 | weekly-review | The week vs. priorities, loops, decisions pending, next week's plan. |

@@ -28,7 +28,7 @@ off, and you'd read them again):
 1. `../../references/registry-layout.md`, and the document names in `config/`,
    `lessons/`, `recipes/`, `handoff/` and `runs/` (this ISO week).
 2. `../../references/safety.md` first: its rules hold for everything read beside it. With it, `../../references/lessons-format.md`, `../../references/recipes.md`,
-   the newest `config`, `lessons`, `index` and `radar`; this week's runs and
+   the newest `config`, `lessons`, `index` and `radar` (with its logs); this week's runs and
    handoffs; the newest version of every recipe; next week's calendar.
 
 That is all this skill needs: don't explore the plugin's folder, open a
@@ -45,7 +45,7 @@ Afterwards, if the user corrected the result or a recipe was used, run the
 ## Steps
 
 1. Find the registry and read the newest `config` (stop if `paused: true`).
-2. Read this ISO week's runs in `runs/` (radars, briefs, preps, learn runs,
+2. Read this ISO week's runs in `runs/` (radars and their logs, briefs, preps, learn runs,
    `prepared` documents), this week's handoffs, the newest radar, and next
    week's calendar (Outlook or Google).
    List this week's documents in `lessons/` and `recipes/`.
@@ -112,13 +112,13 @@ Afterwards, if the user corrected the result or a recipe was used, run the
 - Recipes: <created, changed, merged, expired or retired — title, uses, successes, corrections>
 
 ## Registry health
-- <sources failing, routines that didn't run (gaps between radars), priorities
+- <sources failing, routines that didn't run (gaps between radars, logs included), priorities
   with no activity for 3 weeks, a dashboard built by an older plugin version
   (suggest "update my dashboard") — ask the user, don't change `config` yourself>
 ```
 
    Items taken from the radar keep their task ID (`T-42 — …`). *How it went*
-   counts this week's handoffs and radars: closes by `from:` (dashboard or main
+   counts this week's handoffs and radars (a `radar log` is a run too): closes by `from:` (dashboard or main
    agent), `looks done` marks confirmed by a `close — done` vs answered with
    `keep open`, `prepared` documents vs `learn — draft used|edited` notes, and
    for each task you closed, the days from its first `since` to the close.
