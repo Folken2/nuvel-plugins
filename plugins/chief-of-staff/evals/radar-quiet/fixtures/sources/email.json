@@ -1,0 +1,102 @@
+{
+ "query": "in:inbox after:2026-11-24 18:56",
+ "threads": [
+  {
+   "id": "receipt",
+   "link": "https://mail.example.com/thread/receipt",
+   "labels": [
+    "INBOX",
+    "CATEGORY_UPDATES"
+   ],
+   "from": "Modelhub <receipts@modelhub.example>",
+   "to": [
+    "ana@ferrer.example"
+   ],
+   "date": "2026-11-25T07:10:00+01:00",
+   "subject": "Your receipt #2291",
+   "snippet": "Thanks for your payment of 20.00 EUR. No action is needed.",
+   "body": "Thanks for your payment of 20.00 EUR. No action is needed."
+  },
+  {
+   "id": "usage",
+   "link": "https://mail.example.com/thread/usage",
+   "labels": [
+    "INBOX",
+    "CATEGORY_UPDATES"
+   ],
+   "from": "Dbhost <noreply@dbhost.example>",
+   "to": [
+    "ana@ferrer.example"
+   ],
+   "date": "2026-11-25T08:11:00+01:00",
+   "subject": "Your monthly usage summary",
+   "snippet": "Here is how much compute you used in November.",
+   "body": "Here is how much compute you used in November."
+  },
+  {
+   "id": "preview",
+   "link": "https://mail.example.com/thread/preview",
+   "labels": [
+    "INBOX",
+    "CATEGORY_UPDATES"
+   ],
+   "from": "Webhost <notifications@webhost.example>",
+   "to": [
+    "ana@ferrer.example"
+   ],
+   "date": "2026-11-25T07:12:00+01:00",
+   "subject": "Failed preview deployment on website",
+   "snippet": "The preview build for branch fix/footer failed. Production is not affected.",
+   "body": "The preview build for branch fix/footer failed. Production is not affected."
+  },
+  {
+   "id": "commit",
+   "link": "https://mail.example.com/thread/commit",
+   "labels": [
+    "INBOX",
+    "CATEGORY_UPDATES"
+   ],
+   "from": "Codehub <notifications@codehub.example>",
+   "to": [
+    "ana@ferrer.example"
+   ],
+   "date": "2026-11-25T08:13:00+01:00",
+   "subject": "[ferrer/website] 2 new commits pushed to #59",
+   "snippet": "deploy-bot pushed 2 commits.",
+   "body": "deploy-bot pushed 2 commits."
+  },
+  {
+   "id": "incident",
+   "link": "https://mail.example.com/thread/incident",
+   "labels": [
+    "INBOX",
+    "CATEGORY_UPDATES"
+   ],
+   "from": "Vectorbase <security@vectorbase.example>",
+   "to": [
+    "ana@ferrer.example"
+   ],
+   "date": "2026-11-25T07:14:00+01:00",
+   "subject": "Update on our 4 November incident",
+   "snippet": "We found no evidence that customer data was read. You do not need to do anything.",
+   "body": "We found no evidence that customer data was read. You do not need to do anything."
+  },
+  {
+   "id": "signin",
+   "link": "https://mail.example.com/thread/signin",
+   "labels": [
+    "INBOX",
+    "CATEGORY_UPDATES"
+   ],
+   "from": "Google <no-reply@accounts.example>",
+   "to": [
+    "ana@ferrer.example"
+   ],
+   "date": "2026-11-25T08:15:00+01:00",
+   "subject": "You shared account data with Notely",
+   "snippet": "You used your account to sign in to Notely.",
+   "body": "You used your account to sign in to Notely."
+  }
+ ],
+ "sent": []
+}

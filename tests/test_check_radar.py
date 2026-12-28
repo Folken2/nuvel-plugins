@@ -37,6 +37,13 @@ def test_case(name: str) -> None:
         assert any(want in l for l in warnings), (want, warnings)
     assert lines[-1] == ("result: ok" if case["exit"] == 0 else "result: failed")
     assert any(l.startswith("id_errors: ") for l in lines)
+    if "notify" in case:
+        assert f"notify: {case['notify']}" in lines
+
+
+def test_without_the_previous_radar_it_never_says_what_to_notify() -> None:
+    out = subprocess.run([sys.executable, str(SCRIPT), str(FIXTURES / "typed-ok/new.md")], capture_output=True, text=True)
+    assert "notify: unknown (no --previous)" in out.stdout.splitlines()
 
 
 def test_task_id_fixtures_still_fail_the_same_way() -> None:

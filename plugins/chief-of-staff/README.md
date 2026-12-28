@@ -148,7 +148,8 @@ Plain language works too: "set up my chief of staff", "what did I miss?",
   suspected prompt-injection is flagged to you, not obeyed.
 - Never stores passwords, codes, financial or ID numbers, or full email bodies;
   it summarises and links.
-- Notifies only for *Needs you now*, never in quiet hours.
+- Silent by default: it tells you only when something new needs you to act, once,
+  and never in quiet hours.
 
 Full rules: [`references/safety.md`](references/safety.md). Registry format:
 [`references/registry-layout.md`](references/registry-layout.md).

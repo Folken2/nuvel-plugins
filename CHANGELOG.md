@@ -2,6 +2,25 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.18.0 - 2026-12-28
+
+### Changed
+
+- **The radar is silent unless something new needs you to act.** It tells you
+  about a task once, when it enters *Needs you now*, in one line that starts with
+  what to do. Any other scheduled run answers "Nothing needs you" and nothing else.
+- **Only what you can act on becomes a task.** Receipts, usage summaries, preview
+  builds, commits and incident reports that ask nothing of you are only counted.
+- **Needs you now empties itself.** An alert with no date that hasn't moved for more
+  than 3 days goes to your to-do list instead of staying on top.
+- *Watching* holds only notices with a date. Older ones with no date close as
+  `expired` after 14 days without news.
+
+### Fixed
+
+- The radar check now catches a task that ends up with another task's link.
+- A run no longer saves the same radar several times over formatting.
+
 ## site-library 0.3.0 - 2026-12-25
 
 ### Added
