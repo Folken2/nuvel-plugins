@@ -22,8 +22,8 @@ jobs:
         run: python scripts/release.py check "$GITHUB_REF_NAME"
       - name: Tests
         run: |
-          pip install pytest
-          pytest tests -q
+          pip install pytest pytest-xdist
+          pytest tests -q -n auto
       - name: Validate (strict)
         run: |
           npm install --global @anthropic-ai/claude-code@2.1.288

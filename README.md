@@ -81,7 +81,7 @@ plugins/<name>/
 ### Develop
 
 ```bash
-uvx --with pytest pytest tests -q
+uvx --with pytest --with pytest-xdist pytest tests -q -n auto
 ```
 
 ```bash

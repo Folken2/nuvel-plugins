@@ -83,7 +83,7 @@ def test_a_right_parser_scores_full_marks(name: str, plugin: Path, tmp_path: Pat
         scout("test", store.url, *waive)
         asked = json.loads((tmp_path / "scout-data/tests" / f"{store.host}.json").read_text(encoding="utf-8"))["witnesses"]
         scout("save", store.url, *(["--seen", json.dumps([w["record"] for w in asked])] if asked else []))
-    scout("crawl", store.url)
+    scout("crawl", store.url, "--no-photos")  # their addresses lead nowhere; test_site_photos.py covers photos
     server.shutdown()
     items = bench.crawled(tmp_path)
     quality, detail = bench.grade_records(store, items) if store.columns else bench.grade(store.truth, items)
@@ -120,7 +120,7 @@ def test_the_drafted_parser_reads_a_new_site_without_corrections(name: str, plug
     store = next(s for s in stores.build("dev") if s.name == name)
     server = stores.serve([store])
     env = surroundings(f"http://127.0.0.1:{server.server_port}", tmp_path)
-    steps = [["draft", store.url, *(["--fields", ",".join(store.columns)] if store.columns else [])], ["crawl", store.url]]
+    steps = [["draft", store.url, *(["--fields", ",".join(store.columns)] if store.columns else [])], ["crawl", store.url, "--no-photos"]]
     bare = not store.columns and not any(p["fibres"] for p in store.truth)  # a shop that names no fabric: the test asks, and Claude says so
     if bare:
         steps.insert(1, ["test", store.url, "--allow-missing", "composition"])
@@ -137,7 +137,7 @@ def test_the_drafted_parser_reads_a_new_site_without_corrections(name: str, plug
 def test_common_shapes_of_sites_are_read_without_corrections(site, plugin: Path, tmp_path: Path) -> None:
     server = stores.serve([site])
     env = surroundings(f"http://127.0.0.1:{server.server_port}", tmp_path)
-    for args in (["draft", site.url, "--fields", ",".join(site.columns)], ["crawl", site.url]):
+    for args in (["draft", site.url, "--fields", ",".join(site.columns)], ["crawl", site.url, "--no-photos"]):
         done = subprocess.run([sys.executable, str(plugin / "scripts/scout.py"), *args], cwd=tmp_path, capture_output=True, text=True, env=env)
         assert done.returncode == 0, done.stdout[-1500:] + done.stderr
     server.shutdown()
