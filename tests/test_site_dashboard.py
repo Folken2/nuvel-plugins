@@ -68,11 +68,11 @@ def test_a_store_alone_with_its_galleries(tmp_path: Path) -> None:
 
 
 def test_an_excel_file(tmp_path: Path) -> None:
-    rows = [{"title": "Coat & hat", "price": 19.5, "colors": ["Red", "Blue"], "ok": True}, {"title": "=HYPERLINK(1)", "price": None, "colors": [], "ok": False}]
+    rows = [{"title": "Coat & hat", "price": 19.5, "colors": {"wool": 60.0, "silk": 40.5}, "ok": True}, {"title": "=HYPERLINK(1)", "price": None, "colors": ["Red", "Blue"], "ok": False}]
     table.write_xlsx(tmp_path / "a.xlsx", rows, ["title", "price", "colors", "ok"])
     with zipfile.ZipFile(tmp_path / "a.xlsx") as z:
         parts = {n: ElementTree.fromstring(z.read(n)) for n in z.namelist()}
     sheet, ns = parts["xl/worksheets/sheet1.xml"], "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
     cells = {c.get("r"): "".join(c.itertext()) for c in sheet.iter(ns + "c")}
-    assert cells == {"A1": "title", "B1": "price", "C1": "colors", "D1": "ok", "A2": "Coat & hat", "B2": "19.5", "C2": "Red; Blue", "D2": "1", "A3": "=HYPERLINK(1)", "D3": "0"}
+    assert cells == {"A1": "title", "B1": "price", "C1": "colors", "D1": "ok", "A2": "Coat & hat", "B2": "19.5", "C2": "wool 60; silk 40.5", "D2": "1", "A3": "=HYPERLINK(1)", "C3": "Red; Blue", "D3": "0"}
     assert not list(sheet.iter(ns + "f")), "text from a site became a formula"

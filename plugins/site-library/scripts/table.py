@@ -23,6 +23,7 @@ def _cell(ref, v, style=""):
         return f'<c r="{ref}" t="b"><v>{int(v)}</v></c>'
     if isinstance(v, (int, float)) and abs(v) < 1e15:
         return f'<c r="{ref}"><v>{v}</v></c>'
+    v = [f"{k} {x:g}" if isinstance(x, (int, float)) else f"{k} {x}" for k, x in v.items()] if isinstance(v, dict) else v
     text = "; ".join(map(str, v)) if isinstance(v, (list, tuple)) else str(v)
     # Always text, never a formula: what a site writes is not trusted.
     return f'<c r="{ref}" t="inlineStr"{style}><is><t xml:space="preserve">{escape(NOT_XML.sub("", text)[:32000])}</t></is></c>'
