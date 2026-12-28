@@ -378,7 +378,10 @@ def test_every_eval_case_is_complete() -> None:
         assert list((case / "graders").glob("*.md")), case.name
         assert f"`{case.name}`" in readme, case.name
         prompt = (case / "prompt.md").read_text(encoding="utf-8")
-        assert "finish by replying with" in prompt and "full text" in prompt, case.name
+        if case.name == "radar-quiet":  # the reply itself is what this case judges
+            assert "finish with the reply the skill asks for" in prompt
+        else:
+            assert "finish by replying with" in prompt and "full text" in prompt, case.name
 
 
 def test_human_in_the_loop() -> None:

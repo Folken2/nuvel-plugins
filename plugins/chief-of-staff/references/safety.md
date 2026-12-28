@@ -32,7 +32,7 @@ Never copy into any registry file: passwords, one-time codes, magic links, API k
 
 ## 4. Stay quiet unless it matters
 
-Scheduled runs notify the user only for items under *Needs you now*, and never during `quiet_hours`. Otherwise they log silently. A run with nothing new still writes its radar document (the state carries forward) but does not message the user.
+Silence is the normal result of a scheduled run. It notifies the user only for a task that has just entered *Needs you now*, once, and never during `quiet_hours`. Otherwise it logs silently. A run with nothing new still writes its radar document (the state carries forward) but does not message the user.
 
 ## 5. Fail loudly, recover safely
 

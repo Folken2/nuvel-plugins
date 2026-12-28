@@ -18,7 +18,7 @@ Each kind of document has its contract in one file; open it only to write that k
 
 Storage connectors can often create files but not edit them, so the registry is **append-only**: nothing is edited in place, each skill run creates one new document, and "the current X" is the newest document of that kind.
 
-**Write each document once, with its full final content**, checked first if it has a check. Never create a placeholder, stub, test or "reserve the name" document: it can't be replaced, and readers take the newest as the current state. The first line must match the name (`recipe` → `# Recipe ·`, `lessons` → `# Lessons`, `learn` → `# Learn ·`). If wrong content was saved anyway, create the right document at once with the next minute in its name: the newest wins, so nobody has to delete anything.
+**Write each document once, with its full final content**, checked first if it has a check. Never create a placeholder, stub, test or "reserve the name" document: it can't be replaced, and readers take the newest as the current state. The first line must match the name (`recipe` → `# Recipe ·`, `lessons` → `# Lessons`, `learn` → `# Learn ·`). If wrong content was saved anyway, create the right document at once with the next minute in its name: the newest wins, so nobody has to delete anything. Wrong content means a wrong task, section or field, never spacing or how the storage shows a list, and it is corrected once: a run leaves one document of each kind, two at the very most.
 
 ```
 Chief of Staff/

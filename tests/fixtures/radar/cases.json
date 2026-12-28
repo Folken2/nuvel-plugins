@@ -242,5 +242,55 @@
       "a VIP is not a reason"
     ],
     "warnings": []
+  },
+  "typed-stale-alert-in-needs": {
+    "description": "Format 2: an undated alert still in Needs you now five days after it last moved.",
+    "exit": 1,
+    "errors": [
+      "T-17: nothing has moved for 5 days"
+    ],
+    "warnings": [],
+    "notify": "none"
+  },
+  "typed-stale-alert-moved": {
+    "description": "Format 2: the same alert, moved to I owe: nothing to notify.",
+    "exit": 0,
+    "errors": [],
+    "warnings": [],
+    "notify": "none"
+  },
+  "typed-new-alert": {
+    "description": "Format 2: an alert that is new today enters Needs you now and is the only task to notify.",
+    "exit": 0,
+    "errors": [],
+    "warnings": [],
+    "notify": "T-17"
+  },
+  "typed-undated-notice": {
+    "description": "Format 2: a new Watching notice with no date.",
+    "exit": 1,
+    "errors": [
+      "T-17: a new Watching notice needs a `due` date"
+    ],
+    "warnings": [],
+    "notify": "none"
+  },
+  "typed-old-undated-notice": {
+    "description": "Format 2: a carried undated notice with no news for 15 days.",
+    "exit": 1,
+    "errors": [
+      "T-17: an undated notice with no news for 15 days"
+    ],
+    "warnings": [],
+    "notify": "none"
+  },
+  "typed-borrowed-link": {
+    "description": "Format 2: a carried task that now has the link of another task.",
+    "exit": 1,
+    "errors": [
+      "T-16: its link is now T-15's"
+    ],
+    "warnings": [],
+    "notify": "none"
   }
 }

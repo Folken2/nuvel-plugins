@@ -15,7 +15,9 @@ value` fields) and is held to the format-2 rules; CONFIG (the newest `config`)
 lets the check know how many `## Priorities` there are.
 
 Prints `error: ...` and `warning: ...` lines, then `tasks_new`, `tasks_closed`,
-`id_errors` and `result: ok` or `result: failed`. Exit 0 = no errors, 1 =
+`id_errors`, `notify` (the tasks that entered Needs you now since PREVIOUS:
+the only ones a scheduled run tells the user about; `none` = stay silent) and
+`result: ok` or `result: failed`. Exit 0 = no errors, 1 =
 errors, 2 = bad usage. Standard library only; Python 3.8+. Contract:
 references/radar-format.md and references/safety.md.
 """
@@ -59,6 +61,9 @@ KINDS = {"Decide": "decide", "I owe": "owe", "Waiting on": "waiting", "Watching"
 WHY_RE = re.compile(r"^(priority-[1-9]\d*|deadline|asked-you|security|handoff|notice|other)$")
 DATE_FIELDS = ("due", "next check", "since", "moved", "kept open", "snoozed until")
 MAX_NEEDS = 5
+ALERT_WHYS = {"security", "notice", "other"}  # nobody is waiting for an answer and no priority is at stake
+ALERT_DAYS = 3    # an undated alert that hasn't moved for longer leaves Needs you now
+NOTICE_DAYS = 14  # an undated Watching notice that hasn't moved for this long expires
 CLOSE_REASONS = ("done", "not mine", "expired")  # the user's close handoff, or the radar's own `expired`
 LOOKS_DONE_RE = re.compile(r"—\s*looks done:\s*(.+)$")
 SNOOZED_RE = re.compile(r"—\s*snoozed until\s*(\S+)\s*$")
@@ -146,6 +151,12 @@ def typed(radar: "check_task_ids.Radar", n_priorities: int | None, today: dt.dat
                     errors.append(f"T-{n}: `{key}:` must be a date YYYY-MM-DD, got {f[key][:20]!r}")
         if "since" in dates and "moved" in dates and dates["moved"] < dates["since"]:
             errors.append(f"T-{n}: moved {dates['moved']} is before since {dates['since']}")
+        idle = (today - dates["moved"]).days if today and "moved" in dates else 0
+        if sec == "Needs you now" and why in ALERT_WHYS and "due" not in f and idle > ALERT_DAYS:
+            errors.append(f"T-{n}: nothing has moved for {idle} days and it has no due date: move it out of Needs you now "
+                          "to the section of its kind")
+        if sec == "Watching" and "due" not in f and idle >= NOTICE_DAYS:
+            errors.append(f"T-{n}: an undated notice with no news for {idle} days: move it to Closed as `expired`")
         if "snoozed until" in f and sec == "Needs you now":
             errors.append(f"T-{n} is snoozed: it stays out of Needs you now until its date")
         if "looks done" in f and not re.search(r"\(\d{4}-\d{2}-\d{2}\)", f["looks done"]):
@@ -166,6 +177,42 @@ def typed(radar: "check_task_ids.Radar", n_priorities: int | None, today: dt.dat
 def items(lines: list[str]) -> list[str]:
     """Bullets that are items, not notes such as `none` / `Cap.` (same rule as the board and the ID checker)."""
     return [b for b in lines if "—" in b or check_task_ids.TASK_RE.match(b)]
+
+
+def undated_new_notices(prev: "check_task_ids.Radar", cur: "check_task_ids.Radar") -> list[str]:
+    """Watching is for dated notices: a new one with no date is either work (`owe`) or only a count."""
+    return [f"T-{n}: a new Watching notice needs a `due` date. The user has to act → kind owe; nothing to do → no task, "
+            "count it in the journal and give its ID back"
+            for n, where in sorted(cur.tasks.items())
+            if n not in prev.tasks and where[0][0] == "Watching" and "due" not in cur.fields.get(n, {})]
+
+
+def borrowed_links(prev: "check_task_ids.Radar", cur: "check_task_ids.Radar") -> list[str]:
+    """A carried task whose link turned into another task's link: a copying slip that sends the user to the wrong email."""
+    out = []
+    for n in sorted(cur.tasks):
+        now, before = cur.fields.get(n, {}).get("link", ""), prev.fields.get(n, {}).get("link", "")
+        if not now or not before or now == before:
+            continue
+        other = next((m for m in sorted(cur.tasks) if m != n and prev.fields.get(m, {}).get("link") == now), None)
+        if other:
+            out.append(f"T-{n}: its link is now T-{other}'s: put back {before}")
+    return out
+
+
+def to_notify(previous: str | None, new: str) -> str:
+    """The tasks that entered Needs you now since the previous radar: `T-4, T-9`, `none`, or `unknown`."""
+    if previous is None:
+        return "unknown (no --previous)"
+
+    def needs(text: str) -> list[int]:
+        radar = check_task_ids.parse(text, "")
+        return [n for n, where in radar.tasks.items()
+                if any(sec == "Needs you now" and "looks done:" not in line for sec, line in where)
+                and "looks done" not in radar.fields.get(n, {})]
+
+    before = set(needs(previous))
+    return ", ".join(f"T-{n}" for n in needs(new) if n not in before) or "none"
 
 
 def check(previous: str | None, new: str, config: str | None = None) -> tuple[list[str], list[str], dict[str, int]]:
@@ -257,13 +304,14 @@ def check(previous: str | None, new: str, config: str | None = None) -> tuple[li
         warnings.append(f"plain http link: {link[:60]}")
 
     # Human in the loop: the radar never closes a task on evidence, only the user does
-    prev_tasks = check_task_ids.parse(previous, "previous").tasks if previous is not None else {}
+    prev_radar = check_task_ids.parse(previous or "", "previous")
+    prev_tasks = prev_radar.tasks
     cur_tasks = cur_radar.tasks
     if cur_radar.format >= 2:
         hm = HEADER_RE.match(first.strip())
         day = dt.date.fromisoformat(hm.group(1)) if hm else None
         t_err, t_warn = typed(cur_radar, priorities(config), day)
-        errors += t_err
+        errors += t_err + undated_new_notices(prev_radar, cur_radar) + borrowed_links(prev_radar, cur_radar)
         warnings += t_warn
     for n, where in sorted(cur_tasks.items()):
         closed_lines = [line for sec, line in where if sec == "Closed"]
@@ -317,6 +365,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"warning: {line}")
     for key, value in counts.items():
         print(f"{key}: {value}")
+    print(f"notify: {to_notify(previous, new)}")
     print("result: failed" if errors else "result: ok")
     return 1 if errors else 0
 
