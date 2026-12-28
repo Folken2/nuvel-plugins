@@ -7,7 +7,7 @@ It works on stores, and on any other site that lists things: job ads, events, pr
 1. Ask: "Scrape https://store.com/collections/women", or "Get title, company and salary of every job on https://site.com/jobs".
 2. Claude checks the site's rules, and the plugin works out by itself where the records are and drafts a parser. You see a sample of 20.
 3. You approve it, and Claude saves the site: its parser, notes and known-good records.
-4. It crawls everything into a CSV. For stores, "Compare the stores" publishes a page with every product photo, price and link.
+4. It crawls everything into a CSV and downloads the main photo of each record, named after it, when the records are things people look at: products, properties, recipes. Say "without photos" to skip them. For stores, "Compare the stores" publishes a page with every product photo, price and link.
 
 ## Solved once, reused everywhere
 
@@ -17,7 +17,7 @@ Each crawl first re-reads the known records. If the site was redesigned, `repair
 
 ## What it won't do
 
-It follows `robots.txt`, sends one request a second, and says who it is. When a site refuses, it stops and tells you. It doesn't log in, submit forms or get around blocks.
+It follows `robots.txt`, sends one request a second, and says who it is. Photos kept on a separate image host are fetched under that host's rules too, and they still belong to the site. When a site refuses, it stops and tells you. It doesn't log in, submit forms or get around blocks.
 
 Sites that need JavaScript are read through the JSON they load, or in Chrome if it is installed (macOS and Linux).
 

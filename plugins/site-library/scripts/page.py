@@ -1,15 +1,14 @@
 """Builds the comparison page: index.html + data.json + photo sheets, ready to publish as an artifact.
 
-Published pages cannot load remote images, so product photos are downloaded and packed into sheets
-of 30: a catalog becomes a few dozen files. Needs Pillow.
+Published pages cannot load remote images, so product photos are packed into sheets of 30: a catalog
+becomes a few dozen files. Photos the crawl left out are downloaded first. Needs Pillow.
 """
 from __future__ import annotations
 
-import hashlib, json, re, shutil
+import json, re, shutil
 from pathlib import Path
-from urllib.parse import urlsplit
 
-import scout
+import photos, scout
 
 COLS, ROWS, W, H = 5, 6, 360, 480
 PHOTO_FORMATS, MAX_PIXELS = ("JPEG", "PNG", "WEBP", "GIF"), 40_000_000
@@ -28,28 +27,12 @@ def _open(path):
     return im
 
 
-def _photo(fetch, url, page_url, cache, width=480):
-    """Returns a local path or None. Shopify's image host mirrors the store's own /cdn/shop/ path,
-    so photos stay on the store's domain and under its robots rules."""
-    p = urlsplit(url)
-    if p.netloc == "cdn.shopify.com" and "/files/" in p.path:
-        url = f"https://{urlsplit(page_url).netloc}/cdn/shop/files/{p.path.rsplit('/files/', 1)[1]}" + (f"?{p.query}" if p.query else "")
-    if "/cdn/shop/" in url:  # resize only: drop the theme's own crop settings
-        version = re.search(r"[?&](v=\d+)", url)
-        url = url.split("?")[0] + "?" + (version.group(1) + "&" if version else "") + f"width={width}"
-    path = cache / hashlib.sha256(url.encode()).hexdigest()[:24]
-    if not path.exists():
-        path.write_bytes(fetch.get_bytes(url))
-    return path
-
-
 def build(db, workdir, own, rival, mapping, findings, brand, lang, log=print):
     try:
         from PIL import Image, ImageOps
     except ImportError:
         raise scout.ScoutError("The page needs Pillow. Run: python3 -m venv scout-data/.venv && scout-data/.venv/bin/pip install pillow, then use scout-data/.venv/bin/python3")
-    out, cache = workdir / "page", workdir / "images"
-    cache.mkdir(exist_ok=True)
+    out = workdir / "page"
     sites, products, changes, currencies, missing = [], [], [], set(), []
     to = lambda kind, v: mapping.get(kind, {}).get(v, v)
     unmapped = {"category": set(), "color": set()}
@@ -58,7 +41,7 @@ def build(db, workdir, own, rival, mapping, findings, brand, lang, log=print):
         if not history:
             raise scout.ScoutError(f"No finished crawl for {site}")
         rid, start, done = history[0]
-        fetch = scout.Fetcher(start)
+        album = photos.Photos(start, workdir, site)
         items = scout.run_items(db, rid)
         before = next((h for h in history[1:] if h[1] == start), None)
         diff = scout.diff(db, rid, before[0]) if before else None
@@ -76,8 +59,10 @@ def build(db, workdir, own, rival, mapping, findings, brand, lang, log=print):
                      "link": scout.urljoin(start, b["links"][0]) if b["links"] else None}
             if b["images"]:
                 try:
-                    entry["src"] = _photo(fetch, b["images"][0], start, cache, 1200)
-                except scout.HttpError as e:
+                    entry["src"] = album.take(b["images"][0], start, "banner")
+                except scout.NetworkError:
+                    raise
+                except scout.ScoutError as e:
                     missing.append(str(e))
             banners.append(entry)
         sites.append({"name": findings.get("names", {}).get(site, site), "url": start, "crawled": done, "banners": banners})
@@ -97,10 +82,14 @@ def build(db, workdir, own, rival, mapping, findings, brand, lang, log=print):
                    "ref": p.get("style_ref"), "or": p.get("origin"), "d": (p.get("published_at") or "")[:10], "im": None}
             currencies.add(p["currency"])
             try:
-                if p.get("image"):
-                    row["photo"] = _photo(fetch, p["image"], url, cache)
+                if photos.address(p):
+                    row["photo"] = album.take(photos.address(p), url, p["title"])
                 streak = 0
-            except scout.HttpError as e:
+            except scout.NetworkError:
+                raise
+            except scout.Blocked as e:  # that host is not asked again
+                missing.append(str(e))
+            except scout.ScoutError as e:
                 missing.append(str(e))
                 streak += 1
                 if streak >= scout.MAX_CONSECUTIVE_FAILURES:

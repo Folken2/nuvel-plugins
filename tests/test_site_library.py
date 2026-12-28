@@ -128,6 +128,7 @@ class CrawlTest(StoreCase):
         self.assertEqual(self.run_cli("crawl", self.url)[0], 0)
         self.assertEqual(Site.hits["/p0"], 1)
         self.assertEqual(Site.hits["/p10"], 2)
+        self.assertIn("\n127.0.0.1,t", (self.dir / "reports/127.0.0.1.csv").read_text(encoding="utf-8-sig"))
 
     def test_report_tracks_changes_and_neutralises_formulas(self):
         self.run_cli("test", self.url); self.run_cli("crawl", self.url)

@@ -30,7 +30,7 @@ class Parser(PageParser):
 
 Shopify stores use `from shopify import ShopifyParser` and need code only for a field the base reads wrong: override `details(self, lines, product)` and return it.
 
-Store fields: `title`, `category`, `price`, `price_original`, `currency`, `available`, `colors`, `sizes`, `style_ref` (the model code, so colors sold as separate products count as one style), `composition` (raw fabric text, outer fabric first), `origin`, `image`. The engine turns `composition` into percentages and counts a sale only when the original price is higher.
+Store fields: `title`, `category`, `price`, `price_original`, `currency`, `available`, `colors`, `sizes`, `style_ref` (the model code, so colors sold as separate products count as one style), `composition` (raw fabric text, outer fabric first), `origin`, `image`. `image` is the main photo's address, the largest the page offers; the crawl downloads it. Other sites get the same with a column named `image`. The engine turns `composition` into percentages and counts a sale only when the original price is higher.
 
 ## From nothing
 
@@ -40,6 +40,7 @@ Allowed imports: `re`, `json`, `html`, `math`, names from `urllib.parse`, `colle
 
 ## Mistakes that passed a test before
 
+- The logo, or a "no photo" drawing, read as every record's `image`. The crawl says so when many share one.
 - Lining read as the main fabric: every record had a value, and every one was wrong.
 - A heading some pages lack. Anchor on the section around it.
 - Gift cards and samples in a store's sitemap: leave them; comparisons map them out.
