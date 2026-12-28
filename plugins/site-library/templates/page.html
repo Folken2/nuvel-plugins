@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Comparativa de catálogos</title>
-<meta name="claude:search" content="A competitor comparison of two fashion store catalogs, styled like a fashion retailer's website. Tabs cover a summary, prices, colors, fabrics, campaigns and a product catalog. Charts are built from product photos, one store above the axis and the other below, with filters by category, color and fabric. Also known as a price benchmark or assortment analysis.">
+<title>Panel de catálogo</title>
+<meta name="claude:search" content="A visual dashboard of the records of a website, or of two online stores side by side, styled like a retailer's website. A summary comes first, then a searchable catalog with photos and filters; stores also get tabs for prices, colors, fabrics and campaigns, with charts built from product photos. Also known as a catalog explorer, a price benchmark or an assortment analysis.">
 <style>
 /* VOICE work, in the house style of the store it is made for
    IDEA the brand's own shop, where each aisle answers one question about the rival
-   PICTURE one photo chart used on every tab: our garments above the axis, theirs below
+   PICTURE one photo chart used on every tab: our garments above the axis, theirs below; one site alone has only the upper half
    COLOUR and TYPE come from brand.css; the values here are neutral defaults
    LAYOUT black bar, logo, tabs, filter pills, one plain sentence, the chart; phone scrolls tabs and chart sideways */
 :root{color-scheme:light;--heading:Georgia,serif;--body:system-ui,sans-serif;--bar:#000;--ink:#222;--paper:#fff;--muted:#666;--line:#e6e6e6;--soft:#f6f6f6;--own:#222;--rival:#c7a07c}
@@ -47,6 +47,11 @@ section{padding-block:30px 64px}
 .find h3{font-size:clamp(21px,2vw,26px);margin-bottom:8px}.find .btn{margin-top:18px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:20px}.pair .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:6px}
 .pair button{padding:0;border:0;background:none;cursor:pointer;text-align:left;font-size:14px}.pair .im{margin-bottom:3px}
+.solo .figs>div{display:flex;flex-direction:column;justify-content:space-between}.big{font:500 clamp(26px,3vw,40px)/1.1 var(--heading)}
+.solo .find{grid-template-columns:minmax(0,1fr) minmax(0,3fr);padding:26px 0}.solo .pair{grid-template-columns:minmax(0,1fr)}.solo .pair .row{grid-template-columns:repeat(6,minmax(0,1fr));margin:0}
+.name{font:500 24px/1.2 var(--heading)}.tops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:34px 48px;margin-top:34px}.tops h3{margin-bottom:10px}
+.bar1{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;width:100%;min-height:44px;padding:6px 0;border:0;background:none;cursor:pointer;text-align:left;align-items:center}.bar1 i{grid-column:1/-1;height:6px;background:var(--own);min-width:2px}.bar1:hover span:first-child{text-decoration:underline}
+.thumbs{display:flex;gap:4px;overflow-x:auto;margin-top:4px;padding:3px}.thumbs button{flex:none;width:58px;padding:0;border:0;background:none;cursor:pointer}.thumbs [aria-pressed=true]{outline:2px solid var(--ink)}
 /* photo chart */
 .say{font:500 clamp(20px,2.1vw,27px)/1.3 var(--heading);max-width:44ch;margin-top:4px}
 .how{margin:10px 0 14px}
@@ -67,10 +72,10 @@ th,td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line)}.n{text-align
 th.n{white-space:normal}td .link{text-align:left;padding:0}
 .duo{position:relative;height:18px;min-width:140px}.duo i{position:absolute;top:8px;height:2px;background:var(--line)}.duo u{position:absolute;top:2px;width:14px;height:14px;margin-left:-7px;background:var(--c);border:1px solid var(--paper)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:34px clamp(20px,3vw,44px);margin-top:20px}
-.camp article{padding-top:14px}.camp img{display:block;width:100%;max-height:380px;object-fit:cover;object-position:50% 25%;margin-bottom:8px;background:var(--soft)}
+.camp article{break-inside:avoid;padding-top:14px}.camp img{display:block;width:100%;max-height:380px;object-fit:cover;object-position:50% 25%;margin-bottom:8px;background:var(--soft)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:26px 4px;margin-top:14px}
 .card{font-size:15px;line-height:1.4}.card button{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}.card .im{width:100%;margin-bottom:8px}
-.card>:not(button){margin-inline:6px}.card a{display:block;text-decoration:none}.card a:hover{text-decoration:underline}
+.card button>span{display:block;padding:6px 6px 2px;text-align:left;font-size:17px;text-decoration:underline;text-underline-offset:3px}.figs:empty,.tops:empty{display:none}.card>:not(button){margin-inline:6px}.card a{display:block;text-decoration:none}.card a:hover{text-decoration:underline}
 .pr{white-space:nowrap}.pr s{color:var(--muted)}.mid{display:flex;justify-content:center;margin-top:34px}
 dialog{width:min(1000px,95vw);max-height:92vh;border:0;padding:0;background:var(--paper);color:var(--ink);overflow:auto}dialog::backdrop{background:#0009}
 .sheet{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:34px;padding:0 24px 24px 0}.sheet>div:last-child{padding-top:28px}
@@ -79,15 +84,15 @@ dialog{width:min(1000px,95vw);max-height:92vh;border:0;padding:0;background:var(
 .riv{border-top:1px solid var(--line);padding:22px 24px 30px}.riv .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 footer{border-top:1px solid var(--line);padding-block:24px 44px}
 @media(min-width:901px){.chips{flex-wrap:wrap}}
-@media(max-width:900px){.figs{grid-template-columns:1fr 1fr}.find{grid-template-columns:minmax(0,1fr)}.tabs{margin-left:0;width:100%}}
-@media(max-width:600px){.top .wrap{gap:4px 14px}.logo{height:17px}.vs{font-size:14px}.tabs button{padding:0 11px}.figs>div{padding:14px}.figs dl{grid-template-columns:minmax(0,1fr)}.figs dd{text-align:left;margin-bottom:6px}.pair{gap:12px}.two,.sheet{grid-template-columns:minmax(0,1fr)}.sheet{padding:0;gap:0}.sheet>div:last-child{padding:18px}.sheet .im{max-height:62vh;width:100%}.grid,.riv .grid{grid-template-columns:1fr 1fr}.sel select{flex:1 1 46%}.hide{display:none}th .dot::before{display:block;margin:0 0 3px auto}table{font-size:14px}th{font-size:14px}th,td{padding:9px 6px 9px 0}section{padding-block:22px 48px}}
+@media(max-width:900px){.solo .find{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:1fr 1fr}.find{grid-template-columns:minmax(0,1fr)}.tabs{margin-left:0;width:100%}}
+@media(max-width:600px){.top .wrap{gap:4px 14px}.logo{height:17px}.vs{font-size:14px}.tabs button{padding:0 11px}.figs>div{padding:14px}.figs dl{grid-template-columns:minmax(0,1fr)}.figs dd{text-align:left;margin-bottom:6px}.pair{gap:12px}.two,.sheet{grid-template-columns:minmax(0,1fr)}.sheet{padding:0;gap:0}.sheet>div:last-child{padding:18px}.sheet .im{max-height:62vh;width:100%}.grid,.riv .grid{grid-template-columns:1fr 1fr}.solo .pair .row{grid-template-columns:repeat(3,minmax(0,1fr))}.sel select{flex:1 1 46%}.hide{display:none}th .dot::before{display:block;margin:0 0 3px auto}table{font-size:14px}th{font-size:14px}th,td{padding:9px 6px 9px 0}section{padding-block:22px 48px}}
 </style></head><body>
 <div class="bar" id="bar">&nbsp;</div>
-<header class="top"><div class="wrap"><img class="logo" id="logo" alt="" src="logo.svg" onerror="this.hidden=true"><span class="vs" id="vs"></span><div class="tabs" role="tablist" id="tabs"></div></div></header>
+<header class="top"><div class="wrap"><img class="logo" id="logo" alt="" hidden><span class="name" id="name" hidden></span><span class="vs" id="vs"></span><div class="tabs" role="tablist" id="tabs"></div></div></header>
 <div class="wrap">
 <div class="filters" id="filters" hidden><div class="chips" id="chips"></div><div class="sel" id="sel"></div></div>
 <main>
-<section id="p-resumen" role="tabpanel" aria-labelledby="t-resumen"><h1 id="title">…</h1><p class="lead" id="lead"></p><div class="figs" id="figs"></div><div id="finds"></div><div id="changes"></div></section>
+<section id="p-resumen" role="tabpanel" aria-labelledby="t-resumen"><h1 id="title">…</h1><p class="lead" id="lead"></p><div class="figs" id="figs"></div><div id="finds"></div><div class="tops" id="tops"></div><div id="changes"></div></section>
 <section id="p-chart" role="tabpanel" hidden><p class="say" id="say" aria-live="polite"></p><p class="mut how" id="how"></p><div class="flyw" id="flyw"><div class="fly" id="fly"></div></div><div id="ptab" style="margin-top:46px"><h2 id="ptT"></h2><p class="mut" id="ptS" style="margin:6px 0 12px"></p><table id="ptable"></table></div></section>
 <section id="p-campanas" role="tabpanel" aria-labelledby="t-campanas" hidden><h2 id="cT"></h2><p class="mut" id="cS" style="margin-top:6px"></p><div class="two" id="camps"></div></section>
 <section id="p-productos" role="tabpanel" aria-labelledby="t-productos" hidden><p class="mut" id="count" aria-live="polite"></p><div class="grid" id="grid"></div><div class="mid"><button class="btn" id="more"></button></div></section>
@@ -101,7 +106,7 @@ const T={es:{tabs:{resumen:'Resumen',precio:'Precio',color:'Color',tejido:'Tejid
  dSay:'{a} destaca en {x} ({p} de sus prendas, frente al {q}).',dNone:'Las dos tiendas se reparten de forma muy parecida.',
  ptT:'Todas las categorías',ptS:'El precio típico es el del medio: la mitad de las prendas cuesta menos y la otra mitad, más. Toca una categoría para ver sus fotos.',few:'Con * hay menos de 5 prendas en una tienda: solo orientativo.',cat:'Categoría',diff:'{a} frente a {b}',
  cT:'Qué destacan en portada',cS:'Lo que cada tienda mostraba en su página de inicio.',img:'Campaña solo con imagen',all:'Toda la ropa',allp:'Todo',color:'Color',fabric:'Tejido',store:'Tienda',sort:'Ordenar',any:'todos',anyf:'todas',search:'Buscar por nombre o referencia',reset:'Quitar filtros',pup:'Precio: de menor a mayor',pdn:'Precio: de mayor a menor',rel:'por categoría',nw:'Más recientes',
- prod:'prendas',of:'de',prods:'productos',more:'Ver más',none:'Ninguna prenda coincide. Prueba a quitar un filtro.',out:'Agotado',see:'Ver en la tienda',near:'Lo más parecido en',nearS:'Misma categoría, y lo más cercano en color, tejido y precio.',sizes:'Tallas',ref:'Referencia',made:'Origen',comp:'Composición',nofab:'No publicada',close:'Cerrar',
+ prod:'prendas',of:'de',prods:'productos',more:'Ver más',none:'Ninguna prenda coincide. Prueba a quitar un filtro.',out:'Agotado',see:'Ver en la tienda',pic:'Foto',near:'Lo más parecido en',nearS:'Misma categoría, y lo más cercano en color, tejido y precio.',sizes:'Tallas',ref:'Referencia',made:'Origen',comp:'Composición',nofab:'No publicada',close:'Cerrar',
  chT:'Qué ha cambiado desde la última lectura',added:'nuevos',gone:'retirados',chg:'cambios de precio',fail:'No se han podido cargar los datos.'},
 en:{tabs:{resumen:'Summary',precio:'Price',color:'Color',tejido:'Fabric',campanas:'Campaigns',productos:'Products'},vs:'against {b}',bar:'Comparison with {b}. Data from {d}',
  how:'Each photo is a garment: {a} above, {b} below. Tap any to see it beside its rivals. The percentage is the share of each store\'s garments shown.',howp:'Columns run from cheapest to most expensive.',howf:'A garment with several fabrics appears in several columns.',howc:'A garment in several colors appears in several columns.',
@@ -109,77 +114,97 @@ en:{tabs:{resumen:'Summary',precio:'Price',color:'Color',tejido:'Fabric',campana
  dSay:'{a} stands out in {x} ({p} of its garments, against {q}).',dNone:'Both stores split their range in much the same way.',
  ptT:'All categories',ptS:'The typical price is the middle one: half the garments cost less and half cost more. Tap a category to see its photos.',few:'With * one store has fewer than 5 garments: indicative only.',cat:'Category',diff:'{a} against {b}',
  cT:'What they feature on the home page',cS:'What each store showed on its home page.',img:'Image-only campaign',all:'All clothing',allp:'Everything',color:'Color',fabric:'Fabric',store:'Store',sort:'Sort',any:'all',anyf:'all',search:'Search by name or reference',reset:'Clear filters',pup:'Price: low to high',pdn:'Price: high to low',rel:'by category',nw:'Newest',
- prod:'garments',of:'of',prods:'products',more:'Show more',none:'No garment matches. Try removing a filter.',out:'Sold out',see:'View in store',near:'Closest at',nearS:'Same category, and closest in color, fabric and price.',sizes:'Sizes',ref:'Reference',made:'Origin',comp:'Fabric',nofab:'Not published',close:'Close',
+ prod:'garments',of:'of',prods:'products',more:'Show more',none:'No garment matches. Try removing a filter.',out:'Sold out',see:'View in store',pic:'Photo',near:'Closest at',nearS:'Same category, and closest in color, fabric and price.',sizes:'Sizes',ref:'Reference',made:'Origin',comp:'Fabric',nofab:'Not published',close:'Close',
  chT:'What changed since the last read',added:'new',gone:'removed',chg:'price changes',fail:'The data could not be loaded.'}};
-const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),safe=u=>/^https:\/\//.test(u||'')?E(u):'#';
+const SOLO={es:{tabs:{...T.es.tabs,campanas:'Portada'},bar:'Catálogo de {a}. Datos del {d}',how:'Cada foto es un producto. Toca cualquiera para verlo. El porcentaje es su parte de los productos mostrados.',howf:'Un producto con varios tejidos aparece en varias columnas.',howc:'Un producto en varios colores aparece en varias columnas.',
+ inAll:'En todo el catálogo',pSay:'{c}, el precio típico es {x}. La mitad de los productos cuesta entre {l} y {h}.',dSay:'{x} es lo más habitual ({p}), seguido de {y} ({q}).',dOne:'{x} aparece en el {p} de los productos.',ptS:'El precio típico es el del medio: la mitad cuesta menos y la otra mitad, más. Toca una categoría para ver sus fotos.',few:'Con * hay menos de 5 productos: solo orientativo.',
+ cS:'Lo que la web mostraba en su página de inicio.',all:'Todo',near:'Parecidos',none:'Nada coincide. Prueba a quitar un filtro.',see:'Ver en la web',search:'Buscar',
+ title:'{n} productos de {a}',titleR:'{n} registros de {a}',recs:'registros',recT:'Registros',lead:'{x} es la categoría con más productos ({n}). Por precio típico, la más cara es {h} ({m}) y la más barata, {l} ({k}).',fN:'Productos',fP:'Precio típico',fS:'Rebajados',fO:'Agotados',seeCat:'Ver precios',cnt:'{n} productos, precio típico {x}',cnt0:'{n} productos',num:'Productos',rng:'Del más barato al más caro',rest:'y {n} valores más'},
+en:{tabs:{...T.en.tabs,campanas:'Home page'},bar:'Catalog of {a}. Data from {d}',how:'Each photo is a product. Tap any to see it. The percentage is its share of the products shown.',howf:'A product with several fabrics appears in several columns.',howc:'A product in several colors appears in several columns.',
+ inAll:'Across the catalog',pSay:'{c}, the typical price is {x}. Half the products cost between {l} and {h}.',dSay:'{x} is the most common ({p}), followed by {y} ({q}).',dOne:'{x} appears in {p} of the products.',ptS:'The typical price is the middle one: half cost less and half cost more. Tap a category to see its photos.',few:'With * there are fewer than 5 products: indicative only.',
+ cS:'What the site showed on its home page.',all:'Everything',near:'Similar',none:'Nothing matches. Try removing a filter.',see:'View on the site',search:'Search',
+ title:'{n} products at {a}',titleR:'{n} records from {a}',recs:'records',recT:'Records',lead:'{x} is the largest category ({n} products). By typical price, the most expensive is {h} ({m}) and the cheapest, {l} ({k}).',fN:'Products',fP:'Typical price',fS:'On sale',fO:'Sold out',seeCat:'See prices',cnt:'{n} products, typical price {x}',cnt0:'{n} products',num:'Products',rng:'Cheapest to most expensive',rest:'and {n} more values'}};
+const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),safe=u=>/^https?:\/\//.test(u||'')?E(u):'#';
 const med=v=>{v=[...v].sort((a,b)=>a-b);const n=v.length;return n?(n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2):null};
 fetch('data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(D=>{
- const L=T[D.lang]||T.en,S=D.sites,P=D.products,A=S[0].name,B=S[1].name,F=D.findings;P.forEach((p,i)=>p.i=i);
+ const S=D.sites,solo=S.length<2,L={...(T[D.lang]||T.en),...(solo?SOLO[D.lang]||SOLO.en:{})},P=D.products,A=S[0].name,B=solo?A:S[1].name,F=D.findings,I=S.map((_,i)=>i),X=D.fields||[],REC=X.length>0;document.body.classList.toggle('solo',solo);P.forEach((p,i)=>p.i=i);
  const f=(s,o={})=>s.replace(/\{(\w)\}/g,(_,k)=>({a:A,b:B,...o})[k]??'');
- document.documentElement.lang=D.lang;document.title=F.page||document.title;$('logo').alt=A;
+ document.documentElement.lang=D.lang;document.title=F.page||document.title;$('logo').alt=$('name').textContent=A;if(D.logo)$('logo').src=D.logo;$('logo').hidden=!D.logo;$('name').hidden=!!D.logo;if(REC)L.tabs={...L.tabs,productos:L.recT};
  const eur=(v,d=2)=>new Intl.NumberFormat(D.lang,{style:'currency',currency:D.currency,minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
  const pc=x=>new Intl.NumberFormat(D.lang,{style:'percent',maximumFractionDigits:0}).format(x>0&&x<.01?.01:x);
- $('bar').textContent=f(L.bar,{d:new Date(S[0].crawled).toLocaleDateString(D.lang,{day:'numeric',month:'long',year:'numeric'})});$('vs').textContent=f(L.vs);
- $('title').textContent=F.title;$('lead').textContent=F.lead;$('method').textContent=F.method||'';
- const im=p=>p.im?`background-image:url(sheet-${p.im[0]}.webp);background-size:${D.sheet[0]*100}% ${D.sheet[1]*100}%;background-position:${p.im[1]/(D.sheet[0]-1)*100}% ${p.im[2]/(D.sheet[1]-1)*100}%`:'';
+ $('bar').textContent=f(L.bar,{d:new Date(S[0].crawled).toLocaleDateString(D.lang,{day:'numeric',month:'long',year:'numeric'})});$('vs').textContent=solo?'':f(L.vs);
+ $('method').textContent=F.method||'';
+ const shot=m=>m?`background-image:url(sheet-${m[0]}.webp);background-size:${D.sheet[0]*100}% ${D.sheet[1]*100}%;background-position:${m[1]/(D.sheet[0]-1)*100}% ${m[2]/(D.sheet[1]-1)*100}%`:'',im=p=>shot(p.im);
  const lazy=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.style.cssText+=im(P[e.target.dataset.i]);lazy.unobserve(e.target)}}),{rootMargin:'300px'});
  const arm=r=>r.querySelectorAll('.im[data-i]').forEach(x=>lazy.observe(x));
- const price=p=>`<span class="pr">${eur(p.p)}${p.o?` <s>${eur(p.o)}</s>`:''}</span>`,cloth=P.filter(p=>D.compared.includes(p.cat));
+ const txt=v=>Array.isArray(v)?v.join(', '):typeof v==='object'?JSON.stringify(v):String(v),price=p=>p.p==null?'':`<span class="pr">${eur(p.p)}${p.o?` <s>${eur(p.o)}</s>`:''}</span>`,cloth=P.filter(p=>p.p!=null&&D.compared.includes(p.cat));
  /* state: one set of filters shared by every tab */
- const TABS=Object.keys(L.tabs),FILT=['precio','color','tejido','productos'],size=c=>cloth.filter(p=>p.cat===c).length;
- const st={tab:'resumen',cat:[...D.compared].sort((a,b)=>size(b)-size(a))[0],color:'',fib:'',store:'',sort:'',q:'',shown:24};
+ const has={precio:cloth.length>1,color:cloth.some(p=>p.col.length),tejido:cloth.some(p=>p.fib.length),campanas:S.some(s=>s.banners.length)},TABS=Object.keys(L.tabs).filter(t=>!(t in has)||!solo&&!REC||has[t]),FILT=['precio','color','tejido','productos'],size=c=>cloth.filter(p=>p.cat===c).length;
+ const st={tab:'resumen',f:{},cat:solo?'':[...D.compared].sort((a,b)=>size(b)-size(a))[0],color:'',fib:'',store:'',sort:'',q:'',shown:24};
  const others=D.cats.filter(c=>!D.compared.includes(c));
- const match=p=>(!st.cat||p.cat===st.cat)&&(!st.color||p.col.includes(st.color))&&(!st.fib||p.fib.includes(st.fib));
+ const match=p=>(!st.cat||p.cat===st.cat)&&(!st.color||p.col.includes(st.color))&&(!st.fib||p.fib.includes(st.fib))&&X.every(x=>!st.f[x.key]||[].concat(p.f[x.key]??[]).some(v=>String(v)===st.f[x.key]));
  const uniq=k=>[...new Set(cloth.flatMap(k))].sort((a,b)=>a.localeCompare(b)),fibs=uniq(p=>p.fib);
- $('tabs').innerHTML=TABS.map(t=>`<button role="tab" id="t-${t}" data-tab="${t}">${L.tabs[t]}</button>`).join('');
+ $('tabs').innerHTML=TABS.map(t=>`<button role="tab" aria-controls="${{resumen:'p-resumen',campanas:'p-campanas',productos:'p-productos'}[t]||'p-chart'}" id="t-${t}" data-tab="${t}">${L.tabs[t]}</button>`).join('');
  const filters=()=>{const cat=st.tab==='productos',on=FILT.includes(st.tab);$('filters').hidden=!on;if(!on)return;
-  $('chips').innerHTML=['',...D.compared,...(cat?others:[])].map(c=>`<button data-c="${E(c)}" aria-pressed="${c===st.cat}">${E(c||(cat?L.allp:L.all))}</button>`).join('');
+  $('chips').hidden=D.cats.length<2;$('chips').innerHTML=['',...D.compared,...(cat?others:[])].map(c=>`<button data-c="${E(c)}" aria-pressed="${c===st.cat}">${E(c||(cat?L.allp:L.all))}</button>`).join('');
   const sel=(k,l,any,xs)=>`<select id="f-${k}" data-k="${k}" aria-label="${l}" class="${st[k]?'on':''}"><option value="">${l}: ${any}</option>${xs.map(([v,x])=>`<option value="${E(v)}"${String(st[k])===String(v)?' selected':''}>${E(x)}</option>`).join('')}</select>`;
-  $('sel').innerHTML=(cat?`<input id="f-q" data-k="q" type="search" aria-label="${L.search}" placeholder="${L.search}" value="${E(st.q)}">`:'')+sel('color',L.color,L.any,D.colors.map(c=>[c.name,c.name]))+sel('fib',L.fabric,L.any,fibs.map(x=>[x,x]))+(cat?sel('store',L.store,L.anyf,S.map((s,i)=>[String(i),s.name]))+sel('sort',L.sort,L.rel,[['up',L.pup],['dn',L.pdn],['nw',L.nw]]):'')+(st.color||st.fib||st.store||st.q?`<button class="link" id="reset">${L.reset}</button>`:'')};
+  $('sel').innerHTML=(cat?`<input id="f-q" data-k="q" type="search" aria-label="${L.search}" placeholder="${L.search}" value="${E(st.q)}">`:'')+(D.colors.length?sel('color',L.color,L.any,D.colors.map(c=>[c.name,c.name])):'')+(fibs.length?sel('fib',L.fabric,L.any,fibs.map(x=>[x,x])):'')+X.map((x,i)=>x.filter.length?`<select id="x-${i}" data-x="${i}" aria-label="${E(x.label)}" class="${st.f[x.key]?'on':''}"><option value="">${E(x.label)}: ${L.any}</option>${x.filter.map(v=>`<option value="${E(v)}"${st.f[x.key]===v?' selected':''}>${E(v)}</option>`).join('')}</select>`:'').join('')+(cat?(solo?'':sel('store',L.store,L.anyf,S.map((s,i)=>[String(i),s.name])))+(REC?'':sel('sort',L.sort,L.rel,[['up',L.pup],['dn',L.pdn],...(P.some(p=>p.d)?[['nw',L.nw]]:[])])):'')+(st.color||st.fib||st.store||st.q||Object.values(st.f).some(Boolean)?`<button class="link" id="reset">${L.reset}</button>`:'')};
  /* photo chart: bins=[{label,sw,v:[own,rival]}] */
- const fly=(bins,tot,marks)=>{const box=$('fly'),vw=$('flyw').clientWidth;if(!vw)return;const n=bins.length,W=Math.max(vw,n*(marks?66:78)),C=W/n,mob=vw<560,floor=mob?15:22,room=mob?270:310,AX=46,PAD=28+(marks?28:0)+22;
+ const fly=(bins,tot,marks)=>{const box=$('fly'),vw=$('flyw').clientWidth;if(!vw)return;const n=bins.length,W=Math.max(vw,n*(marks?66:78)),C=W/n,mob=vw<560,floor=mob?15:22,room=(mob?270:310)*(solo?1.5:1),AX=46,PAD=28+(marks?28:0)+22;
   box.style.width=W+'px';let w,h,k;
   for(w=92;w>floor;w--){h=w*4/3;k=Math.max(1,Math.floor((C-8)/(w+2)));if(w<=C-8&&bins.every(b=>b.v.every(x=>Math.ceil(x.length/k)*(h+2)<=room)))break}
   h=w*4/3;k=Math.max(1,Math.floor((C-8)/(w+2)));
-  const rows=i=>Math.max(0,...bins.map(b=>Math.ceil(b.v[i].length/k))),top=PAD+rows(0)*(h+2),low=top+AX,H=low+rows(1)*(h+2)+PAD;box.style.height=H+'px';
-  let o=`<div class="who" style="top:0">${E(A)}</div><div class="who" style="top:${H-24}px">${E(B)}</div>`;
+  const rows=i=>Math.max(0,...bins.map(b=>Math.ceil((b.v[i]||[]).length/k))),top=PAD+rows(0)*(h+2),low=top+AX,H=low+rows(1)*(h+2)+(solo?2:PAD);box.style.height=H+'px';
+  let o=solo?'':`<div class="who" style="top:0">${E(A)}</div><div class="who" style="top:${H-24}px">${E(B)}</div>`;
   bins.forEach((b,c)=>{o+=`<div class="ax" style="left:${c*C}px;width:${C+.5}px;top:${top}px;height:${AX}px">${b.sw?`<i style="background:${E(b.sw)}"></i>`:''}${E(b.label)}</div>`;
    b.v.forEach((ps,s)=>{const r=Math.ceil(ps.length/k);if(ps.length)o+=`<div class="pc" style="left:${c*C}px;width:${C}px;top:${s?low+r*(h+2)+3:top-r*(h+2)-21}px">${pc(ps.length/tot[s])}</div>`;
     [...ps].sort((a,b)=>a.p-b.p).forEach((p,j)=>{const x=c*C+(C-Math.min(k,ps.length)*(w+2)+2)/2+(j%k)*(w+2),q=Math.floor(j/k),y=s?low+3+q*(h+2):top-3-(q+1)*(h+2)+2;o+=`<button class="ph" data-i="${p.i}" tabindex="-1" aria-label="${E(p.t)}, ${eur(p.p)}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${im(p)}"></button>`})})});
   if(marks)marks.forEach((m,s)=>{if(m==null)return;const x=m.at*C,wd=178,l=Math.max(0,Math.min(W-wd,x-wd/2));o+=`<div class="mk s${s}" style="left:${l}px;width:${wd}px;text-align:center;--x:${x-l}px;top:${s?H-PAD+22:28}px">${L.typ} ${eur(m.v)}</div>`});
   box.innerHTML=o};
- const chart=()=>{const set=cloth.filter(match),tot=[0,1].map(s=>set.filter(p=>p.s===s).length),by=s=>set.filter(p=>p.s===s),where=st.cat?f(L.inCat,{c:st.cat.toLowerCase()}):L.inAll;
+ const chart=()=>{const set=cloth.filter(match),tot=I.map(s=>set.filter(p=>p.s===s).length),by=s=>set.filter(p=>p.s===s),where=st.cat?f(L.inCat,{c:st.cat.toLowerCase()}):L.inAll;
   const tab=st.tab;$('how').textContent=f(L.how)+' '+L[{precio:'howp',color:'howc',tejido:'howf'}[tab]];$('ptab').hidden=tab!=='precio';
   if(!set.length){$('say').textContent='';$('fly').style.cssText='';$('fly').innerHTML=`<p class="empty" style="max-width:none">${L.none}</p>`;return}
   if(tab==='precio'){const v=set.map(p=>p.p).sort((a,b)=>a-b),cap=v[Math.floor((v.length-1)*.96)],mob=$('flyw').clientWidth<560;
    const step=[5,10,20,25,50,100].find(s=>Math.floor(cap/s)-Math.floor(v[0]/s)+1<=(mob?6:9))||200,lo=Math.floor(v[0]/step)*step,n=Math.max(2,Math.floor(cap/step)-Math.floor(v[0]/step)+1),bin=x=>Math.min(n-1,Math.floor((x-lo)/step+1e-9)),over=v[v.length-1]>=lo+n*step;
-   const bins=Array.from({length:n},(_,c)=>({label:over&&c===n-1?'≥ '+eur(lo+c*step,0):`${lo+c*step} – ${eur(lo+(c+1)*step,0)}`,v:[0,1].map(s=>by(s).filter(p=>bin(p.p)===c))}));
-   const m=[0,1].map(s=>med(by(s).map(p=>p.p)));fly(bins,tot,m.map(x=>x==null?null:{v:x,at:Math.min(n,(x-lo)/step)}));
-   if(m.some(x=>x==null)){$('say').textContent=f(L.one,{c:where,a:m[0]==null?B:A})}else{const d=m[0]-m[1],p=Math.abs(d)/m[1];$('say').textContent=f(L.pSay,{c:where,x:eur(m[0]),y:eur(m[1]),d:p<.015?L.same:f(d<0?L.less:L.morep,{n:eur(Math.abs(d)),p:pc(p)})})}
-  }else{const key=tab==='color'?'col':'fib',names=tab==='color'?D.colors.map(c=>c.name):fibs;let bins=names.map(x=>({label:x,sw:tab==='color'?D.colors.find(c=>c.name===x).css:null,v:[0,1].map(s=>by(s).filter(p=>p[key].includes(x)))})).map(b=>({...b,sh:b.v.map((x,s)=>tot[s]?x.length/tot[s]:0)})).filter(b=>b.sh[0]+b.sh[1]>0).sort((a,b)=>b.sh[0]+b.sh[1]-a.sh[0]-a.sh[1]).slice(0,11);
+   const bins=Array.from({length:n},(_,c)=>({label:over&&c===n-1?'≥ '+eur(lo+c*step,0):`${lo+c*step} – ${eur(lo+(c+1)*step,0)}`,v:I.map(s=>by(s).filter(p=>bin(p.p)===c))}));
+   const m=I.map(s=>med(by(s).map(p=>p.p)));fly(bins,tot,m.map(x=>x==null?null:{v:x,at:Math.min(n,(x-lo)/step)}));
+   if(solo){const v=set.map(p=>p.p).sort((a,b)=>a-b);$('say').textContent=f(L.pSay,{c:where,x:eur(m[0]),l:eur(v[Math.floor((v.length-1)*.25)]),h:eur(v[Math.ceil((v.length-1)*.75)])})}else if(m.some(x=>x==null)){$('say').textContent=f(L.one,{c:where,a:m[0]==null?B:A})}else{const d=m[0]-m[1],p=Math.abs(d)/m[1];$('say').textContent=f(L.pSay,{c:where,x:eur(m[0]),y:eur(m[1]),d:p<.015?L.same:f(d<0?L.less:L.morep,{n:eur(Math.abs(d)),p:pc(p)})})}
+  }else{const key=tab==='color'?'col':'fib',names=tab==='color'?D.colors.map(c=>c.name):fibs;let bins=names.map(x=>({label:x,sw:tab==='color'?D.colors.find(c=>c.name===x).css:null,v:I.map(s=>by(s).filter(p=>p[key].includes(x)))})).map(b=>({...b,sh:b.v.map((x,s)=>tot[s]?x.length/tot[s]:0)})).map(b=>({...b,all:b.sh.reduce((a,x)=>a+x,0)})).filter(b=>b.all>0).sort((a,b)=>b.all-a.all).slice(0,11);
    fly(bins,tot);
+   if(solo){const [x,y]=bins;$('say').textContent=x?f(y?L.dSay:L.dOne,{x:x.label,p:pc(x.sh[0]),y:y?.label.toLowerCase(),q:pc(y?.sh[0]||0)}):'';if(!x)$('fly').innerHTML=`<p class="empty" style="max-width:none">${L.none}</p>`;return}
    const best=(s)=>[...bins].sort((x,y)=>(y.sh[s]-y.sh[1-s])-(x.sh[s]-x.sh[1-s]))[0],say=s=>{const b=best(s);return b.sh[s]-b.sh[1-s]<.04?'':f(L.dSay,{a:s?B:A,x:b.label.toLowerCase(),p:pc(b.sh[s]),q:pc(b.sh[1-s])})};
    $('say').textContent=tot[0]&&tot[1]?[say(0),say(1)].filter(Boolean).join(' ')||L.dNone:f(L.one,{c:where,a:tot[0]?A:B})}};
  /* price table */
- const ptable=()=>{const rows=D.compared.map(c=>({c,v:[0,1].map(i=>cloth.filter(p=>p.s===i&&p.cat===c).map(p=>p.p))})).filter(r=>r.v.every(x=>x.length)).map(r=>({...r,m:r.v.map(med)})).sort((a,b)=>a.m[0]/a.m[1]-b.m[0]/b.m[1]),mx=Math.max(...rows.flatMap(r=>r.m))*1.05;
+ const ptable=()=>{if(solo){const rows=D.compared.map(c=>({c,v:cloth.filter(p=>p.cat===c).map(p=>p.p)})).filter(r=>r.v.length).map(r=>({...r,m:med(r.v),l:Math.min(...r.v),h:Math.max(...r.v)})).sort((a,b)=>b.m-a.m),mx=Math.max(...rows.map(r=>r.h),1)*1.03;
+  $('ptT').textContent=L.ptT;$('ptS').textContent=L.ptS+(rows.some(r=>r.v.length<5)?' '+L.few:'');
+  $('ptable').innerHTML=`<thead><tr><th>${L.cat}</th><th class="hide" style="width:34%">${L.rng}</th><th class="n">${L.num}</th><th class="n">${L.fP}</th></tr></thead><tbody>`+rows.map(r=>`<tr><td><button class="link" data-c="${E(r.c)}">${E(r.c)}</button>${r.v.length<5?' *':''}</td><td class="hide"><div class="duo" title="${eur(r.l)} – ${eur(r.h)}"><i style="left:${r.l/mx*100}%;width:${(r.h-r.l)/mx*100}%;background:var(--muted)"></i><u class="s0" style="left:${r.m/mx*100}%"></u></div></td><td class="n">${r.v.length}</td><td class="n">${eur(r.m)}</td></tr>`).join('')+'</tbody>';return}
+  const rows=D.compared.map(c=>({c,v:[0,1].map(i=>cloth.filter(p=>p.s===i&&p.cat===c).map(p=>p.p))})).filter(r=>r.v.every(x=>x.length)).map(r=>({...r,m:r.v.map(med)})).sort((a,b)=>a.m[0]/a.m[1]-b.m[0]/b.m[1]),mx=Math.max(...rows.flatMap(r=>r.m))*1.05;
   $('ptT').textContent=L.ptT;$('ptS').textContent=L.ptS+(rows.some(r=>r.v.some(x=>x.length<5))?' '+L.few:'');
   $('ptable').innerHTML=`<thead><tr><th>${L.cat}</th><th class="hide" style="width:34%"></th>${S.map((s,i)=>`<th class="n"><span class="dot s${i}">${E(s.name)}</span></th>`).join('')}<th class="n">${E(f(L.diff))}</th></tr></thead><tbody>`+rows.map(r=>{const d=r.m[0]/r.m[1]-1,[a,b]=r.m.map(x=>x/mx*100);return`<tr><td><button class="link" data-c="${E(r.c)}">${E(r.c)}</button>${r.v.some(x=>x.length<5)?' *':''}</td><td class="hide"><div class="duo"><i style="left:${Math.min(a,b)}%;width:${Math.abs(a-b)}%"></i><u class="s1" style="left:${b}%"></u><u class="s0" style="left:${a}%"></u></div></td>${r.m.map(m=>`<td class="n">${eur(m)}</td>`).join('')}<td class="n">${Math.abs(d)<.005?L.eq:(d>0?'+':'−')+pc(Math.abs(d))}</td></tr>`}).join('')+'</tbody>'};
  /* summary */
- $('figs').innerHTML=(F.figures||[]).map(x=>`<div><p>${E(x.label)}</p><dl><dt class="dot s0">${E(A)}</dt><dd>${E(x.own)}</dd><dt class="dot s1">${E(B)}</dt><dd>${E(x.rival)}</dd></dl></div>`).join('');
- const pick=(x,s)=>{const g=x.go||{},l=cloth.filter(p=>p.s===s&&p.im&&(!g.cat||p.cat===g.cat)&&(!(g.fibres||{})[s]||p.fib.some(y=>g.fibres[s].includes(y)))&&(!(g.colors||{})[s]||p.col.some(y=>g.colors[s].includes(y)))).sort((a,b)=>a.p-b.p),n=Math.min(3,l.length);return Array.from({length:n},(_,i)=>l[Math.round((i+.5)*l.length/n-.5)])};
- $('finds').innerHTML=F.points.map((x,i)=>`<article class="find"><div><h3>${E(x.h)}</h3><p>${E(x.p)}</p>${x.go?`<button class="btn" data-go="${i}">${E(x.cta)}</button>`:''}</div><div class="pair">${[0,1].map(s=>`<div><span class="dot s${s}">${E(S[s].name)}</span><div class="row">${pick(x,s).map(p=>`<button data-i="${p.i}" aria-label="${E(p.t)}"><div class="im" data-i="${p.i}"></div>${eur(p.p)}</button>`).join('')}</div></div>`).join('')}</div></article>`).join('');arm($('finds'));
- const C=D.changes;if(C.some(Boolean))$('changes').innerHTML=`<h2 style="margin-top:30px">${L.chT}</h2>`+S.map((s,i)=>C[i]?`<h3 class="dot s${i}" style="margin-top:18px">${E(s.name)}: ${C[i].new.length} ${L.added}, ${C[i].removed.length} ${L.gone}, ${C[i].price_changes.length} ${L.chg}</h3><table><tbody>${C[i].price_changes.slice(0,30).map(x=>`<tr><td><a href="${safe(x.url)}" target="_blank" rel="noopener">${E(x.title)}</a></td><td class="n">${eur(x.from)} → ${eur(x.to)}</td></tr>`).join('')}</tbody></table>`:'').join('');
+ const cats=D.compared.map(c=>({c,all:P.filter(p=>p.cat===c),m:med(cloth.filter(p=>p.cat===c).map(p=>p.p))})).filter(x=>x.all.length).sort((a,b)=>b.all.length-a.all.length),dear=cats.filter(x=>x.m!=null&&x.all.length>=Math.min(3,cats[0].all.length)).sort((a,b)=>b.m-a.m);
+ const nf=n=>new Intl.NumberFormat(D.lang).format(n),off=cloth.filter(p=>p.o>p.p),out=P.filter(p=>!p.av).length,share=n=>`${nf(n)} (${pc(n/P.length)})`;
+ $('title').textContent=F.title||f(REC?L.titleR:L.title,{n:nf(P.length)});
+ $('lead').textContent=F.lead||(dear.length>1?f(L.lead,{x:cats[0].c,n:nf(cats[0].all.length),h:dear[0].c,m:eur(dear[0].m),l:dear[dear.length-1].c,k:eur(dear[dear.length-1].m)}):'');$('lead').hidden=!$('lead').textContent;
+ const own=REC?[]:[{label:L.fN,own:nf(P.length)},...(cloth.length?[{label:L.fP,own:eur(med(cloth.map(p=>p.p)))},{label:L.fS,own:share(off.length)}]:[]),{label:L.fO,own:share(out)}];
+ $('figs').innerHTML=solo?(F.figures||own).map(x=>`<div><p>${E(x.label)}</p><div class="big">${E(x.own)}</div></div>`).join(''):(F.figures||[]).map(x=>`<div><p>${E(x.label)}</p><dl><dt class="dot s0">${E(A)}</dt><dd>${E(x.own)}</dd><dt class="dot s1">${E(B)}</dt><dd>${E(x.rival)}</dd></dl></div>`).join('');
+ const points=F.points||(REC?[]:cats.slice(0,8).map(x=>({h:x.c,p:f(x.m==null?L.cnt0:L.cnt,{n:nf(x.all.length),x:x.m==null?'':eur(x.m)}),cta:x.m==null||!TABS.includes('precio')?'':L.seeCat,go:{tab:'precio',cat:x.c}})));
+ $('tops').innerHTML=X.filter(x=>x.filter.length).slice(0,6).map(x=>{const n=x.filter.map(v=>[v,P.filter(p=>[].concat(p.f[x.key]??[]).some(y=>String(y)===v)).length]),mx=n[0][1];return`<div><h3>${E(x.label)}</h3>${n.slice(0,8).map(([v,c])=>`<button class="bar1" data-key="${E(x.key)}" data-v="${E(v)}"><span>${E(v)}</span><span>${nf(c)}</span><i style="width:${c/mx*100}%"></i></button>`).join('')}${n.length>8?`<p class="mut">${f(L.rest,{n:n.length-8})}</p>`:''}</div>`}).join('');
+ const pick=(x,s)=>{const g=x.go||{},l=cloth.filter(p=>p.s===s&&p.im&&(!g.cat||p.cat===g.cat)&&(!(g.fibres||{})[s]||p.fib.some(y=>g.fibres[s].includes(y)))&&(!(g.colors||{})[s]||p.col.some(y=>g.colors[s].includes(y)))).sort((a,b)=>a.p-b.p),n=Math.min(solo?6:3,l.length);return Array.from({length:n},(_,i)=>l[Math.round((i+.5)*l.length/n-.5)])};
+ $('finds').innerHTML=points.map((x,i)=>`<article class="find"><div><h3>${E(x.h)}</h3><p>${E(x.p)}</p>${x.go&&x.cta?`<button class="btn" data-go="${i}">${E(x.cta)}</button>`:''}</div><div class="pair">${I.map(s=>`<div>${solo?'':`<span class="dot s${s}">${E(S[s].name)}</span>`}<div class="row">${pick(x,s).map(p=>`<button data-i="${p.i}" aria-label="${E(p.t)}"><div class="im" data-i="${p.i}"></div>${eur(p.p)}</button>`).join('')}</div></div>`).join('')}</div></article>`).join('');arm($('finds'));
+ const C=D.changes;if(C.some(Boolean))$('changes').innerHTML=`<h2 style="margin-top:30px">${L.chT}</h2>`+S.map((s,i)=>C[i]?`<h3 class="dot s${i}" style="margin-top:18px">${solo?'':E(s.name)+': '}${C[i].new.length} ${L.added}, ${C[i].removed.length} ${L.gone}${REC?'':`, ${C[i].price_changes.length} ${L.chg}`}</h3><table><tbody>${C[i].price_changes.slice(0,30).map(x=>`<tr><td><a href="${safe(x.url)}" target="_blank" rel="noopener">${E(x.title)}</a></td><td class="n">${eur(x.from)} → ${eur(x.to)}</td></tr>`).join('')}</tbody></table>`:'').join('');
  $('cT').textContent=L.cT;$('cS').textContent=L.cS;
- $('camps').innerHTML=S.map((s,i)=>`<div class="camp"><h3 class="dot s${i}">${E(s.name)}</h3>${s.banners.map(b=>`<article>${b.img?`<img src="${E(b.img)}" alt="${E(b.note||b.text||L.img)}" loading="lazy">`:''}<p>${b.link?`<a href="${safe(b.link)}" target="_blank" rel="noopener">${E(b.note||b.text||L.img)}</a>`:E(b.note||b.text)}</p></article>`).join('')}</div>`).join('');
+ $('camps').innerHTML=S.map((s,i)=>`<div class="camp"${solo?' style="grid-column:1/-1;columns:2 320px;column-gap:30px"':''}>${solo?'':`<h3 class="dot s${i}">${E(s.name)}</h3>`}${s.banners.map(b=>`<article>${b.img?`<img src="${E(b.img)}" alt="${E(b.note||b.text||L.img)}" loading="lazy">`:''}<p>${b.link?`<a href="${safe(b.link)}" target="_blank" rel="noopener">${E(b.note||b.text||L.img)}</a>`:E(b.note||b.text)}</p></article>`).join('')}</div>`).join('');
  /* catalog */
- const card=p=>`<div class="card"><button data-i="${p.i}" aria-label="${E(p.t)}"><div class="im" data-i="${p.i}"></div></button><a href="${safe(p.u)}" target="_blank" rel="noopener">${E(p.t)}</a>${price(p)}${p.av?'':` <span class="mut">${L.out}</span>`}<div class="mut dot s${p.s}">${E(S[p.s].name)}</div></div>`;
+ const pics=P.some(p=>p.im),card=p=>`<div class="card"><button data-i="${p.i}" aria-label="${E(p.t)}">${pics?`<div class="im" data-i="${p.i}"></div>`:`<span>${E(p.t)}</span>`}</button>${pics?`<a href="${safe(p.u)}" target="_blank" rel="noopener">${E(p.t)}</a>`:''}${price(p)}${p.av?'':` <span class="mut">${L.out}</span>`}${solo?`<div class="mut">${E(REC?X.filter(x=>p.f[x.key]!=null).slice(0,3).map(x=>txt(p.f[x.key]).slice(0,60)).join(' · '):p.cat)}</div>`:`<div class="mut dot s${p.s}">${E(S[p.s].name)}</div>`}</div>`;
  const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();$('more').textContent=L.more;
- const list=()=>{const q=norm(st.q),l=P.filter(p=>match(p)&&(st.store===''||p.s==st.store)&&(!q||norm(p.t+' '+(p.ref||'')).includes(q)));
+ const list=()=>{const q=norm(st.q),l=P.filter(p=>match(p)&&(st.store===''||p.s==st.store)&&(!q||norm([p.t,p.ref||'',...Object.values(p.f||{}).map(txt)].join(' ')).includes(q)));
   l.sort(st.sort==='up'?(a,b)=>a.p-b.p:st.sort==='dn'?(a,b)=>b.p-a.p:st.sort==='nw'?(a,b)=>(b.d||'').localeCompare(a.d||''):(a,b)=>D.cats.indexOf(a.cat)-D.cats.indexOf(b.cat)||a.p-b.p);
-  $('count').textContent=l.length?`${Math.min(st.shown,l.length)} ${L.of} ${l.length} ${L.prods}`:L.none;$('grid').innerHTML=l.slice(0,st.shown).map(card).join('');arm($('grid'));$('more').hidden=st.shown>=l.length};
- const near=p=>P.filter(q=>q.s!==p.s&&q.cat===p.cat).map(q=>{const c=p.col.some(x=>q.col.includes(x))?1:0,u=new Set([...p.fib,...q.fib]).size,g=u?p.fib.filter(x=>q.fib.includes(x)).length/u:0;return[q,c*3+g*2+Math.max(0,1-Math.abs(q.p-p.p)/p.p)]}).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]);
- const dlg=$('dlg'),tip=$('tip'),open=i=>{const p=P[i],n=near(p),dd=(k,v)=>v?`<dt>${k}</dt><dd>${E(v)}</dd>`:'';tip.hidden=true;
-  dlg.innerHTML=`<button class="x" aria-label="${L.close}">×</button><div class="sheet"><div class="im" style="${im(p)}"></div><div><h2 id="dlgT">${E(p.t)}</h2><p style="margin-top:6px">${price(p)} <span class="mut dot s${p.s}" style="margin-left:12px">${E(S[p.s].name)}</span></p><dl>${dd(L.cat,p.cat)}${dd(L.color,p.raw.join(', '))}${dd(L.comp,p.fab||L.nofab)}${dd(L.sizes,p.av?p.sz.join(', '):L.out)}${dd(L.made,p.or)}${dd(L.ref,p.ref)}</dl><a class="btn" href="${safe(p.u)}" target="_blank" rel="noopener">${L.see}</a></div></div>${n.length?`<div class="riv"><h3>${L.near} ${E(S[1-p.s].name)}</h3><p class="mut">${L.nearS}</p><div class="grid">${n.map(card).join('')}</div></div>`:''}`;
+  $('count').textContent=l.length?`${Math.min(st.shown,l.length)} ${L.of} ${l.length} ${REC?L.recs:L.prods}`:L.none;$('grid').innerHTML=l.slice(0,st.shown).map(card).join('');arm($('grid'));$('more').hidden=st.shown>=l.length};
+ const near=p=>REC?[]:P.filter(q=>(solo?q!==p:q.s!==p.s)&&q.cat===p.cat).map(q=>{const c=p.col.some(x=>q.col.includes(x))?1:0,u=new Set([...p.fib,...q.fib]).size,g=u?p.fib.filter(x=>q.fib.includes(x)).length/u:0;return[q,c*3+g*2+(p.p&&q.p!=null?Math.max(0,1-Math.abs(q.p-p.p)/p.p):0)]}).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]);
+ const dlg=$('dlg'),tip=$('tip'),open=i=>{dlg.dataset.i=i;const p=P[i],n=near(p),dd=(k,v)=>v?`<dt>${k}</dt><dd>${E(v)}</dd>`:'';tip.hidden=true;
+  const all=[p.im,...(p.more||[])].filter(Boolean);
+  dlg.innerHTML=`<button class="x" aria-label="${L.close}">×</button><div class="sheet"${pics?'':' style="display:block;padding-left:24px"'}>${pics?`<div><div class="im" id="big" style="${im(p)}"></div>${all.length>1?`<div class="thumbs">${all.map((m,k)=>`<button data-pic="${k}" aria-pressed="${!k}" aria-label="${L.pic} ${k+1}"><div class="im" style="${shot(m)}"></div></button>`).join('')}</div>`:''}</div>`:''}<div><h2 id="dlgT">${E(p.t)}</h2><p style="margin-top:6px">${price(p)}${solo?'':` <span class="mut dot s${p.s}" style="margin-left:12px">${E(S[p.s].name)}</span>`}</p><dl>${REC?X.map(x=>p.f[x.key]==null?'':dd(E(x.label),txt(p.f[x.key]))).join(''):dd(L.cat,p.cat)+dd(L.color,p.raw.join(', '))+dd(L.comp,p.fab||(fibs.length?L.nofab:''))+dd(L.sizes,p.av?p.sz.join(', '):L.out)}${dd(L.made,p.or)}${dd(L.ref,p.ref)}</dl><a class="btn" href="${safe(p.u)}" target="_blank" rel="noopener">${L.see}</a></div></div>${n.length?`<div class="riv"><h3>${L.near}${solo?'':' '+E(S[1-p.s].name)}</h3><p class="mut">${L.nearS}</p><div class="grid">${n.map(card).join('')}</div></div>`:''}`;
   arm(dlg);if(!dlg.open)dlg.showModal();dlg.scrollTop=0};
  /* routing and events */
  const body=()=>{if(st.tab==='productos')list();else if(FILT.includes(st.tab))chart()};
@@ -192,16 +217,18 @@ fetch('data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(D=>{
  addEventListener('hashchange',()=>{const t=location.hash.slice(1)||'resumen';if(t!==st.tab)show(t,true)});
  const again=()=>{st.shown=24;filters();body()};
  $('chips').onclick=e=>{const b=e.target.closest('button');if(b){const x=$('chips').scrollLeft;st.cat=b.dataset.c;again();$('chips').scrollLeft=x}};
- $('sel').onchange=e=>{const k=e.target.dataset.k;if(k&&k!=='q'){st[k]=e.target.value;again()}};
+ $('sel').onchange=e=>{const k=e.target.dataset.k,x=X[e.target.dataset.x];if(x){st.f[x.key]=e.target.value;again();return}if(k&&k!=='q'){st[k]=e.target.value;again()}};
  $('sel').oninput=e=>{if(e.target.dataset.k==='q'){st.q=e.target.value;st.shown=24;if(st.q&&st.cat){st.cat='';for(const b of $('chips').children)b.setAttribute('aria-pressed',b.dataset.c==='')}list()}};
- $('sel').onclick=e=>{if(e.target.id==='reset'){Object.assign(st,{color:'',fib:'',store:'',q:''});again()}};
+ $('sel').onclick=e=>{if(e.target.id==='reset'){Object.assign(st,{color:'',fib:'',store:'',q:'',f:{}});again()}};
  $('ptable').onclick=e=>{const b=e.target.closest('button');if(b){st.cat=b.dataset.c;st.color=st.fib='';again();scrollTo(0,0)}};
  $('more').onclick=()=>{st.shown+=24;list()};
- document.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('.x')){dlg.close();return}const g=e.target.closest('[data-go]');if(g){const x=F.points[g.dataset.go].go;Object.assign(st,{cat:x.cat||'',color:x.color||'',fib:x.fibre||'',shown:24});go(x.tab);return}const b=e.target.closest('button[data-i]');if(b)open(+b.dataset.i)});
+ document.addEventListener('click',e=>{const v=e.target.closest('[data-key]'),t=e.target.closest('[data-pic]');if(v){st.f={[v.dataset.key]:v.dataset.v};st.q='';st.shown=24;go('productos');return}
+  if(t){const p=P[dlg.dataset.i];$('big').style.cssText=shot([p.im,...(p.more||[])].filter(Boolean)[t.dataset.pic]);for(const b of t.parentNode.children)b.setAttribute('aria-pressed',b===t);return}
+  if(e.target===dlg||e.target.closest('.x')){dlg.close();return}const g=e.target.closest('[data-go]');if(g){const x=points[g.dataset.go].go;Object.assign(st,{cat:x.cat||'',color:x.color||'',fib:x.fibre||'',shown:24});go(x.tab);return}const b=e.target.closest('button[data-i]');if(b)open(+b.dataset.i)});
  $('fly').addEventListener('pointerover',e=>{const b=e.target.closest('.ph');if(!b||e.pointerType==='touch'){tip.hidden=true;return}const p=P[b.dataset.i],r=b.getBoundingClientRect();tip.innerHTML=`<div class="im" style="${im(p)}"></div><div>${E(p.t)}<br>${price(p)}</div>`;tip.hidden=false;tip.style.left=Math.max(6,r.right+210>innerWidth?r.left-206:r.right+16)+'px';tip.style.top=Math.max(6,Math.min(innerHeight-340,r.top-120))+'px'});
  $('fly').addEventListener('pointerleave',()=>tip.hidden=true);
  let lastW=0;const ro=new ResizeObserver(()=>{const w=$('flyw').clientWidth;if(w&&w!==lastW){lastW=w;if(!$('p-chart').hidden)chart()}});ro.observe($('flyw'));
- ptable();show(location.hash.slice(1)||'resumen');
+ if(cloth.length)ptable();show(location.hash.slice(1)||'resumen');
 }).catch(e=>{console.error(e);$('title').textContent=T.es.fail});
 }
 </script></body></html>

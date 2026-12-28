@@ -6,6 +6,12 @@ All notable changes to the plugins in this repo. Versions are per plugin.
 
 ### Added
 
+- **Every scrape ends in a dashboard.** A private page with every record, its photos, search and
+  filters. Stores also get prices, colors, fabrics and the home page's campaigns, in the look of
+  the comparison page, which until now needed two stores. Sites that are no store get a filter for
+  each column whose values repeat. `dashboard URL` builds it from the last crawl.
+- **CSV or Excel when you want it.** Claude asks at the end instead of handing over a table.
+  `export URL --format xlsx` writes an Excel file with filters and a fixed header.
 - **All the photos of each record, when you ask.** Say "all the photos", or use `--gallery` with
   `crawl` or `photos`. The CSV lists them in `image_files`, the main one first. Pictures of other
   records are left out, and so are those that many records share, such as a size guide. The

@@ -1,13 +1,16 @@
 # Site Library
 
-Reads websites into tables, politely, and keeps every solution so nobody solves the same site twice. It also compares online stores.
+Turns a website into a dashboard you can search, politely, and keeps every solution so nobody solves the same site twice. It also compares online stores.
 
 It works on stores, and on any other site that lists things: job ads, events, properties, recipes, directories, articles, tables.
 
 1. Ask: "Scrape https://store.com/collections/women", or "Get title, company and salary of every job on https://site.com/jobs".
 2. Claude checks the site's rules, and the plugin works out by itself where the records are and drafts a parser. You see a sample of 20.
 3. You approve it, and Claude saves the site: its parser, notes and known-good records.
-4. It crawls everything into a CSV and downloads the main photo of each record, named after it, when the records are things people look at: products, properties, recipes. Say "without photos" to skip them, or "all the photos" for the whole gallery of each record. For stores, "Compare the stores" publishes a page with every product photo, price and link.
+4. It reads everything and downloads the main photo of each record, named after it, when the records are things people look at: products, properties, recipes. Say "without photos" to skip them, or "all the photos" for the whole gallery of each record.
+5. You get a dashboard, a private page with every record, its photos, search and filters. For stores it also has prices, colors, fabrics and the home page's campaigns. Claude then asks whether you also want the data as CSV or Excel.
+
+With two stores read, "Compare the stores" puts them side by side on one page.
 
 ## Solved once, reused everywhere
 
@@ -21,6 +24,6 @@ It follows `robots.txt`, sends one request a second, and says who it is. Photos 
 
 Sites that need JavaScript are read through the JSON they load, or in Chrome if it is installed (macOS and Linux).
 
-Needs Python 3.9 or newer and open internet access. The comparison page also needs Pillow, which Claude installs in a local `.venv`. Results stay in `scout-data/`.
+Needs Python 3.9 or newer and open internet access. The dashboards also need Pillow, which Claude installs in a local `.venv`. Results stay in `scout-data/`.
 
 Install: `claude plugin marketplace add Folken2/nuvel-plugins`, then `claude plugin install site-library@nuvel`.

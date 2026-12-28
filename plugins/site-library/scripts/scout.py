@@ -1265,7 +1265,7 @@ def cmd_crawl(a, workdir):
     return 0 if complete else 1
 
 
-def write_records(items, columns, url, key, workdir, download=False, gallery=False):
+def write_records(items, columns, url, key, workdir, download=False, gallery=False, xlsx=False):
     """The CSV of a crawl. `download` first gets the photos that are not here yet: the main one of each record, or with `gallery` all."""
     import photos
     album, file = photos.Photos(url, workdir, key), workdir / "reports" / f"{key}.csv"
@@ -1277,22 +1277,24 @@ def write_records(items, columns, url, key, workdir, download=False, gallery=Fal
         album.label(records)
         seen = any(photos.address(r) for r in records)
         more = ["image_files"] if any(len(r["image_files"]) > 1 for r in records) else []
-        write_rows(file, records, [*columns, *(["image_file"] if seen else []), *more, "url"] if columns else ["site", *PRODUCT_COLUMNS, *more])
+        cols = [*columns, *(["image_file"] if seen else []), *more, "url"] if columns else ["site", *PRODUCT_COLUMNS, *more]
+        if xlsx:
+            from table import write_xlsx
+            file = file.with_suffix(".xlsx")
+            file.parent.mkdir(parents=True, exist_ok=True)
+            write_xlsx(file, records, [c for c in cols if any(r.get(c) not in (None, "", []) for r in records)])
+        else:
+            write_rows(file, records, cols)
     return file
 
 
 def cmd_photos(a, workdir):
     """Download the photos of the last crawl that are not here yet."""
-    make, _, _ = load_parser(a.key, workdir)
-    db = open_db(workdir)
-    row = db.execute("SELECT id FROM run WHERE site=? AND start_url=? AND finished IS NOT NULL ORDER BY id DESC", (a.key, a.url)).fetchone()
-    if not row:
-        raise ScoutError("No finished crawl of this address yet.")
-    items = run_items(db, row[0])
+    _, items, columns = last_crawl(a, workdir)
     import photos
     if not any(photos.address(r) for r in items.values()):
         raise ScoutError("These records have no image column. To add one: `draft URL --again --fields ...,image`.")
-    write_records(items, columns_of(make(None)), a.url, a.key, workdir, download=True, gallery=a.gallery)
+    write_records(items, columns, a.url, a.key, workdir, download=True, gallery=a.gallery)
     return 0
 
 
@@ -1409,6 +1411,37 @@ def cmd_library(a, workdir):
     return 0
 
 
+def last_crawl(a, workdir):
+    """The records of the last finished crawl of this address, and its columns if it is no store."""
+    db = open_db(workdir)
+    row = db.execute("SELECT id FROM run WHERE site=? AND start_url=? AND finished IS NOT NULL ORDER BY id DESC", (a.key, a.url)).fetchone()
+    if not row:
+        raise ScoutError("No finished crawl of this address yet.")
+    make, _, _ = load_parser(a.key, workdir)
+    return db, run_items(db, row[0]), columns_of(make(None))
+
+
+def cmd_export(a, workdir):
+    """The last crawl as a CSV or an Excel file."""
+    _, items, columns = last_crawl(a, workdir)
+    file = write_records(items, columns, a.url, a.key, workdir, xlsx=a.format == "xlsx")
+    print(f"{len(items)} records in {file}")
+    return 0
+
+
+def cmd_dashboard(a, workdir):
+    """Build the visual page of the last crawl of one site."""
+    import page
+    db, items, columns = last_crawl(a, workdir)
+    if not items:
+        raise ScoutError("The last crawl read no records.")
+    read = lambda f: json.loads(Path(f).read_text(encoding="utf-8")) if f else {}
+    result = page.build(db, workdir, a.key, None, read(a.mapping), read(a.findings), read(a.brand), a.lang, columns=list(columns or []), url=a.url,
+                        out=workdir / "dashboards" / a.key, log=lambda *x, **k: print(*x, file=sys.stderr, **k))
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0
+
+
 def cmd_page(a, workdir):
     import page
     read = lambda f: json.loads(Path(f).read_text(encoding="utf-8"))
@@ -1423,7 +1456,7 @@ def main(argv=None):
     ap.add_argument("--workdir", type=Path, default=Path("scout-data"))
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, fn in (("draft", cmd_draft), ("look", cmd_look), ("inspect", cmd_inspect), ("test", cmd_test), ("check", cmd_check), ("save", cmd_save),
-                     ("correct", cmd_correct), ("repair", cmd_repair), ("crawl", cmd_crawl), ("photos", cmd_photos)):
+                     ("correct", cmd_correct), ("repair", cmd_repair), ("crawl", cmd_crawl), ("photos", cmd_photos), ("export", cmd_export), ("dashboard", cmd_dashboard)):
         s = sub.add_parser(name, help=(fn.__doc__ or "").split("\n")[0] or None)
         s.add_argument("url")
         s.set_defaults(fn=fn)
@@ -1447,6 +1480,13 @@ def main(argv=None):
             s.add_argument("--no-photos", action="store_true", help="leave out the photos; `photos URL` gets them later")
         if name in ("crawl", "photos"):
             s.add_argument("--gallery", action="store_true", help="every photo of each record, not only the main one")
+        elif name == "export":
+            s.add_argument("--format", choices=["csv", "xlsx"], default="csv")
+        elif name == "dashboard":
+            s.add_argument("--mapping", help="JSON: {category: {raw: group}, color: {raw: group}, color_css: {group: color}}")
+            s.add_argument("--findings", help="JSON: names, title, lead, figures, points, method")
+            s.add_argument("--brand", help="JSON with the site's logo, fonts and colors")
+            s.add_argument("--lang", choices=["es", "en"], default="es")
         elif name == "correct":
             s.add_argument("--field", required=True)
             s.add_argument("--value", required=True)
