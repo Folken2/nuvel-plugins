@@ -2,6 +2,22 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## site-library 0.5.1 - 2026-12-29
+
+### Fixed
+
+- **One closed address no longer ends a run.** When robots.txt closes a list page, a record or a
+  sitemap, it is still never read, but the rest of the site is, and the output says what was left
+  out. A run still stops when everything it needs is closed, and when the site itself refuses.
+- A "2 | 4" switch for products per row is no longer taken for the link to page 2.
+- A product described twice in a page's data, with the price in only one of them, gets that price.
+  It got the shipping fee instead. The test now also points out a sample where everything costs
+  the same.
+- Category pages that name a shipping fee are no longer drafted as products when their data says
+  they are lists.
+- A robots.txt that answers 401 or 403 counts as having no rules, as RFC 9309 says. If the pages
+  refuse too, the run stops there.
+
 ## site-library 0.5.0 - 2026-12-28
 
 ### Added

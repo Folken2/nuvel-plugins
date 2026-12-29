@@ -384,7 +384,12 @@ class Page(metaclass=Frozen):
             own = [x for x in self.schemas if not _types(x) & skip]
             h1 = self.dom.one("h1")
             named = [x for x in own if h1 and same(flat(x.get("name") or x.get("headline") or x.get("title")), h1.text)]
-            return max(named or own[:1] or [{}], key=len)
+            best = max(named or own[:1] or [{}], key=len)
+            if _types(best) & {"Product", "ProductGroup"} and not best.get("offers") and not best.get("hasVariant"):  # described twice, the price only in one of them
+                twin = next((x for x in own if x.get("offers") and _types(x) & {"Product", "ProductGroup"} and best.get("name") and same(flat(x.get("name")), flat(best["name"]))
+                             and (not x.get("sku") or not best.get("sku") or x["sku"] == best["sku"])), None)
+                best = {**twin, **{k: v for k, v in best.items() if v not in (None, "", [])}} if twin else best
+            return best
         return self._once("schema", make)
 
     @property

@@ -7,7 +7,7 @@ from urllib.parse import urljoin, urlsplit
 
 from general import PageParser, biggest_list, next_page, page_links, path_of, tables
 from pages import PRODUCT, Page, _types, flat, group, key, names_for, same, walk
-from scout import Blocked, HttpError, OffSite, ScoutError
+from scout import Blocked, Closed, HttpError, OffSite, ScoutError
 
 TOTAL = re.compile(r"\b(\d{1,3}(?:[.,]\d{3})+|\d+)\s+(?:open |available )?(?:resultaten|peças|itens|véhicules?|annonces?|produkter|varor|varer|genstande|produktów|produktů|products?|items?|results?|productos?|artículos?|articles?|produits?|articoli|prodotti|produkte?|artikel|jobs?|offers?|ofertas?|offres?|listings?|events?|entries|records|resultados?|ergebnisse)\b", re.I)
 OUT_OF = re.compile(r"\b\d+\s*(?:a|-|–|to|bis|till|à|do|tot|al)\s*\d+\s*(?:de|of|von|av|di|z|sur|van|af|su)\s*(\d{1,3}(?:[.,]\d{3})+|\d+)\b", re.I)  # 1 to 20 of 54
@@ -59,12 +59,14 @@ def score(page, fields, whole=True):
         return 0
     if not page.title or now is None and not _types(page.schema) & PRODUCT:
         return 0
+    if not any(_types(x) & PRODUCT for x in page.schemas) and any("ItemList" in _types(x) and len(x.get("itemListElement") or []) > 2 for x in page.schemas):
+        return 0  # its own data says it is a list, whatever amount it shows, such as the shipping fee
     return (2 * (now is not None) + bool(page.image) + bool(page.category) + bool(page.schema or page.data or page.facts)) / 5
 
 
 def pass_over(error):
     """Goes on without an address that robots.txt closes: the rest of the site is open. Any other refusal ends the run."""
-    if isinstance(error, Blocked) and "robots.txt disallows" not in str(error):
+    if isinstance(error, Blocked) and not isinstance(error, Closed):
         raise error
 
 

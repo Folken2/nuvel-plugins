@@ -122,7 +122,7 @@ def load(path):
 class SiteFetch:
     """What a parser receives. It holds no reference through which the engine's Fetcher can be changed."""
 
-    __slots__ = ("get", "resolve", "render")
+    __slots__ = ("get", "resolve", "render", "closed")
 
     def __init__(self, fetcher):
         def plain(url):
@@ -132,3 +132,4 @@ class SiteFetch:
         self.get = lambda url: fetcher.get(plain(url))
         self.resolve = lambda url: fetcher.resolve(plain(url))
         self.render = lambda url: fetcher.render(plain(url))
+        self.closed = lambda url: fetcher.closed(plain(url))

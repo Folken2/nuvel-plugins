@@ -5,13 +5,13 @@ import json, re
 from urllib.parse import urljoin, urlsplit
 
 from pages import Page, dig, flat, group, key, names_for, number, unlabel, walk
-from scout import Frozen, HttpError, OffSite, ScoutError
+from scout import Closed, Frozen, HttpError, OffSite, ScoutError
 
 NEXT = re.compile(r"(?:next|siguiente|suivante?|successiv[ao]|weiter|nächste|próxim[ao]|volgende|older|oudere|ältere|äldre|次へ|次の|次ページ|下一页|下一頁|다음|show more|load more|ver más|voir plus|afficher plus|mehr anzeigen|meer (?:tonen|laden)|carregar mais|mostra altri|vis flere|visa fler|næste|neste|nästa|následující|další|następna|więcej|sonraki|seuraava|далі|дальше|далее|следующая|напред|επόμεν\w*|tiếp|berikutnya|sljedeć\w*|naslednja|ďalšia|toliau|järgmine|»|›|→|>)", re.I)
 
 
 # Numbers in an address that are not pages: another category, another order
-NOT_PAGES = re.compile(r"(?:.*cat.*|kat.*|c|id|.*_id|tag|brand|sort|order|lang|year|month|date|size|limit|per_?page|view|filter.*|store|shop|type|.*color.*|min.*|max.*)$", re.I)
+NOT_PAGES = re.compile(r"(?:.*cat.*|kat.*|c|id|.*_id|tag|brand|sort|order|lang|year|month|date|size|limit|per_?page|.*view|filter.*|store|shop|type|.*color.*|min.*|max.*)$", re.I)
 LIST_PAGE = re.compile(r"/(?:page|pagina|página|pag|seite|strona|sida|side)[/_=-]?\d+(?:\.\w+)?/?$", re.I)
 
 
@@ -70,8 +70,12 @@ def next_page(page, seen, records=None):
         tail = re.search(r"(/)(\d{1,3})/?$", here)
         m = tail if tail and any(n.text.strip("[]() ") == str(int(tail.group(2)) + 1) and path_of(urljoin(page.url, n.get("href"))) == f"{here[:tail.start(2)]}{int(tail.group(2)) + 1}{here[tail.end(2):]}" for n in page.dom.select("a[href]")) else None
     number_now = int(m.group(2)) if m else 1
+
+    def paging(href):  # "2" may also be the switch for two products a row, ?view=grid-2
+        u = urlsplit(href)
+        return "&".join([u.path, *(x for x in u.query.split("&") if not NOT_PAGES.match(x.split("=")[0]))])
     for n in page.dom.select("a[href]"):
-        if n.text.strip("[]() ") == str(number_now + 1) and re.search(rf"(?<!\d){number_now + 1}(?!\d)", n.get("href")) and fresh(n.get("href")):
+        if n.text.strip("[]() ") == str(number_now + 1) and re.search(rf"(?<!\d){number_now + 1}(?!\d)", paging(n.get("href"))) and fresh(n.get("href")):
             return fresh(n.get("href"))
     # "page 5 of 6" with no link to the sixth
     told = re.search(r"(?:\bof|\bin|\bde|\bsur|\bvon|\bdi|/)\s*(\d+)(?:\s*(?:pages?|páginas?|seiten|pagine))?\b", " ".join(x for x in page.lines if re.search(r"pages?\b|página|seite|pagina", x, re.I) and len(x) < 80)[-80:], re.I)
@@ -143,7 +147,7 @@ class PageParser(metaclass=Frozen):
         if self.SITEMAPS and (urlsplit(url).path.count("/") < 2 and not urlsplit(url).query or path_of(url) == self.START):
             return self._from_sitemaps(url)
         out, seen, lists, read_pages, self.used = {}, set(), set(), 0, {}
-        self.offered, self.unopened, self.read_lists = set(), [], []
+        self.offered, self.unopened, self.read_lists, self.closed_lists = set(), [], [], []
         for start in [url, *(urljoin(url, x) for x in self.LISTS)]:
             while start and start not in seen:
                 seen.add(start)
@@ -151,9 +155,11 @@ class PageParser(metaclass=Frozen):
                     raise ScoutError(f"Over {self.MAX_PAGES} list pages from {url}")
                 try:
                     text, final = self.fetch.render(start) if self.RENDER else self.fetch.resolve(start)
-                except OffSite:
+                except (OffSite, Closed) as e:
                     if start == url:
                         raise
+                    if isinstance(e, Closed):
+                        self.closed_lists.append(start)
                     break
                 seen.add(final)
                 page = Page(text, final)
@@ -167,11 +173,11 @@ class PageParser(metaclass=Frozen):
                     read = start
                 fresh = [r for r in found if r["url"] not in out]
                 if read in lists:  # the same list under a second address, such as /items and /items?page=1
-                    start = next_page(page, seen, self.LINKS)
+                    start = self._next(page, seen)
                     continue
                 lists.add(read)
                 out.update((r["url"], r) for r in fresh)
-                start = next_page(page, seen, self.LINKS) if fresh else None
+                start = self._next(page, seen) if fresh else None
                 read_pages += 1
                 if start and self.peek and read_pages >= self.peek:
                     self.partial = True
@@ -180,6 +186,14 @@ class PageParser(metaclass=Frozen):
         paged = {shape(u) for u in seen if "#" in shape(u)}  # numbered lists found and never opened: records are missing
         self.unopened = sorted({u for u in self.offered if u not in seen and u not in out and shape(u) in paged and not re.search(r"\D[01]\D*$", u)})
         return [r for u, r in out.items() if u not in seen]  # /shop/page2.html may look like a record
+
+    def _next(self, page, seen):
+        """The next page that may be read. Those robots.txt closes are written down, never asked for."""
+        after = next_page(page, seen | set(self.closed_lists), self.LINKS)
+        while after and self.fetch.closed(after):
+            self.closed_lists.append(after)
+            after = next_page(page, seen | set(self.closed_lists), self.LINKS)
+        return after
 
     def record_links(self, page):
         menu = {urljoin(page.url, n.get("href")).split("#")[0] for n in page.dom.select("nav a[href], header a[href]") if not n.one("h2, h3, h4")}  # a banner may repeat a category
@@ -190,9 +204,13 @@ class PageParser(metaclass=Frozen):
                                               if urlsplit(urljoin(page.url, n.get("href"))).netloc == urlsplit(page.url).netloc and not any(a.tag in ("nav", "header", "footer", "aside") for a in n.ancestors))
 
     def _from_sitemaps(self, url):
-        out = {}
+        out, self.closed_lists = {}, []
         for s in self.SITEMAPS:
-            text = self.fetch.get(urljoin(url, s))
+            try:
+                text = self.fetch.get(urljoin(url, s))
+            except Closed:
+                self.closed_lists.append(urljoin(url, s))
+                continue
             for block in re.findall(r"<url\b[^>]*>(.*?)</url>", text, re.S):
                 loc = re.search(r"<loc>\s*(.*?)\s*</loc>", block, re.S)
                 u = loc.group(1).replace("<![CDATA[", "").replace("]]>", "").replace("&amp;", "&") if loc else ""
@@ -240,11 +258,16 @@ class PageParser(metaclass=Frozen):
 
     def _from_data(self, url):
         out, used, page, offset = [], {}, 1, 0
-        self.kept = {}
+        self.kept, self.closed_lists = {}, []
         while page <= self.MAX_PAGES:
             address = urljoin(url, self.DATA.replace("{page}", str(page)).replace("{offset}", str(offset)))
             try:
                 items = biggest_list(json.loads(self.fetch.get(address)))[1]
+            except Closed:
+                if page == 1:
+                    raise
+                self.closed_lists.append(address)
+                break
             except HttpError as e:
                 if e.status == 404 and page > 1:
                     break
