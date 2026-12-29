@@ -99,7 +99,7 @@ Each task's latest version is the answer: never quote the morning's when a log c
 
 ### Keeping the dashboard current
 
-Only in a conversation with the user, never in a scheduled run. The dashboard page was last changed in version **0.19.0**. If the newest `config` has a `dashboard` whose `dashboard.version` is older than that (compare the numbers: 0.9.2 is older than 0.19.0) and no `dashboard.skip` naming that version, update it, without offering or asking first: finish this run's own work, then follow *Update in passing* in the `dashboard` skill (`skills/dashboard/SKILL.md`), before the final reply. That section says when the user is asked. No tool here that publishes artifacts, or no way to run code → skip it and say nothing.
+Only in a conversation with the user, never in a scheduled run. The dashboard page was last changed in version **0.20.1**. If the newest `config` has a `dashboard` whose `dashboard.version` is older than that (compare the numbers: 0.9.2 is older than 0.20.1) and no `dashboard.skip` naming that version, update it, without offering or asking first: finish this run's own work, then follow *Update in passing* in the `dashboard` skill (`skills/dashboard/SKILL.md`), before the final reply. That section says when the user is asked. No tool here that publishes artifacts, or no way to run code → skip it and say nothing.
 
 ## Other runs (`brief`, `prep`, `weekly-review`, `recall`, `setup`, `learn`)
 

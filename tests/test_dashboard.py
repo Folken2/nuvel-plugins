@@ -179,6 +179,7 @@ def outlook_mail(script: str) -> list:
         'function call(s,tool,i){LOG.push([tool,i]);if(FAIL[tool])return Promise.reject({code:"upstream_error"});'
         'var row=k=>({id:k,subject:MAIL[k][0],sender:MAIL[k][2],recipients:["bob@x.com"],receivedDateTime:MAIL[k][3]+"T09:00:00Z"});'
         'if(tool==="outlook_email_search")return Promise.resolve((i.folderName?["b"]:Object.keys(MAIL)).map(row).map(x=>JSON.stringify(x)).concat(\'{"totalResultCount":4}\'));'
+        'if(tool==="read_resource"&&/D1$/.test(i.uri))return Promise.resolve([JSON.stringify({id:"D1",isDraft:!FAIL.sentAnyway})]);'
         'if(tool==="read_resource"){var k=i.uri.split("/").pop(),m=MAIL[k];return Promise.resolve([JSON.stringify({id:k,subject:m[0],body:{contentType:"text",content:"hi "+k},'
         'sender:{name:"N",address:m[2]},toRecipients:[{name:"Bob",address:"bob@x.com"}],ccRecipients:[],receivedDateTime:m[3]+"T09:00:00Z",attachments:[],isDraft:!!m[4],conversationId:m[1]})]);}'
         'return Promise.resolve(["Reply draft created.\\nid: D1\\nwebLink: https://outlook.office365.com/owa/?ItemID=D1"]);}'
@@ -328,6 +329,38 @@ def test_outlook_reply_is_sent_from_its_draft() -> None:
     # the recipients couldn't be set: nothing goes out to the wrong people
     log = outlook_mail(f"FAIL.outlook_update_draft=1; try{{await msReply({d})}}catch(e){{}} return LOG;")
     assert [x[0] for x in log] == ["outlook_create_reply_draft", "outlook_update_draft", "outlook_delete_draft"]
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_outlook_reply_it_wont_send_waits_in_its_thread() -> None:
+    """Outlook refuses to send a draft with attachments, which the quoted email's images become (user report, 2026-12-29)."""
+    d = '{to:["ana@x.com"],subject:"Re: Offer",body:"ok",replyToMessageId:"a"},{sender:"ana@x.com",subject:"Offer"}'
+    run = f"FAIL.outlook_send_draft=1;var e=null;try{{await msReply({d})}}catch(x){{e=x}} return [e,LOG.map(l=>l[0])];"
+    error, log = outlook_mail(run)
+    assert error == {"code": "draft_kept", "viewUrl": "https://outlook.office365.com/owa/?ItemID=D1"}
+    assert log == ["outlook_create_reply_draft", "outlook_update_draft", "outlook_send_draft", "read_resource"]  # no new email, draft kept
+    # no longer a draft, or it can't be read: it may have gone out, so the page says to check
+    assert outlook_mail("FAIL.sentAnyway=1;" + run)[0] == {"code": "upstream_error"}
+    assert outlook_mail("FAIL.read_resource=1;" + run)[0] == {"code": "upstream_error"}
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+@pytest.mark.parametrize("code", ["draft_kept", "upstream_error"])
+def test_a_kept_draft_is_opened_never_written_again(code: str) -> None:
+    app = (TEMPLATE / "app.js").read_text()
+    part = app[app.index("var RESTORE = {}"):app.index("function unconfirmed(")]
+    toasts, restore, done, opened, sending = json.loads(node(
+        'var MSMAIL=true,PROV={mail:"Outlook"},MEM={sending:{}},SAVED={},DRAFTS={t:9},THREADS={},cur="today",T=[],DONE=0,OPEN=[];'
+        'function uuid(){return "u"} function save(){} function render(){} function closeSheet(){} function openSheet(){}'
+        'function t(k){return k} function toast(s,b){T.push([s,b&&b.label]);if(b&&b.label==="openDraft")b.fn()} function safeUrl(u){return u} function openUrl(u){OPEN.push(u)}'
+        f'function msReply(){{return Promise.reject({{code:{json.dumps(code)},viewUrl:"https://o/D1"}})}}' + part +
+        ';sendReply({key:"k",threadId:"a"},"reply","todo",{to:["ana@x.com"],subject:"S",body:"b"},{},()=>{DONE++});OUTBOX.u.send();'
+        'setTimeout(()=>console.log(JSON.stringify([T.slice(1),Object.keys(RESTORE),DONE,OPEN,Object.keys(MEM.sending)])),20);'))
+    assert sending == []
+    if code == "draft_kept":
+        assert (toasts, restore, done, opened) == ([["replyKept", "openDraft"]], [], 1, ["https://o/D1"])
+    else:
+        assert (toasts, restore, done, opened) == ([["replyFail", "replyOpen"]], ["k"], 0, [])
 
 
 def test_mailbox_writes_are_only_archive_and_read_state() -> None:

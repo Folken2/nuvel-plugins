@@ -1,6 +1,6 @@
 {
-  "version": "0.19.0",
-  "sha256": "e4051af6a8f9fe0198bd641478a496a795404453792453939b456c0880d935af",
+  "version": "0.20.1",
+  "sha256": "fa888cba64f4e91204aeff05fd6c3c4825fe97820528d948bf79e6c688d14ad6",
   "ask_before": "0.16.0",
   "permissions": [
     "Gmail/create_draft",

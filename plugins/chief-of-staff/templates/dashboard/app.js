@@ -1387,8 +1387,13 @@ function sendReply(x, m, set, input, other, done) {
       over(); delete THREADS[x.threadId]; done();
       if (cur === "mail") { var f = document.activeElement && document.activeElement.id === "msearch"; render(); if (f) refocus("msearch"); }
       toast(t("replySent"));
-    }, function () {  // a dropped answer may still have sent it: say to check, and keep the text
-      over(); RESTORE[x.key] = { m: m, input: input };
+    }, function (e) {
+      if (e && e.code === "draft_kept") {  // not sent, and the reply waits in its thread: never offer a second one
+        over(); if (x.threadId) SAVED[x.threadId] = Date.now(); DRAFTS.t = 0; done(); if (cur === "mail") render();
+        toast(t("replyKept", { m: PROV.mail }), safeUrl(e.viewUrl) ? { label: t("openDraft"), fn: function () { openUrl(e.viewUrl); } } : null, 60000);
+        return;
+      }
+      over(); RESTORE[x.key] = { m: m, input: input };  // a dropped answer may still have sent it: say to check, and keep the text
       toast(t("replyFail", { m: PROV.mail }), { label: t("replyOpen"), fn: reopen }, 60000);
     });
   };
@@ -1540,9 +1545,15 @@ function msDone(lines) {  // "id: …" and "webLink: …" in a write's answer
   return { id: id ? id[1] : null, viewUrl: link ? link[1] : null };
 }
 function msReply(d, other) {  // send a reply: a draft in its conversation, then sent; if that fails, the draft stays in Drafts
+  // Outlook won't send a draft with attachments, and the quoted email's images are copied into it as such. The refusal
+  // is read from the draft, not from the error's words: still a draft, so nothing went out and it can be sent by hand.
   return msDraft(d, other).then(function (p) {
     if (!p.id) throw { code: "upstream_error", message: "the draft has no id" };
-    return call(SRV.ms, "outlook_send_draft", { messageId: p.id });
+    return call(SRV.ms, "outlook_send_draft", { messageId: p.id }).catch(function (e) {
+      return msRead(p.id, true).catch(function () { throw e; }).then(function (m) {
+        throw m.isDraft === true ? { code: "draft_kept", viewUrl: p.viewUrl } : e;
+      });
+    });
   });
 }
 function msDraft(d, other) {  // a draft in the message's conversation (`other`), or a new one; not sent here

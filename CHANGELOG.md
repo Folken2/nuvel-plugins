@@ -2,6 +2,17 @@
 
 All notable changes to the plugins in this repo. Versions are per plugin.
 
+## chief-of-staff 0.20.1 - 2026-12-29
+
+### Fixed
+
+- **Replies stay in their thread on Outlook.** Outlook doesn't let Claude send a reply to an
+  email with images, even a logo in the signature. Claude could then send a new, separate email
+  instead. Now the reply waits as a draft in the same conversation, and you get its link to open
+  it and press Send. Replies to emails without images are still sent directly.
+- The dashboard said it couldn't confirm those replies were sent, and trying again left a second
+  draft. It now says the reply wasn't sent and opens the draft.
+
 ## site-library 0.5.1 - 2026-12-29
 
 ### Fixed
