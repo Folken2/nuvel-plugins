@@ -53,6 +53,10 @@ class Blocked(ScoutError):
     """The site refused us (robots.txt, 401/403, persistent 429). Stop, do not evade."""
 
 
+class Closed(Blocked):
+    """robots.txt closes this one address. It is never read, and the rest of the site still is."""
+
+
 class OffSite(ScoutError):
     """An address on another site, which this run does not read. The site itself refused nothing."""
 
@@ -147,6 +151,10 @@ class Fetcher:
             if e.status >= 500:
                 raise Blocked(f"robots.txt unavailable (HTTP {e.status}); crawling is not allowed until it answers")
             self.robots_text = ""
+        except Blocked as e:
+            if not re.match(r"HTTP 40[13] ", str(e)):
+                raise
+            self.robots_text = ""  # RFC 9309: a robots.txt nobody may read sets no rules. If the site refuses us, its pages say so
         self._robots = Robots(self.robots_text)
         self._delay = max(MIN_DELAY, self._robots.delay)
 
@@ -196,7 +204,7 @@ class Fetcher:
             if not self.ours(url):
                 raise OffSite(f"{url} is on another site{f', where {asked} sends its visitors' if url != asked else ''}. Only {self.host} is read here, and it refused nothing")
             if self._robots is not None and not self._rules(url).allowed(url):
-                raise Blocked(f"robots.txt disallows {url}")
+                raise Closed(f"robots.txt disallows {url}")
             if self.cache and not binary and self._robots is not None:
                 kept = self.cache / (hashlib.sha256(url.encode()).hexdigest()[:24] + ".json")
                 if kept.exists() and time.time() - kept.stat().st_mtime < PAGE_AGE:
@@ -228,7 +236,11 @@ class Fetcher:
                 self._others[host] = Robots("" if location else body.decode("utf-8", "replace"))
             except HttpError as e:
                 if e.status >= 500:
-                    raise Blocked(f"robots.txt of {host} unavailable (HTTP {e.status})")
+                    raise Closed(f"robots.txt of {host} unavailable (HTTP {e.status})")
+                self._others[host] = Robots("")
+            except Blocked as e:
+                if not re.match(r"HTTP 40[13] ", str(e)):
+                    raise
                 self._others[host] = Robots("")
             self._delay = max(self._delay, self._others[host].delay)
         return self._others[host]
@@ -435,14 +447,26 @@ def discover(parser, url, robots=None):
     for x in parser.discover(url):
         x = {"url": x} if isinstance(x, str) else dict(x)
         found.setdefault(x["url"], x)
+    lists = getattr(parser, "closed_lists", [])
+    if not found and lists:
+        raise Blocked(f"robots.txt disallows the lists of records, such as {lists[0]}")
     if not found:
         raise ScoutError(f"No records found from {url}")
+    if lists:
+        print(f"Left out: {len(lists)} list pages that robots.txt closes, such as {lists[0]}. Records that only they name are missing. Tell the user.")
     closed = [u for u, x in found.items() if robots and x.get("record") is None and not robots.allowed(u)]
     if len(closed) == len(found):
         raise Blocked(f"robots.txt disallows the records, such as {closed[0]}")
     if closed:
         print(f"Left out: {len(closed)} records that robots.txt closes, such as {closed[0]}. Tell the user.")
     return [x for u, x in found.items() if u not in closed]
+
+
+def banners_of(parser, url):
+    try:
+        return parser.banners(url)
+    except Closed:  # the campaigns are an extra: the records do not wait for them
+        return []
 
 
 def is_store(fields):
@@ -591,8 +615,10 @@ def other_lists(f, parser, url):
         for u in left[:8]:  # it is a list when it links to three pages below itself, as the ones that were read do
             try:
                 below = {x for x in (urljoin(u, n.get("href")).split("#")[0].split("?")[0] for n in Page(f.get(u), u).dom.select("a[href]")) if x.startswith(u + "/")}
-            except Blocked:
-                raise
+            except Blocked as e:
+                if not isinstance(e, Closed):
+                    raise
+                continue
             except (HttpError, ScoutError):
                 continue
             if len(below - set(f.pages)) >= 3:
@@ -611,8 +637,10 @@ def other_lists(f, parser, url):
             break
         try:
             found = {n.text for n in Page(f.get(u), u).dom.select(rows) if len(build(n) & usual) >= .7 * len(usual)}
-        except Blocked:
-            raise
+        except Blocked as e:
+            if not isinstance(e, Closed):
+                raise
+            continue
         except (HttpError, ScoutError):
             continue
         if len(found) > 2 and len(found - names) > .5 * len(found):
@@ -664,15 +692,22 @@ def run_test(f, a, workdir, total=None):
     items = discover(parser, a.url, f.robots)
     partial = getattr(parser, "partial", False)
     sample = spread(items)
-    products, errors = [], []
+    products, errors, closed = [], [], []
     for x in sample:
         try:
             products.append(read_record(parser, x))
+        except Closed as e:  # a record that needs, or now leads to, a closed address
+            closed.append((x, e))
         except Blocked:
             raise
         except Exception as e:
             errors.append(f"{x['url']}: {type(e).__name__}: {e}")
-    banners = [] if columns else parser.banners(a.url)
+    if closed:
+        if len(closed) == len(sample):
+            raise closed[0][1]
+        sample = [x for x in sample if all(x is not c for c, _ in closed)]
+        print(f"Left out: {len(closed)} records of the sample ({closed[0][1]}). Tell the user.")
+    banners = [] if columns else banners_of(parser, a.url)
     before = read_checks(site_dir(f.key, workdir))
     waived = sorted({*a.allow_missing, *before.get("waived", [])})
     unknown = set(waived) - set(columns or REQUIRED)
@@ -815,6 +850,9 @@ def run_test(f, a, workdir, total=None):
         print(f"FIX {x}")
     for x in errors[:3]:
         print(f"ERROR {x}")
+    costs = {p.get("price") for p in products}
+    if not columns and len(products) >= 10 and len(costs) == 1 and None not in costs:
+        notes.append(f"CHECK: all {len(products)} sampled records cost {costs.pop()}. Is that the price, or a shipping fee that every page names?")
     for n in notes:
         print(n)
     if notice:
@@ -1013,6 +1051,8 @@ def run_checks(f, parser, checks, start_urls, workdir, strict=False):
     def attempt(work):
         try:
             return work(), None
+        except Closed as e:
+            return None, e
         except (Blocked, NetworkError):
             raise
         except HttpError as e:
@@ -1024,7 +1064,7 @@ def run_checks(f, parser, checks, start_urls, workdir, strict=False):
 
     for u in start_urls:
         urls, err = attempt(lambda: discover(parser, u, f.robots))
-        if isinstance(err, OffSite):
+        if isinstance(err, (OffSite, Closed)):
             raise err
         was = checks["start_urls"][u]
         if err:
@@ -1033,6 +1073,7 @@ def run_checks(f, parser, checks, start_urls, workdir, strict=False):
             problems.append(f"{u} lists {len(urls)} records, was {was}")
         if urls:
             found[u] = urls
+    shut = []
     lost, changed, errors, ratios, alive, look = Counter(), Counter(), [], [], 0, []
     listed = {x["url"]: x for items in found.values() for x in items if x.get("record") is not None}
 
@@ -1044,6 +1085,10 @@ def run_checks(f, parser, checks, start_urls, workdir, strict=False):
         p, err = attempt(lambda: read(url))
         if _gone(err):
             notes.append(f"No longer sold: {url}")
+            continue
+        if isinstance(err, Closed):
+            notes.append(f"Not checked: {err}")
+            shut.append(err)
             continue
         alive += 1
         if err:
@@ -1058,7 +1103,9 @@ def run_checks(f, parser, checks, start_urls, workdir, strict=False):
             look.append(url)
         if not columns and was.get("price") and p.get("price"):
             ratios.append(p["price"] / was["price"])
-    if alive < min(3, len(checks["products"])):
+    if shut and not alive:
+        raise shut[0]
+    if alive < min(3, len(checks["products"]) - len(shut)):
         problems.append(f"Only {alive} of the known records still exist. Run test and save to pick new ones.")
     if len(errors) > .2 * alive:
         problems.append(f"{len(errors)} of {alive} known records cannot be read, such as {errors[0]}")
@@ -1070,6 +1117,8 @@ def run_checks(f, parser, checks, start_urls, workdir, strict=False):
         p, err = attempt(lambda: read(c["url"]))
         if _gone(err):
             notes.append(f"Correction can no longer be tested, product gone: {c['url']}")
+        elif isinstance(err, Closed):
+            notes.append(f"Correction not checked: {err}")
         elif err or p.get(c["field"]) != c["value"]:
             problems.append(f"Correction broken ({c['why']}): {c['field']} of {c['url']} should be {c['value']!r}, got {str(err) if err else repr(p.get(c['field']))}")
             look.append(c["url"])
@@ -1237,7 +1286,7 @@ def cmd_crawl(a, workdir):
         db.commit()
         print(f"Resuming run {run}", flush=True)
     else:
-        items, banners = listed or discover(parser, a.url, f.robots), [] if columns_of(parser) else parser.banners(a.url)
+        items, banners = listed or discover(parser, a.url, f.robots), [] if columns_of(parser) else banners_of(parser, a.url)
         before = db.execute("SELECT id FROM run WHERE start_url=? AND parser_sha=? AND finished IS NOT NULL ORDER BY id DESC", (a.url, sha)).fetchone()
         same = {(u, c): d for u, c, d in db.execute("SELECT url,changed,data FROM item WHERE run_id=? AND status='ok' AND changed IS NOT NULL", before)} if before else {}
         with db:
@@ -1252,6 +1301,8 @@ def cmd_crawl(a, workdir):
         try:
             data, status, error = json.dumps(read_record(parser, {"url": u}), ensure_ascii=False), "ok", None
             streak = 0
+        except Closed as e:  # this record only: the others are still open
+            data, status, error, streak = None, "closed", str(e), 0
         except Blocked:
             raise
         except Exception as e:
@@ -1265,6 +1316,11 @@ def cmd_crawl(a, workdir):
         if i % 25 == 0:
             print(f"{i}/{len(todo)}", flush=True)
     counts = dict(db.execute("SELECT status,count(*) FROM item WHERE run_id=? GROUP BY status", (run,)))
+    if counts.get("closed"):
+        why = db.execute("SELECT error FROM item WHERE run_id=? AND status='closed'", (run,)).fetchone()[0]
+        if not counts.get("ok"):
+            raise Blocked(why)
+        print(f"Left out: {counts['closed']} records ({why}). Tell the user.")
     complete = counts.get("failed", 0) <= .02 * sum(counts.values())
     if complete:
         with db:
@@ -1532,7 +1588,7 @@ def main(argv=None):
             a.key = solution(a.url, a.workdir)
         return a.fn(a, a.workdir)
     except ScoutError as e:
-        print(f"STOPPED ({type(e).__name__}): {e}", file=sys.stderr)
+        print(f"STOPPED ({'Blocked' if isinstance(e, Blocked) else type(e).__name__}): {e}", file=sys.stderr)
         return 2
 
 

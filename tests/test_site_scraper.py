@@ -571,6 +571,83 @@ def test_a_link_that_robots_closes_does_not_stop_the_rest(site: Site, tmp_path: 
     assert "STOPPED" not in out and "23 records found" in out and "Left out: 1 records" in out, out
 
 
+RED = "<p>Color: Red</p><p>Material: Brass</p><p>SKU: L1</p>"
+
+
+def test_a_switch_for_products_a_row_is_not_the_next_page() -> None:
+    switch = '<a href="/shop?order=position&productListView=grid-2">2</a> <a href="/shop?order=position&productListView=grid">4</a>'
+    assert next_page(Page(f"<main>{switch}</main>", "http://a.example/shop"), set()) is None
+    assert next_page(Page(f'<main>{switch}<a href="/shop?view=grid&page=2">2</a></main>', "http://a.example/shop"), set()) == "http://a.example/shop?view=grid&page=2"
+
+
+def test_a_closed_next_page_is_left_out_and_said(site: Site, tmp_path: Path) -> None:
+    shop(site, RED)
+    site.pages["/robots.txt"] = "User-agent: *\nDisallow: /*?page=\n"
+    site.pages["/shop"] = site.pages["/shop"].replace("</main>", '<a rel=next href="/shop?page=9">Next</a></main>')
+    _, out = run(tmp_path, "draft", f"{site.url}/shop")
+    assert "STOPPED" not in out and "Left out: 1 list pages" in out and "/shop?page=9" in out, out
+    assert not [p for _, p in site.asked if "?page=" in p]
+
+
+def test_a_record_that_leads_to_a_closed_address_does_not_end_a_crawl(site: Site, tmp_path: Path) -> None:
+    shop(site, RED)
+    assert run(tmp_path, "draft", f"{site.url}/shop")[0] == 0
+    site.pages["/robots.txt"] = "User-agent: *\nDisallow: /members\n"
+    site.moved["/p/3-lamp"] = "/members/3"
+    _, out = run(tmp_path, "crawl", f"{site.url}/shop", "--no-photos")
+    assert "STOPPED" not in out and '"closed": 1' in out and '"complete": true' in out and "Left out: 1 records" in out, out
+    assert ("GET", "/members/3") not in site.asked
+
+
+def test_a_product_described_twice_gets_the_price_of_either() -> None:
+    blocks = "".join(f"<script type='application/ld+json'>{json.dumps({'@type': 'Product', 'name': 'Reversible coat', 'sku': 'C1', **more})}</script>"
+                     for more in ({"mpn": "C1", "category": "COATS"}, {"offers": {"@type": "Offer", "price": "167", "priceCurrency": "EUR"}}))
+    p = Page(f"<html><body>{blocks}<main><h1>Faux fur coat</h1><p>Shipping: €6.95</p></main></body></html>", "http://a.example/p/coat")
+    assert p.prices()[0] == 167 and p.prices()[2] == "EUR" and p.schema["category"] == "COATS"
+
+
+def test_one_price_for_everything_is_pointed_out(site: Site, tmp_path: Path) -> None:
+    shop(site, RED)
+    for k in [k for k in site.pages if k.startswith("/p/")]:
+        site.pages[k] = site.pages[k].replace(f"€{int(k[3:].split('-')[0]) + 20}.50", "€6.95")
+    _, out = run(tmp_path, "draft", f"{site.url}/shop")
+    assert "sampled records cost 6.95" in out, out
+
+
+def test_category_pages_that_name_a_shipping_fee_are_not_products(site: Site, tmp_path: Path) -> None:
+    shop(site, RED)
+    site.pages["/"] = "<main><h1>Shop</h1>" + "".join(f'<a href="/c{i}">Category {i}</a>' for i in range(8)) + '<a href="/p/1-lamp">Lamp 1</a></main>'
+    for i in range(8):
+        mine = [f"/p/{n}-lamp" for n in range(i * 3, i * 3 + 3)]
+        data = json.dumps({"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "url": u} for u in mine]})
+        site.pages[f"/c{i}"] = f"<script type='application/ld+json'>{data}</script><main><h1>Category {i}</h1><img src=/c{i}.jpg>" + "".join(f"<a href={u}>Lamp</a>" for u in mine) + "<p>Shipping: €6.95</p></main>"
+    _, out = run(tmp_path, "draft", site.url + "/")
+    assert "24 records found" in out and "6.95" not in out, out
+
+
+def test_everything_closed_still_stops(site: Site, tmp_path: Path) -> None:
+    shop(site, RED)
+    site.pages["/robots.txt"] = "User-agent: *\nDisallow: /p/\n"
+    code, out = run(tmp_path, "draft", f"{site.url}/shop")
+    assert code != 0 and "PASSED" not in out and not [p for _, p in site.asked if p.startswith("/p/")], out
+
+
+@pytest.mark.parametrize("status, stops", [(403, False), (401, False), (429, True)])
+def test_a_robots_file_nobody_may_read_sets_no_rules(monkeypatch: pytest.MonkeyPatch, status: int, stops: bool) -> None:
+    def once(self: object, url: str) -> tuple[bytes, str, None]:
+        if url.endswith("/robots.txt"):
+            raise scout.Blocked(f"HTTP {status} for {url}" if status != 429 else f"Still rate limited (429) after retries: {url}")
+        raise scout.Blocked(f"HTTP 403 for {url}")
+    monkeypatch.setattr(scout.Fetcher, "_once", once)
+    if stops:
+        with pytest.raises(scout.Blocked):
+            scout.Fetcher("http://a.example/")
+        return
+    with pytest.raises(scout.Blocked) as refused:  # the page's own refusal still stops
+        scout.Fetcher("http://a.example/").get("http://a.example/x")
+    assert not isinstance(refused.value, scout.Closed)
+
+
 def test_a_sold_out_size_is_not_a_sold_out_product() -> None:
     table = "<p class=price>€9.00</p><table><tr><th>Size</th><th>Stock</th></tr><tr><td>S</td><td>{}</td></tr><tr><td>M</td><td>{}</td></tr></table>"
     assert page(table.format("in stock", "sold out")).available
